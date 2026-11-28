@@ -28,7 +28,8 @@ def check_invariants(payload: dict[str, Any]) -> list[dict]:
         violations.append({'code': 'I-1', 'detail': f'whale={whale} market={market} bar={bar_turnover}'})
 
     # I-2: rollup ngay khop DailyPrice +/-5%
-    bar_vol = int(payload.get('bar_volume') or 0)
+    # I-2 phai so cung mot ngay tham chieu — khong so bar hom nay voi daily hom qua.
+    bar_vol = int(payload.get('bar_volume_daily', payload.get('bar_volume')) or 0)
     daily = int(payload.get('daily_price_volume') or 0)
     if daily and abs(bar_vol - daily) / daily > 0.05:
         violations.append({'code': 'I-2', 'detail': f'bar_volume={bar_vol} daily={daily}'})

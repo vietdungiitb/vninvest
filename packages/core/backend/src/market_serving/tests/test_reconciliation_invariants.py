@@ -39,6 +39,11 @@ class ReconciliationInvariantTests(TestCase):
         violations = check_invariants(_clean(daily_price_volume=2000))
         assert any(v['code'] == 'I-2' for v in violations)
 
+    def test_i2_uses_paired_bar_volume_not_today_bar(self):
+        # N1: bar hom nay 1000, daily hom qua 1000 -> KHONG duoc bao violation.
+        assert check_invariants(_clean(bar_volume=1000, bar_volume_daily=1000,
+                                       daily_price_volume=1000)) == []
+
     def test_i3_auction_aggressor_row(self):
         ts = datetime(2026, 11, 25, 7, 45, tzinfo=dt_timezone.utc)  # 14:45 ICT
         violations = check_invariants(_clean(auction_aggressor_rows=[ts]))
@@ -70,6 +75,15 @@ class ReconciliationInvariantTests(TestCase):
         assert result['data_quality'] == 'degraded'
         assert result['violations'] == 1
         mock_soc.assert_called_once()
+
+    def test_soc_alert_creates_audit_event(self):
+        from market_serving.reconciliation_tasks import _notify_soc
+        from ops_audit.models import AuditEvent
+
+        _notify_soc('VIC', [{'code': 'I-1', 'detail': 'whale > bar'}])
+        self.assertTrue(AuditEvent.objects.filter(
+            resource_type='soc_alert', resource_id='VIC'
+        ).exists())
 
     def test_empty_payload_is_not_verified(self):
         from market_serving.tasks import reconcile_market_data_invariants

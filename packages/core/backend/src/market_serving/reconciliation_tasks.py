@@ -5,7 +5,7 @@ import logging
 from datetime import date, datetime, timedelta
 
 from celery import shared_task
-from django.db.models import Count
+from django.db.models import Count, Sum
 
 logger = logging.getLogger(__name__)
 
@@ -45,9 +45,22 @@ def _build_payload(symbol: str, session_date: date) -> dict:
         symbol=symbol, session_date=session_date,
     ).values('market_buy_value', 'market_sell_value', 'whale_buy_value',
              'whale_sell_value', 'bucket_ts'))
-    # R2: beat 15:15 chay truoc backfill 17:05 — dung DailyPrice gan nhat co ban ghi
-    # (khong phai ngay hien tai) de I-2 khong bi skip.
-    daily = DailyPrice.objects.filter(symbol=symbol, date__lte=session_date).order_by('-date').first()
+    # N1 (re-audit v2): I-2 phai so BAR va DAILY CUNG Mot ngay. Beat 15:15 chay
+    # truoc writer DailyPrice 17:05, nen chon ngay gan nhat co CA HAI (bar+daily).
+    paired_volume = 0
+    paired_date = None
+    for candidate in DailyPrice.objects.filter(
+        symbol=symbol, date__lte=session_date
+    ).order_by('-date').values_list('date', flat=True)[:5]:
+        start = timezone.make_aware(datetime.combine(candidate, datetime.min.time()))
+        volume = int(IntradayBar.objects.filter(
+            symbol=symbol, timeframe='1H',
+            datetime__gte=start, datetime__lt=start + timedelta(days=1),
+        ).aggregate(total=Sum('volume'))['total'] or 0)
+        if volume:
+            paired_date, paired_volume = candidate, volume
+            break
+    daily = DailyPrice.objects.filter(symbol=symbol, date=paired_date).first() if paired_date else None
     coverage = GlobalSymbolCoverage.objects.filter(registry__symbol=symbol).first()
 
     # R3: tinh sell ratio cho 5 phien gan nhat co whale data.
@@ -70,6 +83,7 @@ def _build_payload(symbol: str, session_date: date) -> dict:
         'market_sell': sum(int(b['market_sell_value'] or 0) for b in buckets),
         'whale_buy': sum(int(b['whale_buy_value'] or 0) for b in buckets),
         'whale_sell': sum(int(b['whale_sell_value'] or 0) for b in buckets),
+        'bar_volume_daily': paired_volume,
         'daily_price_volume': int(daily.volume or 0) if daily else 0,
         # R1: dung cung helper ICT voi S4, khong loc theo gio UTC.
         'auction_aggressor_rows': [
