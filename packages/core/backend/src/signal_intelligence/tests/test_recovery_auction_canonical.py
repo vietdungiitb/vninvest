@@ -7,6 +7,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from io import StringIO
+from unittest.mock import patch
 
 import pytz
 from django.core.management import call_command
@@ -59,6 +60,14 @@ class RecoverWhaleAuctionCanonicalTests(TestCase):
         call_command('recover_whale_auction_canonical', execute=True, stdout=out)
         self.assertEqual(WhaleAlertCanonical.objects.count(), 3)
         self.assertIn('0', out.getvalue())
+
+    @patch('data_ingest.tasks.backfill_intraday_tick_system.apply_async')
+    def test_chain_dispatch_only_when_requested(self, mock_apply) -> None:
+        call_command('recover_whale_auction_canonical', execute=True, stdout=StringIO())
+        mock_apply.assert_not_called()
+        call_command('recover_whale_auction_canonical', execute=True, chain=True, stdout=StringIO())
+        self.assertEqual(mock_apply.call_count, 1)
+        self.assertEqual(mock_apply.call_args.kwargs['kwargs']['symbol'], 'VIC')
 
     def test_symbol_filter(self) -> None:
         _seed('FPT', date(2026, 9, 18), _ict(date(2026, 9, 18), 14, 45))

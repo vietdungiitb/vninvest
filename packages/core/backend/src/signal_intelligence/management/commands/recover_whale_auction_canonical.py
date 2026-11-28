@@ -43,6 +43,8 @@ class Command(BaseCommand):
         parser.add_argument('--dry-run', action='store_true', help='Chi in so row se xoa')
         parser.add_argument('--symbol', type=str, default='', help='Chi xu ly 1 ma (canary)')
         parser.add_argument('--cutoff', type=str, default=_CUTOFF.isoformat(), help='Ngay gioi han (YYYY-MM-DD)')
+        parser.add_argument('--chain', action='store_true',
+                            help='Sau cleanup: dispatch backfill_intraday_tick_system cho cac symbol da don (can Owner gate)')
 
     def handle(self, *args, **options):
         from signal_intelligence.models import WhaleAlertCanonical
@@ -75,6 +77,16 @@ class Command(BaseCommand):
             from signal_intelligence.models import UnifiedAlert
             UnifiedAlert.objects.filter(pk__in=alert_ids, source_ref__startswith='whale_tick:').delete()
         self.stdout.write(f'RECOVER: da xoa {len(matched)} row (symbol={symbol or "ALL"}).')
+        if options['chain'] and matched:
+            from data_ingest.tasks import backfill_intraday_tick_system
+
+            for sym in sorted({row.symbol for row in matched}):
+                for row in [r for r in matched if r.symbol == sym][:1]:
+                    backfill_intraday_tick_system.apply_async(
+                        kwargs={'symbol': sym, 'trade_date': row.session_date.isoformat()},
+                        queue='enrichment_offhours',
+                    )
+            self.stdout.write(f'CHAIN: da dispatch backfill cho {len({r.symbol for r in matched})} ma.')
 
 
 def _atc_window(executed_at: datetime, _unused: datetime) -> bool:
