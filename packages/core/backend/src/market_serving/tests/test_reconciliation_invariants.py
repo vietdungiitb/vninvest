@@ -62,7 +62,7 @@ class ReconciliationInvariantTests:
         from market_serving.tasks import reconcile_market_data_invariants
 
         with patch('market_serving.reconciliation.check_invariants') as mock_check, \
-             patch('market_serving.tasks._notify_soc') as mock_soc:
+             patch('market_serving.reconciliation_tasks._notify_soc') as mock_soc:
             mock_check.return_value = [{'code': 'I-1', 'detail': 'whale > bar'}]
             result = reconcile_market_data_invariants(symbol='VIC', session_date='2026-11-25')
         assert result['data_quality'] == 'degraded'
