@@ -1,3 +1,27 @@
+## Entry 697: S4 P0 REQ-BE-M05 — recovery command ATC (CODE + UNIT TEST, KHÔNG chạy staging)
+
+- Ngày 2026-11-28 · Agent `m04-recovery-cmd` · Branch `feat/m04-recovery-cmd` (base `origin/dev 7a227b810`).
+- File mới: `signal_intelligence/management/commands/recover_whale_auction_canonical.py` + `tests/test_recovery_auction_canonical.py` + evidence `s4-gates.md`/`S4_REAUDIT.md`.
+- Predicate: `session_date < 2026-11-24`, side buy/sell, `source_ref startswith whale_tick:`, `executed_at` 14:30:01–14:59:59 ICT; **không dùng** field `session_phase`/`match_type` (không tồn tại). Xóa cả `UnifiedAlert` cha.
+- Mac định **dry-run**; chỉ `--execute` xóa; `--symbol` canary; `--chain` xóa tick cũ theo (symbol,date) rồi dispatch backfill (Owner Q2 vẫn khóa mọi ghi/staging thật).
+- Fail-before `Unknown command` → pass-after 4/4 VPS DB tạm. Re-audit `AGREE`; R1 (tick cũ) + R2/R3/R4/R5 reservation đã sửa trước merge.
+- Gates: `check-multi-agent` 0; `pre-push-gate` 36 PASS. Không migration, không deny-list. **CHƯA CHẠY**: dry-run/execute/chain trên staging (chờ Owner + snapshot 4 bảng).
+
+## Entry 696: Handoff tạm dừng Market Data Integrity S0–S5 (DOC-ONLY, 2026-11-28)
+
+- Agent `handoff-mdi-1128` · Branch `docs/handoff-market-data-integrity-1128`.
+- File: `docs/handoffs/HANDOFF_2026-11-28_MARKET_DATA_INTEGRITY_S0_S5.md` — trạng thái 5 PR, audit verdict, exit criteria, reservation R-1..R-6, agent khác còn in-progress. Bản copy trên `main` qua PR #611.
+- Quyết định Owner: mở khóa S1→S2→S3→S5; S4/S6 khóa; Q2=KHÔNG ghi staging; Q9=default metric=whale.
+- Không code, không migration, không deploy, không probe staging.
+
+## Entry 695: S5 P1 REQ-BE-M06/07/08 — Market CVD SSOT từ 100% IntradayTick
+
+- Ngày 2026-11-28 · Agent `m05-market-cvd` · Branch `feat/m05-market-cvd`.
+- 8 field mới trên `SessionFactsBucket` (migration `0008`), `compute_market_cvd_from_ticks` + per-window aggregation; API `?metric=market|whale` additive, **default `whale` (Q9)**, cache `v5`/`v3` có metric; retention 365.
+- Chạy trước S4 theo G-1. Q5 giữ `compute_cvd_buckets_df` cho `OrderFlowEvent`.
+- Fail-before `TypeError` → pass-after **8/8** trên VPS DB tạm. Re-audit 3 vòng: F1 bucket 15m cứng, F2 history bỏ metric, N1 candle-day KeyError — đều sửa; v3 **AGREE**.
+- Gates sau rebase: `check-multi-agent` 0; `pre-push-gate` 36 PASS; `check-system-design --check` SACH. Không ghi staging (Q2=KHÔNG). CHƯA CHẠY: probe staging `?window=1D&period=1M`, deploy (Q8).
+
 ## Entry 694: S3 P0 REQ-BE-M03+G-2 — idempotency IntradayTick, dedup_key có seq_in_key
 
 - Ngày 2026-11-28 · Agent `m03-tick-dedup` · Branch `feat/m03-tick-dedup`.
