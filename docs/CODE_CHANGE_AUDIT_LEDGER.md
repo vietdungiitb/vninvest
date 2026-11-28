@@ -1,3 +1,12 @@
+## Entry 697: S4 P0 REQ-BE-M05 — recovery command ATC (CODE + UNIT TEST, KHÔNG chạy staging)
+
+- Ngày 2026-11-28 · Agent `m04-recovery-cmd` · Branch `feat/m04-recovery-cmd` (base `origin/dev 7a227b810`).
+- File mới: `signal_intelligence/management/commands/recover_whale_auction_canonical.py` + `tests/test_recovery_auction_canonical.py` + evidence `s4-gates.md`/`S4_REAUDIT.md`.
+- Predicate: `session_date < 2026-11-24`, side buy/sell, `source_ref startswith whale_tick:`, `executed_at` 14:30:01–14:59:59 ICT; **không dùng** field `session_phase`/`match_type` (không tồn tại). Xóa cả `UnifiedAlert` cha.
+- Mac định **dry-run**; chỉ `--execute` xóa; `--symbol` canary; `--chain` xóa tick cũ theo (symbol,date) rồi dispatch backfill (Owner Q2 vẫn khóa mọi ghi/staging thật).
+- Fail-before `Unknown command` → pass-after 4/4 VPS DB tạm. Re-audit `AGREE`; R1 (tick cũ) + R2/R3/R4/R5 reservation đã sửa trước merge.
+- Gates: `check-multi-agent` 0; `pre-push-gate` 36 PASS. Không migration, không deny-list. **CHƯA CHẠY**: dry-run/execute/chain trên staging (chờ Owner + snapshot 4 bảng).
+
 ## Entry 696: Handoff tạm dừng Market Data Integrity S0–S5 (DOC-ONLY, 2026-11-28)
 
 - Agent `handoff-mdi-1128` · Branch `docs/handoff-market-data-integrity-1128`.
