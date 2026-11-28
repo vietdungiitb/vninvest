@@ -9,7 +9,7 @@
 |---|---|---|
 | djangoApps | 15 | C-001 |
 | models | 122 | C-002 |
-| migrations | 153 | C-003 |
+| migrations | 154 | C-003 |
 | composeStacks | 10 | C-004 |
 | beatEntries | 49 | C-005 |
 | systemDesignFiles | 44 | C-006 |
