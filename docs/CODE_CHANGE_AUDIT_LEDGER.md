@@ -30,7 +30,7 @@
 - Fail-before → pass-after **7/7** trên VPS; migration end-to-end 3 row trùng → 3 key, `min_len=64`, partial index xác nhận. Re-audit 2 vòng → `AGREE`.
 - Gates: `check-multi-agent` 0; `pre-push-gate` 36 PASS; `makemigrations --check` 0. Không ghi staging.
 
-## Entry 696: Ngừng đọc DailyPrice.close trực tiếp (giữ cột để rollback)
+## Entry 698: Ngừng đọc DailyPrice.close trực tiếp (giữ cột để rollback)
 
 - **Owner chot**: khong drop/khong rename `close`; `adj_close` SSOT; `close` chi fallback trong `pricing.py` (diem tuong thich duy nhat). Backfill ~930k dong con thieu la slice sau.
 - **Code** (20 file BE/FE): `pricing.effective_close/effective_ohlc` uu tien adj_close, tra None khi ca hai thieu (bo raise), them `rebase_base_close()`; consumer (chart/ohlcv/NAV/tran-san/he so/technical/screener/advisory) khong doc close truc tiep; FE chartAdapter bo nhanh raw, bo nen khi thieu adj_close; `integrity.py` them `adj_close_null` (khong mark violation); consumer khong ep None→0.
@@ -39,7 +39,7 @@
 - **Migration**: them `0017_merge_20261128_2159.py` do `makemigrations --merge` sinh de giai 2 leaf (0015/0016 tu agent khac); doc system-design regen 154 migration.
 - **Ledger**: don 3 conflict marker tu cac merge truoc + doi duplicate Entry 683 thanh 695.
 - **Reservation**: intraday `IntradayBar` khong co adj_close (can slice rieng); NAV value-preserving da test; khong deploy staging trong slice nay.
-## Entry 695: S3 P0 REQ-BE-M03+G-2 — idempotency IntradayTick (bản rebase)
+## Entry 699: S3 P0 REQ-BE-M03+G-2 — idempotency IntradayTick (bản rebase)
 
 - Ngày 2026-11-28 · Agent `m03-tick-dedup` · Branch `feat/m03-tick-dedup` (rebase `origin/dev 4959c58a7`).
 - Phạm vi: `market_data/tick_dedup.py` (mới), `market_data/models.py`, migration `0015_intradaytick_dedup_key_and_more.py`, `data_ingest/tasks.py` (3 write-path), test mới, `docs/system-design/**` (sync 152 migration + model catalog), evidence `s3-gates.md` + `S3_REAUDIT.md` + `S3_REAUDIT_R2.md`, `docs/CLAIMS.md`.
