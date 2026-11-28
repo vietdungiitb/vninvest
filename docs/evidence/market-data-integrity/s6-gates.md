@@ -12,14 +12,14 @@
 | `market_serving/tasks.py` | export task + `_notify_soc` |
 | `vninvest_core/settings.py` | beat `reconcile-market-data-invariants-1515` — `crontab(hour=15, minute=15, day_of_week='1-5')` |
 | `market_serving/views.py` | `data_quality` từ `GlobalSymbolCoverage.detail` thay vì hard-code `verified` |
-| test mới 9 case | 6 invariant + clean control + task degraded/SOC + empty payload fail-closed |
+| test mới 11 case | 6 invariant + clean control + task degraded/SOC + AuditEvent thật + empty payload fail-closed + I-2 paired-date regression |
 
 ## 2. Fail-before / pass-after (VPS, DB tạm)
 
 | Lần | Kết quả |
 |---|---|
 | Fail-before | `ModuleNotFoundError: No module named 'market_serving.reconciliation'` (test import) → `FAILED`, `TEST_EXIT=1` |
-| Pass-after bản cuối | `Ran 9 tests ... OK`, `TEST_EXIT=0` |
+| Pass-after bản cuối | `Ran 11 tests ... OK`, `TEST_EXIT=0` |
 
 ## 3. Sửa theo re-audit v1 (`S6_REAUDIT.md`, `NEED_REVISION`)
 

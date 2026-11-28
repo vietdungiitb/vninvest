@@ -41,7 +41,9 @@ class ReconciliationInvariantTests(TestCase):
 
     def test_i2_uses_paired_bar_volume_not_today_bar(self):
         # N1: bar hom nay 1000, daily hom qua 1000 -> KHONG duoc bao violation.
-        assert check_invariants(_clean(bar_volume=1000, bar_volume_daily=1000,
+        # bar hom nay 2000, daily hom qua 1000 — neu van dung bar_volume (bug cu)
+        # se bao I-2; dung bar_volume_daily=1000 thi phai sach.
+        assert check_invariants(_clean(bar_volume=2000, bar_volume_daily=1000,
                                        daily_price_volume=1000)) == []
 
     def test_i3_auction_aggressor_row(self):
