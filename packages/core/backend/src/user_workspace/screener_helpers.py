@@ -385,10 +385,15 @@ def _screener_build_technical(symbol, close, volume, history_list, financials=No
     # R1: loại dòng unmapped_cafef khỏi cửa sổ indicator (giữ history_list
     # và effective cùng chỉ các dòng còn lại để volumes vẫn khớp).
     pairs = [(p, effective_ohlc(p, enabled=enabled)) for p in history_list]
-    pairs = [(p, e) for p, e in pairs if e is not None]
+    # Không ép None→0: bỏ dòng có bất kỳ thành phần OHLC thiếu, nếu không
+    # RSI/SMA sẽ bị nhiễu giá 0 giả.
+    pairs = [
+        (p, e) for p, e in pairs
+        if e is not None and all(v is not None for v in e)
+    ]
     history_list = [p for p, _ in pairs]
     effective = [e for _, e in pairs]
-    as_float = lambda v: float(v) if v is not None else 0.0
+    as_float = float
     closes = [as_float(item[3]) for item in effective]
     volumes = [float(p.volume) for p in history_list]
     highs = [as_float(item[1]) for item in effective]

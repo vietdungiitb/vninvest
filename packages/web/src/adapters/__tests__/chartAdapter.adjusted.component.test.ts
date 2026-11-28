@@ -20,21 +20,20 @@ const rows = [
   },
 ];
 
-describe('M5c chartAdapter adjusted basis', () => {
-  it('flag off: giữ raw close, không lọc dòng nào', () => {
-    const state = { priceBasis: 'init' };
+describe('chartAdapter — adj_close là giá hệ thống', () => {
+  it('close luôn lấy adj_close; dòng thiếu adj_close bị bỏ (kể cả flag off)', () => {
+    const state = { priceBasis: 'init' } as { priceBasis: string; basisNote?: string };
     const bars = parseBars({ points: rows, adjusted_display: false }, state);
-    expect(bars).toHaveLength(4);
-    expect(bars[0].close).toBe(42750);
-    expect(bars[0].open).toBe(43000);
-    expect(state.priceBasis).toBe('raw');
+    expect(bars).toHaveLength(2);
+    expect(bars[0].close).toBe(17940);
+    expect(bars[0].open).toBe(43000); // flag off ⇒ không scale O/H/L
+    expect(bars[1].close).toBe(17630);
+    expect(state.priceBasis).toBe('raw'); // nhãn vẫn do BE khai
   });
 
-  it('flag on: scale O/H/L/C, bỏ unmapped_cafef và bỏ legacy khi có cafef', () => {
+  it('flag on: scale O/H/L theo adj_factor, bỏ dòng thiếu adj_close', () => {
     const state = { priceBasis: 'init' } as { priceBasis: string; basisNote?: string };
     const bars = parseBars({ points: rows, adjusted_display: true }, state);
-    // Mixed-source series must not be rendered with one label: keep the
-    // consistent adjusted subset only.
     expect(bars).toHaveLength(2);
     expect(bars[0].close).toBeCloseTo(17940, 2);
     expect(bars[0].open).toBeCloseTo(43000 * 0.4196491228, 2);
@@ -42,20 +41,33 @@ describe('M5c chartAdapter adjusted basis', () => {
     expect(bars[0].low).toBeCloseTo(42000 * 0.4196491228, 2);
     expect(bars[1].close).toBeCloseTo(17630, 2);
     expect(state.priceBasis).toBe('adjusted');
-    expect(state.basisNote).toBe('mixed_sources_dropped_legacy');
+    expect(state.basisNote).toBeUndefined();
   });
 
-  it('R-A: mã 100% legacy có flag on → fallback có nhãn, không trắng màn hình', () => {
+  it('mã 100% legacy (không có adj_close) → không có nến', () => {
     const state = { priceBasis: 'init' } as { priceBasis: string; basisNote?: string };
     const legacy = [{
       date: '2022-01-06', open: 100, high: 110, low: 90, close: 105,
       adj_close: null, adj_factor: null, price_source: 'vnbroker_legacy', volume: 800,
     }];
     const bars = parseBars({ points: legacy, adjusted_display: true }, state);
+    expect(bars).toHaveLength(0);
+  });
+
+  it('thiếu adj_factor nhưng có adj_close → suy factor từ adj_close/close', () => {
+    const state = { priceBasis: 'init' } as { priceBasis: string; basisNote?: string };
+    const bars = parseBars({
+      points: [{
+        date: '2022-01-04', open: 100, high: 120, low: 90, close: 100,
+        adj_close: 50, adj_factor: null, price_source: 'vnbroker_fallback', volume: 100,
+      }],
+      adjusted_display: true,
+    }, state);
     expect(bars).toHaveLength(1);
-    expect(bars[0].close).toBe(105);
-    expect(state.priceBasis).toBe('provider_adjusted_fallback');
-    expect(state.basisNote).toBe('no_cafef_source');
+    expect(bars[0].close).toBe(50);
+    expect(bars[0].open).toBeCloseTo(50, 2);
+    expect(state.priceBasis).toBe('adjusted');
+    expect(state.basisNote).toBe('mixed_sources_partial_adjustment_basis');
   });
 
   it('R-B: notify listener khi basis doi', () => {

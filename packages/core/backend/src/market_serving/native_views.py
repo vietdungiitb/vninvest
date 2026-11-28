@@ -26,6 +26,7 @@ from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from market_data.models import IntradayTick
+from market_data.pricing import effective_close
 
 from .models import SymbolSnapshot
 
@@ -580,7 +581,9 @@ def build_whale_buckets(symbol, window, from_dt=None, to_dt=None, min_value=_WHA
     bucket_dates = {b['date'] for b in buckets.values()}
     try:
         for dp in DailyPrice.objects.filter(symbol=symbol, date__in=bucket_dates):
-            price_map[dp.date] = float(dp.close)
+            eff = effective_close(dp)
+            if eff is not None:
+                price_map[dp.date] = float(eff)
     except DatabaseError:
         pass
 

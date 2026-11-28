@@ -11,6 +11,7 @@ from datetime import date
 from decimal import Decimal
 
 from market_data.models import AdjFactor, CorporateAction, DailyPrice
+from market_data.pricing import effective_close, rebase_base_close
 
 logger = logging.getLogger(__name__)
 
@@ -20,13 +21,16 @@ ONE = Decimal(1).quantize(Q10)
 
 
 def _prev_close(symbol: str, ex_date: date) -> Decimal | None:
-    """Raw close của phiên giao dịch liền trước ex_date (không phải ex_date - 1 ngày lịch)."""
-    return (
+    """Giá hiệu dụng của phiên liền trước ex_date (không phải ex_date - 1 ngày lịch).
+
+    `adj_close` là SSOT; `effective_close` là điểm fallback duy nhất khi NULL.
+    """
+    prev = (
         DailyPrice.objects.filter(symbol=symbol, date__lt=ex_date)
         .order_by('-date')
-        .values_list('close', flat=True)
         .first()
     )
+    return effective_close(prev) if prev is not None else None
 
 
 def compute_adj_factors(symbol: str) -> list[AdjFactor]:
@@ -126,6 +130,12 @@ def recompute_adjusted(rows: list[dict], events: list[dict]) -> list[dict]:
                     cumulative * Decimal(str(event['factor']))
                 ).quantize(Q10)
         copy = dict(row)
+        if row.get('base_close') is None:
+            # Không ép None→0: thiếu base ⇒ không có adjusted price.
+            copy['adj_close'] = None
+            copy['adj_factor'] = ONE
+            out.append(copy)
+            continue
         copy['adj_close'] = (
             Decimal(str(row['base_close'])) * cumulative
         ).quantize(Q2)
@@ -169,11 +179,14 @@ def apply_adjustment_service(symbol: str) -> dict:
             'ambiguous': any(e.ambiguous_cash_pct or e.ambiguous_ratio_pct for e in group),
             'ex_date': ex_date,
         }
-        factors.append({'ex_date': ex_date, 'factor': compute_event_factor(payload, prev.close)})
+        prev_price = effective_close(prev)
+        if prev_price is None:
+            raise ValueError('NO_PREV_CLOSE')
+        factors.append({'ex_date': ex_date, 'factor': compute_event_factor(payload, prev_price)})
 
     computed = recompute_adjusted(
         [
-            {'date': p.date, 'base_close': p.close,
+            {'date': p.date, 'base_close': effective_close(p),
              'base_as_of': getattr(p, 'base_as_of', None)}
             for p in prices
         ],
@@ -230,7 +243,10 @@ def apply_adjustments(symbol: str) -> int:
         product = ONE
         for factor in affecting:
             product = (product * factor.factor_total).quantize(Q10)
-        price.adj_close = (price.close * product).quantize(Q2)
+        base = rebase_base_close(price)
+        if base is None:
+            continue
+        price.adj_close = (base * product).quantize(Q2)
         price.is_adjusted = True
         price.save(update_fields=['adj_close', 'is_adjusted'])
         updated += 1

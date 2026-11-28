@@ -20,7 +20,12 @@ from uuid import UUID
 from django.db import DatabaseError, connection
 from django.db.models import Q
 
-from market_data.pricing import pilot_adjusted_enabled
+from market_data.pricing import (
+    DAILY_PRICE_VALUE_FIELDS,
+    effective_close,
+    effective_ohlc,
+    pilot_adjusted_enabled,
+)
 from django.utils import timezone
 from drf_spectacular.openapi import OpenApiParameter, OpenApiTypes
 from drf_spectacular.utils import OpenApiExample, extend_schema
@@ -594,7 +599,7 @@ def _build_price_change_map(symbols):
 
     daily_rows = list(
         DailyPrice.objects.filter(symbol__in=normalized_symbols)
-        .values('symbol', 'date', 'close')
+        .values(*DAILY_PRICE_VALUE_FIELDS)
         .order_by('symbol', '-date')
     )
     latest_daily_rows = {}
@@ -610,7 +615,7 @@ def _build_price_change_map(symbols):
         latest_daily = daily_bucket[0] if daily_bucket else None
         previous_daily = daily_bucket[1] if len(daily_bucket) > 1 else None
 
-        current_price = _to_float(snapshot.get('price')) if snapshot else _to_float(latest_daily.get('close') if latest_daily else None)
+        current_price = _to_float(snapshot.get('price')) if snapshot else (_to_float(effective_close(latest_daily)) if latest_daily else None)
         prev_price = None
         change_value = _to_float(snapshot.get('price_change')) if snapshot else None
         change_pct = _to_float(snapshot.get('price_change_pct')) if snapshot else None
@@ -619,7 +624,7 @@ def _build_price_change_map(symbols):
         if current_price is not None and change_value is not None:
             prev_price = current_price - change_value
         if prev_price is None and previous_daily is not None:
-            prev_price = _to_float(previous_daily.get('close'))
+            prev_price = _to_float(effective_close(previous_daily))
         if change_value is None and current_price is not None and prev_price not in (None, 0):
             change_value = current_price - prev_price
         if change_pct is None and change_value is not None and prev_price not in (None, 0):
@@ -1006,7 +1011,7 @@ def _aggregate_daily_rows(rows, timeframe):
     if timeframe == 'D':
         return [
             _serialize_price_point(
-                datetime.combine(row.date, time.min), row.open, row.high, row.low, row.close, row.volume,
+                datetime.combine(row.date, time.min), row.open, row.high, row.low, effective_close(row), row.volume,
                 adj_close=getattr(row, 'adj_close', None),
                 adj_factor=getattr(row, 'adj_factor', None),
                 price_source=getattr(row, 'price_source', None),
@@ -1031,7 +1036,7 @@ def _aggregate_daily_rows(rows, timeframe):
                 'open': row.open,
                 'high': row.high,
                 'low': row.low,
-                'close': row.close,
+                'close': effective_close(row),
                 'volume': _to_int(row.volume) or 0,
                 # Reservation 5: mang field điều chỉnh từ phiên cuối bucket.
                 'adj_close': getattr(row, 'adj_close', None),
@@ -1044,7 +1049,7 @@ def _aggregate_daily_rows(rows, timeframe):
         current_bucket['date'] = row.date
         current_bucket['high'] = max(current_bucket['high'], row.high)
         current_bucket['low'] = min(current_bucket['low'], row.low)
-        current_bucket['close'] = row.close
+        current_bucket['close'] = effective_close(row)
         current_bucket['volume'] += _to_int(row.volume) or 0
         # Mỗi phiên mới là phiên cuối hiện tại ⇒ cập nhật field điều chỉnh.
         current_bucket['adj_close'] = getattr(row, 'adj_close', None)
@@ -1268,8 +1273,10 @@ def _floor_dark_money_bucket(dt_value, interval):
 def _compute_simple_moving_average(candles, window):
     key = f'ma{window}'
     result = []
-    closes = [float(c.get('close') or 0) for c in candles]
-    times = [c.get('time') for c in candles]
+    # Không ép None→0: bỏ nến thiếu giá để MA không bị nhiễu 0 giả.
+    valid = [(c.get('time'), float(c['close'])) for c in candles if c.get('close') is not None]
+    times = [t for t, _ in valid]
+    closes = [c for _, c in valid]
     for idx in range(len(closes)):
         if idx < window - 1:
             continue
@@ -1638,7 +1645,7 @@ class StockManagementTechnicalsView(APIView):
                 date__lte=today,
             )
             .order_by('symbol', '-date')
-            .values('symbol', 'date', 'open', 'high', 'low', 'close', 'volume')
+            .values(*DAILY_PRICE_VALUE_FIELDS)
         )
         history_by_symbol = {symbol: [] for symbol in symbols}
         for row in history_rows:
@@ -1668,7 +1675,7 @@ class StockManagementTechnicalsView(APIView):
                     'open': row.get('open'),
                     'high': row.get('high'),
                     'low': row.get('low'),
-                    'close': row.get('close'),
+                    'close': effective_close(row),
                     'volume': row.get('volume'),
                 }
                 for row in reversed(symbol_history_desc[:60])
@@ -1680,12 +1687,12 @@ class StockManagementTechnicalsView(APIView):
             )
 
             snapshot_row = snapshots_by_symbol.get(sym)
-            price_value = _to_float(getattr(snapshot_row, 'price', None)) if snapshot_row else _to_float(latest_daily.get('close') if latest_daily else None)
+            price_value = _to_float(getattr(snapshot_row, 'price', None)) if snapshot_row else (_to_float(effective_close(latest_daily)) if latest_daily else None)
             change_value = _to_float(getattr(snapshot_row, 'price_change', None)) if snapshot_row else None
             change_pct = _to_float(getattr(snapshot_row, 'price_change_pct', None)) if snapshot_row else None
 
-            latest_close = _to_float(latest_daily.get('close') if latest_daily else None)
-            previous_close = _to_float(previous_daily.get('close') if previous_daily else None)
+            latest_close = _to_float(effective_close(latest_daily)) if latest_daily else None
+            previous_close = _to_float(effective_close(previous_daily)) if previous_daily else None
             if change_value is None and latest_close is not None and previous_close not in (None, 0):
                 change_value = latest_close - previous_close
             if change_pct is None and change_value is not None and previous_close not in (None, 0):
@@ -1905,8 +1912,8 @@ class StockManagementOverviewView(APIView):
         latest_daily = trailing_rows[0] if trailing_rows else None
         previous_daily = trailing_rows[1] if len(trailing_rows) > 1 else None
 
-        current_price = _to_float(snap.get('price')) if snap else _to_float(getattr(latest_daily, 'close', None))
-        reference_price = _to_float(snap.get('reference_price')) if snap and snap.get('reference_price') is not None else _to_float(getattr(previous_daily, 'close', None))
+        current_price = _to_float(snap.get('price')) if snap else (_to_float(effective_close(latest_daily)) if latest_daily else None)
+        reference_price = _to_float(snap.get('reference_price')) if snap and snap.get('reference_price') is not None else (_to_float(effective_close(previous_daily)) if previous_daily else None)
         change_value = _to_float(snap.get('price_change')) if snap and snap.get('price_change') is not None else None
         if change_value is None and current_price is not None and reference_price not in (None, 0):
             change_value = current_price - reference_price
@@ -2163,10 +2170,11 @@ class StockManagementDarkMoneyHistoryView(APIView):
                     'open': _to_float(point.get('open')) or 0,
                     'high': _to_float(point.get('high')) or 0,
                     'low': _to_float(point.get('low')) or 0,
-                    'close': _to_float(point.get('close')) or 0,
+                    'close': _to_float(point.get('close')),
                     'volume': _to_int(point.get('volume')) or 0,
                 }
                 for point in points
+                if point.get('close') is not None
             ]
 
         alerts = list(
@@ -2238,7 +2246,8 @@ class StockManagementDarkMoneyHistoryView(APIView):
                         try:
                             from market_data.models import DailyPrice
                             dp = DailyPrice.objects.filter(symbol=symbol, date=local_dt.date()).first()
-                            marker_price = float(dp.close) if dp is not None else None
+                            eff = effective_close(dp) if dp is not None else None
+                            marker_price = float(eff) if eff is not None else None
                         except Exception:
                             marker_price = None
                         # Widget parses `time` via new Date(...) -> giu ISO date string (widget-compatible).
@@ -2285,7 +2294,11 @@ class StockManagementDarkMoneyHistoryView(APIView):
 
         recent_dark_flow = dark_flow_series[-20:]
         net_whale_value = sum((item.get('whale_buy_value') or 0) - (item.get('whale_sell_value') or 0) for item in recent_dark_flow)
-        reference_turnover = sum((item.get('close') or 0) * (item.get('volume') or 0) for item in candles[-20:])
+        reference_turnover = sum(
+            item['close'] * item['volume']
+            for item in candles[-20:]
+            if item.get('close') is not None and item.get('volume') is not None
+        )
         smfi = round((net_whale_value / reference_turnover) * 100, 2) if reference_turnover > 0 else 0.0
 
         latest_signal_type = dark_flow_series[-1]['signal_type'] if dark_flow_series else 'none'
@@ -4271,7 +4284,7 @@ def _ohlcv_bar_from_daily(row):
         'open': _to_float(row.open),
         'high': _to_float(row.high),
         'low': _to_float(row.low),
-        'close': _to_float(row.close),
+        'close': _to_float(effective_close(row)),
         'volume': _to_int(row.volume) or 0,
     }
     bar['price_source'] = getattr(row, 'price_source', None)
@@ -4292,13 +4305,12 @@ def _aggregate_daily_to_ohlcv_bars(rows, timeframe, adjusted=False):
     buckets = []
     current = None
     for row in rows:
-        use_adj = adjusted and _has_cafef_adjustment(row)
-        factor = float(row.adj_factor) if use_adj else 1.0
-        o = (_to_float(row.open) or 0) * factor
-        h = (_to_float(row.high) or 0) * factor
-        l = (_to_float(row.low) or 0) * factor
-        c = _to_float(row.adj_close) if use_adj else _to_float(row.close)
-        c = c if c is not None else (_to_float(row.close) or 0)
+        # O/H/L và close phải CÙNG basis — effective_ohlc là SSOT duy nhất.
+        eff = effective_ohlc(row, enabled=adjusted)
+        if eff is None or any(v is None for v in eff):
+            # Không ép None→0: bỏ phiên thiếu cả adj_close lẫn close.
+            continue
+        o, h, l, c = (_to_float(v) for v in eff)
         key = row.date.isocalendar()[:2] if timeframe == 'W' else (row.date.year, row.date.month)
         if current is None or current['key'] != key:
             current = {

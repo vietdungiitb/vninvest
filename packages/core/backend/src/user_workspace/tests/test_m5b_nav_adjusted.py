@@ -24,10 +24,10 @@ class M5bNavAdjustedTests(TestCase):
     def _series(self):
         return _nav_series(self.holdings, ['TPB'], self.day - timedelta(days=1))
 
-    def test_flag_off_uses_raw_close_old_contract(self):
+    def test_adj_close_is_ssot_even_when_flag_off(self):
         series = self._series()
         self.assertEqual(len(series), 1)
-        self.assertEqual(series[0]['nav'], float(Decimal('42750') * 2))
+        self.assertEqual(series[0]['nav'], float(Decimal('17940') * 2))
 
     @patch.dict('os.environ', {'PRICE_ADJUSTED_DISPLAY': 'true'})
     def test_flag_on_uses_adj_close_no_split_jump(self):

@@ -15,6 +15,8 @@ from typing import Any, Iterable
 
 from django.db.models import Q
 
+from market_data.pricing import PRICE_AUDIT_VALUE_FIELDS, rebase_base_close
+
 TOLERANCE = Decimal('0.005')
 MIN_FACTOR = Decimal('0.01')
 MAX_FACTOR = Decimal('1.05')
@@ -33,6 +35,9 @@ VIOLATION_CODES = (
     'orphan_adjustment',
     'mixed_basis_symbol',
     'coverage_below_min',
+    # Thông báo trạng thái cho ops (số dòng thiếu adj_close) — KHÔNG mark violation:
+    # ~0,93M dòng legacy chưa có adj không được chặn write trong slice này.
+    'adj_close_null',
 )
 
 
@@ -58,8 +63,9 @@ def _diff_ratio(a: Decimal, b: Decimal) -> Decimal:
 def audit_rows(rows: Iterable[dict], min_coverage: Decimal | None = None) -> dict:
     """Trả báo cáo `{ok, violations, counts, rows, cafef_rows}`.
 
-    `rows` là dict tối thiểu: symbol, price_source, close, adj_close,
-    adj_factor. `date` chỉ cần cho báo cáo/ops, không ảnh hưởng bất biến.
+    `rows` là dict tối thiểu: symbol, price_source, adj_close, adj_factor
+    (xem `PRICE_AUDIT_VALUE_FIELDS`). `close` chỉ là base đối chiếu factor khi
+    còn, không phải nguồn giá. `date` chỉ cần cho báo cáo/ops.
     """
     rows = list(rows)
     counts = {code: 0 for code in VIOLATION_CODES}
@@ -79,7 +85,8 @@ def audit_rows(rows: Iterable[dict], min_coverage: Decimal | None = None) -> dic
     for row in rows:
         source = str(row.get('price_source') or '').lower()
         symbol = str(row.get('symbol') or '')
-        close = _dec(row.get('close'))
+        # adj_close là giá SSOT; base_close chỉ dùng để đối chiếu hệ số.
+        base_close = rebase_base_close(row)
         adj_close = _dec(row.get('adj_close'))
         factor = _dec(row.get('adj_factor'))
         has_adj = adj_close is not None
@@ -108,8 +115,8 @@ def audit_rows(rows: Iterable[dict], min_coverage: Decimal | None = None) -> dic
         elif has_adj and factor is not None:
             if not (MIN_FACTOR <= factor <= MAX_FACTOR):
                 mark('factor_out_of_bounds')
-            if close is not None and close != 0:
-                if _diff_ratio(adj_close / close, factor) > TOLERANCE:
+            if base_close is not None and base_close != 0:
+                if _diff_ratio(adj_close / base_close, factor) > TOLERANCE:
                     mark('factor_close_mismatch')
 
     for flags in per_symbol.values():
@@ -159,7 +166,7 @@ def collect_rows(since: str | None = None, symbol: str | None = None,
         qs = qs.filter(symbol=symbol.upper())
     qs = qs.order_by('id')
 
-    fields = ('id', 'symbol', 'date', 'price_source', 'close', 'adj_close', 'adj_factor')
+    fields = ('id', *PRICE_AUDIT_VALUE_FIELDS)
     out: list[dict] = []
     last_id = 0
     while True:
