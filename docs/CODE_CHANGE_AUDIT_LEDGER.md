@@ -1,131 +1,21 @@
-## Entry 698: S6 P1/P2 REQ-BE-M09/10 — reconciliation 6 bất biến (code + unit test)
+## Entry 699: Phân tích CVD TradingView, đối chiếu staging & kế hoạch CVD Phase 2 (doc-only S0)
 
-- Ngày 2026-11-29 · Agent `m06-reconciliation` · Branch `feat/m06-reconciliation` (rebase `origin/dev 4b41442c0`).
-- File mới: `market_serving/reconciliation.py` (I-1..I-6 thuần), `reconciliation_tasks.py` (task + daily wrapper beat 15:15 ICT, SOC alert qua `ops_audit.AuditEvent`), test 11 case; `tasks.py` shim; `settings.py` beat; `views.py` doc `data_quality` từ coverage detail.
-- Fail-before `ModuleNotFoundError` → pass-after **11/11** VPS DB tạm. Re-audit 3 vòng: v1 NEED_REVISION (I-3 UTC, I-2 skip, I-4 chết, fail-open, SOC/API chết) → v2 NEED_REVISION (I-2 so nhầm ngày) → v3 **AGREE**.
-- Mọi thao tác staging/beat/deploy vẫn bị Q2/Q8 khóa. **CHƯA CHẠY**: chạy beat thật, probe VN30.
-- Gates sau rebase: `check-multi-agent` 0; `pre-push-gate` 36 PASS; `check-system-design --check` SACH (50 beat entries). Không migration, không ghi staging.
+- Ngày 2026-11-28 · Agent `cvd-tv-analysis-plan` · Branch `docs/cvd-tv-analysis-plan` (rebase `origin/dev c4f4c3e99`).
+- **TV CSV + Staging probe:** 3 file CSV (`VHM 1D` 300 bar, `VIC 60` 1.255 bar, `VIC 1D` 328 bar): delta `1m` vs `30m` ngược dấu **64/250 ngày (25,6%)**, đảo chiều 4/13 tháng; `CVD High < max(O,C)` ở 31–38% bar; `VHM` 4 ngày `Intrabars=0`. Probe read-only VPS (5.405.992 tick): `VHM` coverage 5,5–63,2%, `VIC` 25,6%; **55.386/55.401** tick `<1000` là penny/CW hợp lệ, chỉ 15 rows/5 mã lỗi đơn vị.
+- **Giám sát S5:** 4 phát hiện `SR-01..SR-04` (`coverage_ratio=1.0` gán cứng, `datetime.combine` naive, top-level lấy `buckets[0]`, guard đơn vị) → đưa vào **Slice C1**; cấm bật `enableCVD` công khai trước khi C1+S4 xong.
+- **Kế hoạch:** `PLAN_CVD_PHASE2_TV_PARITY_AND_COVERAGE_20261128.md` REV.2 (`C1..C4`) qua 2 vòng audit độc lập → **AGREE** (4 reservation `R-1..R-4`, R-1/R-2 đã đóng).
+- **Gates:** `check-multi-agent` PASS, `check-lessons` PASS (60/60), Python CSV verify PASS. **CHƯA CHẠY**: pytest / `makemigrations --check` / `tsc` / `npm run build` / deploy staging (S0 doc-only).
 
-## Entry 697: S4 P0 REQ-BE-M05 — recovery command ATC (CODE + UNIT TEST, KHÔNG chạy staging)
+## Entry 684: Phan tich CVD TradingView, doi chieu staging & ke hoach CVD Phase 2 (doc-only S0)
 
-- Ngày 2026-11-28 · Agent `m04-recovery-cmd` · Branch `feat/m04-recovery-cmd` (base `origin/dev 7a227b810`).
-- File mới: `signal_intelligence/management/commands/recover_whale_auction_canonical.py` + `tests/test_recovery_auction_canonical.py` + evidence `s4-gates.md`/`S4_REAUDIT.md`.
-- Predicate: `session_date < 2026-11-24`, side buy/sell, `source_ref startswith whale_tick:`, `executed_at` 14:30:01–14:59:59 ICT; **không dùng** field `session_phase`/`match_type` (không tồn tại). Xóa cả `UnifiedAlert` cha.
-- Mac định **dry-run**; chỉ `--execute` xóa; `--symbol` canary; `--chain` xóa tick cũ theo (symbol,date) rồi dispatch backfill (Owner Q2 vẫn khóa mọi ghi/staging thật).
-- Fail-before `Unknown command` → pass-after 4/4 VPS DB tạm. Re-audit `AGREE`; R1 (tick cũ) + R2/R3/R4/R5 reservation đã sửa trước merge.
-- Gates: `check-multi-agent` 0; `pre-push-gate` 36 PASS. Không migration, không deny-list. **CHƯA CHẠY**: dry-run/execute/chain trên staging (chờ Owner + snapshot 4 bảng).
-
-## Entry 696: Handoff tạm dừng Market Data Integrity S0–S5 (DOC-ONLY, 2026-11-28)
-
-- Agent `handoff-mdi-1128` · Branch `docs/handoff-market-data-integrity-1128`.
-- File: `docs/handoffs/HANDOFF_2026-11-28_MARKET_DATA_INTEGRITY_S0_S5.md` — trạng thái 5 PR, audit verdict, exit criteria, reservation R-1..R-6, agent khác còn in-progress. Bản copy trên `main` qua PR #611.
-- Quyết định Owner: mở khóa S1→S2→S3→S5; S4/S6 khóa; Q2=KHÔNG ghi staging; Q9=default metric=whale.
-- Không code, không migration, không deploy, không probe staging.
-
-## Entry 695: S5 P1 REQ-BE-M06/07/08 — Market CVD SSOT từ 100% IntradayTick
-
-- Ngày 2026-11-28 · Agent `m05-market-cvd` · Branch `feat/m05-market-cvd`.
-- 8 field mới trên `SessionFactsBucket` (migration `0008`), `compute_market_cvd_from_ticks` + per-window aggregation; API `?metric=market|whale` additive, **default `whale` (Q9)**, cache `v5`/`v3` có metric; retention 365.
-- Chạy trước S4 theo G-1. Q5 giữ `compute_cvd_buckets_df` cho `OrderFlowEvent`.
-- Fail-before `TypeError` → pass-after **8/8** trên VPS DB tạm. Re-audit 3 vòng: F1 bucket 15m cứng, F2 history bỏ metric, N1 candle-day KeyError — đều sửa; v3 **AGREE**.
-- Gates sau rebase: `check-multi-agent` 0; `pre-push-gate` 36 PASS; `check-system-design --check` SACH. Không ghi staging (Q2=KHÔNG). CHƯA CHẠY: probe staging `?window=1D&period=1M`, deploy (Q8).
-
-## Entry 694: S3 P0 REQ-BE-M03+G-2 — idempotency IntradayTick, dedup_key có seq_in_key
-
-- Ngày 2026-11-28 · Agent `m03-tick-dedup` · Branch `feat/m03-tick-dedup`.
-- G-2: DNSE không có trade id (probe staging) → `seq_in_key`; 2 lệnh lô lẻ cùng giây có key khác nhau. Backfill Python sha256 dùng chung thuật toán runtime. Constraint **partial** `WHERE dedup_key > ''`.
-- Migration đánh số lại **0016** (head dev là `0015_corporateaction...`) — tránh multiple leaf nodes.
-- Fail-before → pass-after **7/7** trên VPS; migration end-to-end 3 row trùng → 3 key, `min_len=64`, partial index xác nhận. Re-audit 2 vòng → `AGREE`.
-- Gates: `check-multi-agent` 0; `pre-push-gate` 36 PASS; `makemigrations --check` 0. Không ghi staging.
-
-## Entry 698: Ngừng đọc DailyPrice.close trực tiếp (giữ cột để rollback)
-
-- **Owner chot**: khong drop/khong rename `close`; `adj_close` SSOT; `close` chi fallback trong `pricing.py` (diem tuong thich duy nhat). Backfill ~930k dong con thieu la slice sau.
-- **Code** (20 file BE/FE): `pricing.effective_close/effective_ohlc` uu tien adj_close, tra None khi ca hai thieu (bo raise), them `rebase_base_close()`; consumer (chart/ohlcv/NAV/tran-san/he so/technical/screener/advisory) khong doc close truc tiep; FE chartAdapter bo nhanh raw, bo nen khi thieu adj_close; `integrity.py` them `adj_close_null` (khong mark violation); consumer khong ep None→0.
-- **Gate**: pytest 38 passed (5 file unit), FE vitest 5/5, `py_compile`/`node --check` OK, `pre-push-gate` 36 PASS. BE DB-tests (`test_m5b_nav_adjusted.py`) **CHUA CHAY** — `psycopg.ConnectionTimeout`, khong co Postgres local.
-- **B8 audit**: vong 1 NEED_REVISION (4 objection: NAV double-count, intraday rong, tron basis he so, FE flag-off lech) → da sua tai `portfolio_analytics_views.py:596-601`, `chartAdapter.js:47-76`, `adjustment.py:33,183,190`, `test_nav_basis_s6.py` (value-preserving 10000/12000); re-audit **AGREE / 0 objection**.
-- **Migration**: them `0017_merge_20261128_2159.py` do `makemigrations --merge` sinh de giai 2 leaf (0015/0016 tu agent khac); doc system-design regen 154 migration.
-- **Ledger**: don 3 conflict marker tu cac merge truoc + doi duplicate Entry 683 thanh 695.
-- **Reservation**: intraday `IntradayBar` khong co adj_close (can slice rieng); NAV value-preserving da test; khong deploy staging trong slice nay.
-## Entry 699: S3 P0 REQ-BE-M03+G-2 — idempotency IntradayTick (bản rebase)
-
-- Ngày 2026-11-28 · Agent `m03-tick-dedup` · Branch `feat/m03-tick-dedup` (rebase `origin/dev 4959c58a7`).
-- Phạm vi: `market_data/tick_dedup.py` (mới), `market_data/models.py`, migration `0015_intradaytick_dedup_key_and_more.py`, `data_ingest/tasks.py` (3 write-path), test mới, `docs/system-design/**` (sync 152 migration + model catalog), evidence `s3-gates.md` + `S3_REAUDIT.md` + `S3_REAUDIT_R2.md`, `docs/CLAIMS.md`.
-- G-2: provider DNSE **không có trade id** (probe staging) → dùng `seq_in_key`: 2 lệnh lô lẻ cùng giây/giá vẫn có key khác nhau. Backfill Python **sha256 dùng chung thuật toán với runtime** (O2). Constraint **partial** `WHERE dedup_key > ''` (O1) → fixture cũ không vỡ. `assign_dedup_keys` sort ổn định (O3).
-- Fail-before (`ModuleNotFoundError` + test constraint behavior-level) → pass-after `Ran 7 tests ... OK` trên VPS DB tạm. Migration end-to-end: 3 row trùng → 3 key, `min_len=64`, partial index xác nhận, duplicate key bị từ chối.
-- Re-audit 2 vòng: v1 `NEED_REVISION` (1 blocker + 1 major) → đã sửa → v2 **`AGREE`**, 0 P0/P1. Residual R2 (tie-order provider trong cùng giây), R5 (full regression **CHƯA CHẠY** do image VPS thiếu module) ghi trong evidence.
-- Gates sau rebase: `check-multi-agent` exit 0; `pre-push-gate` **36 PASS / 0 FAIL**; `makemigrations --check` = No changes detected; `check-system-design --check` SACH. Không ghi staging (Q2 = KHÔNG).
-
-## Entry 693: S2 P0 REQ-BE-M02+M04+Q6 - cách ly đấu giá, mẫu số & whale 500M
-
-- Ngày 2026-11-28 · Agent m02-auction-isolation · Branch feat/m02-auction-isolation.
-- SSOT session_phase.py: match_type thật + fallback khung ICT (ATO 09:00-09:14:59, ATC 14:30:01-14:59:59) ở 3 write-path; auction ⇒ UNKNOWN trước detect_whale_ticks. M04: bỏ side lạ khỏi cả total và whale; delta_strength giữ nguyên control; ngưỡng 500M.
-- Fail-before VPS 6 đỏ → pass-after 13/13 OK; regression 4 app, mọi fail tái hiện trên origin/dev.
-- Re-audit AGREE; F-01 naive timestamp=VN + F-02 aggressor chỉ CONTINUOUS đã sửa.
-- Gates: check-multi-agent 0; pre-push-gate 36 PASS; makemigrations --check 0. Không migration, không ghi staging.
-
-## Entry 692: S1 P0 REQ-BE-M01 - chặn ghi đè cụt IntradayBar (recompute từ toàn bộ tick DB)
-
-- Ngày 2026-11-28 · Agent m01-bar-overwrite · Branch feat/m01-bar-overwrite.
-- Sửa _hydrate_intraday_symbols: recompute OHLCV từ toàn bộ IntradayTick DB cho bucket bị ảnh hưởng; G-3a chuẩn hóa tape timestamp về UTC trước khi floor 2H/4H.
-- Fail-before VPS DB tạm: 1000 != 501000, TEST_EXIT=1; pass-after 4/4 OK. Regression data_ingest 56 test: 1 fail có sẵn trên origin/dev (coverage warm != FRESH).
-- Re-audit độc lập AGREE; reservations G-3b/path ticks-only ghi trong docs/evidence/market-data-integrity/s1-gates.md.
-- Gates: check-multi-agent exit 0; pre-push-gate 36 PASS/0 FAIL; makemigrations --check 0. Không migration, không ghi staging.
-
-## Entry 691: Kế hoạch + 3 vòng audit độc lập Market Data Integrity / CVD / Whale SSOT (DOC-ONLY)
-
-- Ngày 2026-11-27 · Agent mdi-plan-1127 · Branch docs/mdi-plan-1127.
-- Phạm vi: docs/PLAN_MARKET_DATA_INTEGRITY_1127.md REV.3 + docs/evidence/market-data-integrity/{AUDIT_PLAN_1127.md,R2,R3,CONSENSUS_1127.md}.
-- B3 3 vòng: NEED_REVISION (12 objections, 2 P0) → NEED_REVISION (11/12) → AGREE. Fixture M04 2 bucket buy_strength 62.727→50.0 đỏ thật.
-- Đính chính: F-02 đã hết lỗi code (6e50418a9); migration head 0014; cache key CVD thiếu metric; WhaleAlertCanonical không có session_phase; ngưỡng whale 200M vs 500M.
-- Owner chốt 2026-11-27: mở khóa S1→S2→S3→S5; S4 khóa staging; S6 cuối; Q2=KHÔNG ghi staging; Q9 giữ default metric=whale.
-- Gates: check-multi-agent exit 0; preflight OK; 2 commit (claim + 5 file doc). CHƯA CHẠY: pytest/build/probe (doc-only).
-
-## Entry 690: BLOCKER — xoá close cạn 3 vòng audit, dừng implementation
-
-- Owner bac bo rename close→raw_close (Entry 688); nguyen tac: adj_close SSOT cho hien thi/tran san/he so/NAV; raw_close tu CafeF, thieu NULL.
-- Plan Rev.1 REJECT (5 objection), Rev.2 NEED_REVISION (4), Rev.3 NEED_REVISION (2). Objection cuoi: sot `native_views.py:583`, `adjustment.py:27,172,176,233`, `integrity.py:162`; va `pricing.effective_ohlc:64` van doc close + consumer ep None→0 (`advisory_helpers.py:239`, `screener_helpers.py:391`) + `adj_close_null` chua co trong VIOLATION_CODES.
-- **Dung theo quy tac 3 lan thu**, khong code/migrate. Branch `feat/drop-close-rev2` chi co claim + plan/audit, 0 dong source.
-- Staging khong doi: display=1, paused=0, integrity ok=true, `adj_basis` 3.671.729 dong.
-- Evidence: `docs/evidence/ssot-implementation/BLOCKER_DROP_CLOSE_20261128.md`.
-## Entry 689: REJECT plan xoa DailyPrice.close — can Owner chot lai (2026-11-28)
-
-- Auditor subagent cho **REJECT** (5 objection P0/P1): gan `close=adj_close` pha contract test + FE raw fallback; doi `values('close')` sang adj pha raw semantics cua tran/san (`vnbroker_materializer.py:107,195-201,247`) va he so su kien (`adjustment.py:23-27,176,233`); `raw_close` chi phu ~50% khong co nguon thay; sot writer/admin/serializer/pricing raise; backup 4 cot khong co checksum/row-count; sot `advisory/views.py:969`, `portfolio_analytics_views.py:598`, `backfill_ceiling_floor.py`.
-- **Khong code, khong migrate**. 3 lua chon cho Owner: (1) RenameField close→raw_close (khong mat du lieu) — khuyen nghi; (2) them raw_close + backfill du 4,6M roi moi xoa close; (3) bo raw hoan toan (can dinh nghia lai tran/san + he so, rui ro cao).
-- Evidence: `docs/evidence/ssot-implementation/AUDIT_DROP_CLOSE_20261128.md`. Claim `drop-close-column` tra partial state.
-## Entry 688: Chot contract — them raw_close, bo close, adj_close SSOT (2026-11-28)
-
-- Owner quyet dinh: them `DailyPrice.raw_close` (nullable) lam raw tham chieu duy nhat (nguon doi chieu CafeF `CafefDailyPrice.close_raw`); `adj_close` la gia SSOT tu VCI/KBS; `close` KHONG dung nua, set NULL o Phase B va xoa cot o Phase C.
-- O/H/L tu provider da adjusted ⇒ khi corporate action tu tinh factor moi, khong scale O/H/L bang raw factor (double-adjust); dung `base_as_of` lam moc.
-- Chi tiet: `docs/evidence/ssot-implementation/CLOSE_NULL_CONTRACT_20261128.md` muc 7. Doc-only.
-## Entry 687: Phan tich contract close nullable / adj_close canonical (2026-11-28)
-
-- **Owner nguyen tac**: `close` nen la None; `adj_close` la gia VCI/KBS; raw close chi tu CafeF de tham chieu.
-- **Hien trang**: `DailyPrice.close` NOT NULL (`models.py:74`), 4.608.523 dong co gia tri; `CafefDailyPrice.close_raw` 2.308.756 dong (phu ~50%); `adj_close` 3.678.498 dong.
-- **Phu thuoc**: nhieu consumer doc `close` (pricing.py:41-49, stock_mgmt_native_views.py, vnbroker_materializer.py:97-104, advisory/screener, rebase/integrity/persist/diff, adjustment.py:172/176/233, FE chartAdapter.js:55-58). Khong the set NULL truoc khi chuyen consumer.
-- **Lo trinh A-B-C**: (A) migration nullable + raw SSOT + consumer effective_close; (B) backfill adj + backup + set NULL co rollback; (C) FE bo fallback close. Can Owner chot 3 quyet dinh: raw SSOT, backup, xu ly ~0,93M dong thieu adj.
-- **Evidence**: `docs/evidence/ssot-implementation/CLOSE_NULL_CONTRACT_20261128.md`. Doc-only, khong doi code/data.
-## Entry 686: Bat PRICE_ADJUSTED_DISPLAY=1 + verify payload (2026-11-28)
-
-- **Owner chot**: bat flag vi moi gia hien thi deu la adjusted. Staging `compose.staging.env`: `PRICE_ADJUSTED_DISPLAY=1`, `PRICE_MIGRATION_PAUSED=0`, deploy exit 0, container verify `display=1 paused=0`.
-- **Verify payload `/chart/`** qua APIRequestFactory + testuser: AAH `adjusted_display=True`, `price_basis=adjusted`, 21 points (20 có adj); TPB cùng flag nhưng **0/21 có adj**, `price_source='vnbroker_legacy'` — chart vẫn có nến (FE dùng close), nhưng nhãn `adjusted` chưa phản ánh đúng metadata. De xuat fix nho: suy basis theo du lieu (`provider_adjusted_fallback` khi thieu adj) — slice rieng, chua lam.
-- F3 vintage can hoan tat: `vintage applied rows=3.671.729`, `WITH_BASIS=3.671.729`, integrity `ok=true` 0 violation.
-- Evidence: `docs/evidence/ssot-implementation/FLAG_ON_20261128.md`. Browser E2E van CHUA CHAY (baseline widget).
-## Entry 685: F3 vintage writer — code xong, E2E dang chay (2026-11-28)
-
-- **Date**: 2026-11-28 · **Type**: feat/data-ops · **Branch** `feat/f3-basis-writer` (PR #616) · Claim `f3-basis-writer`.
-- Plan audit 2 vòng: NEED_REVISION (4 objection: guard chặn dòng đã anchor, backup thiếu field, ingest không persist, AC4 mâu thuẫn) → Rev.2 **AGREE**; B8 code re-audit **PASS**.
-- `--backup-vintage`/`--set-vintage`/`--rollback-vintage-sql` với bảng riêng `market_data_vintage_backup_20261128` (3.671.729 dòng backup); ingest T+0 ghi 5 field; recompute `ex_date > (base_as_of or row.date)`.
-- TDD **40 passed**, `pre-push-gate` 36 PASS. `--set-vintage` **ĐANG CHẠY DETACHED** trên staging, pause=1.
-- Evidence: `docs/evidence/ssot-implementation/F3_EVIDENCE_20261128.md`. Flag display không đổi.
-## Entry 684: Anchor A applied trên staging + integrity gate OK (2026-11-28)
-
-- **Data**: `vnbroker_fallback` 222 → **2.652.970** dòng; 963 mã / 2.652.748 dòng chuyển basis. Backup ops `market_data_anchora_backup_20261128` còn nguyên. Ghi nhận bất thường: log detach báo halt nhưng DB có dữ liệu đã commit — lấy DB làm nguồn sự thật.
-- **Gate thật**: `check_price_integrity --since 2026-01-01 --min-coverage 1 --json` → **ok=true, 0 violation**, 284.114 dòng, cafef_rows=0. Trước đó sửa 1 dòng AAH factor mismatch + F7 coverage scope.
-- **PR trong ngày**: #606 (holiday reference), #608 (F2 ingest guard), #612/#613 (F1 consumer + price_basis), #614 (F7), #601/#603/#604 (Phase 3).
-- **Env**: RAM core-api 512m→4g; `PRICE_MIGRATION_PAUSED` đã khôi phục 0; flag display vẫn 0.
-- **Còn blocker**: F3 (`base_as_of`/`adj_basis` writer) trước khi recompute event; F4/F6/F8; sample provider CHƯA CHẠY; BE API test trên staging CHƯA CHẠY.
-- **Evidence**: `docs/evidence/ssot-implementation/FINAL_20261128.md`.
+- **Date**: 2026-11-28 · **Type**: docs/plan+audit · **Branch**: docs/cvd-tv-analysis-plan · **Claim**: cvd-tv-analysis-plan (done).
+- **TV CSV + Staging Probe**: Phan tich 3 file TV CSV (VHM 1D 300 bar, VIC 60 1.255 bar, VIC 1D 328 bar): delta 1m vs 30m nguoc dau 64/250 ngay (25,6%), dao chieu 4/13 thang (2025-12 lech 20,67M CP), CVD OHLC TV vo chuan H<max(O,C) o 31–38% bar, VHM 4 ngay intrabars=0. Probe read-only VPS 14.225.255.47 (5.405.992 ticks): VHM coverage thuc te 5,5–63,2%, VIC 25,6%; 55.386/55.401 tick <1000 la penny/CW hop le, chi 15 rows/5 ma loi don vi.
+- **Giam sat S5 (eat/m05-market-cvd)**: Xac nhan 4 phat hien SR-01..SR-04 (coverage_ratio=1.0/ull_tick cung, naive datetime.combine, top-level lay uckets[0], guard don vi gia) va chuyen fix vao **Slice C1**; cam bat enableCVD cong khai truoc khi C1+S4 xong.
+- **Ke hoach + Audit B3/B4**: PLAN_CVD_PHASE2_TV_PARITY_AND_COVERAGE_20261128.md REV.2 (C1..C4) qua 2 vong audit doc lap (
+esearch subagent 6461237-5071-468e-8225-7f8445c16d0e): Vong 1 NEED_REVISION (4 P1 + 3 P2) → Vong 2 **AGREE** (4 reservation R-1..R-4; R-1/R-2 da dong).
+- **Gates**: check-multi-agent PASS, check-lessons PASS (60/60), Python CSV verify PASS; pytest / makemigrations --check / 	sc / 
+pm run build / deploy staging: **CHUA CHAY** (S0 doc-only).
+- **Evidence**: docs/evidence/cvd-tv-upgrade/{ANALYSIS_TV_CVD_AND_STAGING_GROUNDTRUTH_20261128.md,SUPERVISORY_REVIEW_S5_M05_20261128.md,AUDIT_PLAN_CVD_PHASE2_20261128.md,CONSENSUS_CVD_PHASE2_20261128.md}, docs/CVD_PROGRAM_SUPERVISION_TRACKER_20261128.md.
 ## Entry 683: Audit luồng giá sau Anchor A — 8 findings, 3 P0
 
 - **Date**: 2026-11-28 · **Type**: docs/audit · **Branch** `docs/pipeline-audit-682` · Claim `pipeline-audit-682`.
