@@ -1,3 +1,10 @@
+## Entry 696: Handoff tạm dừng Market Data Integrity S0–S5 (DOC-ONLY, 2026-11-28)
+
+- Agent `handoff-mdi-1128` · Branch `docs/handoff-market-data-integrity-1128`.
+- File: `docs/handoffs/HANDOFF_2026-11-28_MARKET_DATA_INTEGRITY_S0_S5.md` — trạng thái 5 PR, audit verdict, exit criteria, reservation R-1..R-6, agent khác còn in-progress. Bản copy trên `main` qua PR #611.
+- Quyết định Owner: mở khóa S1→S2→S3→S5; S4/S6 khóa; Q2=KHÔNG ghi staging; Q9=default metric=whale.
+- Không code, không migration, không deploy, không probe staging.
+
 ## Entry 695: S5 P1 REQ-BE-M06/07/08 — Market CVD SSOT từ 100% IntradayTick
 
 - Ngày 2026-11-28 · Agent `m05-market-cvd` · Branch `feat/m05-market-cvd`.
