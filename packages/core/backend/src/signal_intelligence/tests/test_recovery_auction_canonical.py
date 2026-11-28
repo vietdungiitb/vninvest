@@ -52,16 +52,16 @@ class RecoverWhaleAuctionCanonicalTests(TestCase):
         self.assertIn('1', out.getvalue())
 
     def test_cleanup_is_idempotent(self) -> None:
-        call_command('recover_whale_auction_canonical', stdout=StringIO())
+        call_command('recover_whale_auction_canonical', execute=True, stdout=StringIO())
         self.assertFalse(WhaleAlertCanonical.objects.filter(pk=self.bad.pk).exists())
         self.assertEqual(WhaleAlertCanonical.objects.count(), 3)
         out = StringIO()
-        call_command('recover_whale_auction_canonical', stdout=out)
+        call_command('recover_whale_auction_canonical', execute=True, stdout=out)
         self.assertEqual(WhaleAlertCanonical.objects.count(), 3)
         self.assertIn('0', out.getvalue())
 
     def test_symbol_filter(self) -> None:
         _seed('FPT', date(2026, 9, 18), _ict(date(2026, 9, 18), 14, 45))
-        call_command('recover_whale_auction_canonical', symbol='FPT', stdout=StringIO())
+        call_command('recover_whale_auction_canonical', symbol='FPT', execute=True, stdout=StringIO())
         self.assertTrue(WhaleAlertCanonical.objects.filter(pk=self.bad.pk).exists())
         self.assertEqual(WhaleAlertCanonical.objects.filter(symbol='FPT').count(), 0)
