@@ -43,7 +43,9 @@ function mapToBar(p, i, adjusted = false) {
   const date = new Date(p.timestamp ?? p.time ?? p.date);
   // adj_close là giá hệ thống: KHÔNG còn nhánh raw close. Thiếu adj_close ⇒
   // bỏ nến (tránh render giá sai basis).
-  const close = Number(p.adj_close);
+  // Daily đã được lọc kỹ ở parseBars; intraday không có adj_close nên vẫn
+  // dùng close của payload (cùng basis vì cả O/H/L/close đều ở payload đó).
+  const close = Number(p.adj_close ?? p.close);
   if (!Number.isFinite(close) || close <= 0) return null;
   // Widget OHLCVBar chỉ có 6 field ⇒ host tự scale O/H/L. Dùng adj_factor khi
   // có; nếu thiếu, suy từ adj_close/close (close lúc này đã là giá hiệu dụng
@@ -52,7 +54,9 @@ function mapToBar(p, i, adjusted = false) {
   const base = Number(p.close);
   const derived = Number.isFinite(base) && base > 0 ? close / base : 1;
   const factor = Number.isFinite(stated) && stated > 0 ? stated : derived;
-  const scale = adjusted ? factor : 1;
+  // close lấy từ adj_close ⇒ O/H/L PHẢI cùng factor, kể cả khi flag off
+  // (nếu không, cùng một nến có open raw / close adjusted).
+  const scale = factor;
   return {
     date,
     open: Number(p.open ?? close) * scale,
@@ -67,10 +71,18 @@ function mapToBar(p, i, adjusted = false) {
 
 export function parseBars(payload, state) {
   const adjusted = payload?.adjusted_display === true;
-  const points = extractPoints(payload).filter(
-    (p) => Number.isFinite(Number(p.adj_close)) && Number(p.adj_close) > 0
-      && (!adjusted || p.price_source !== 'unmapped_cafef')
+  const rawPoints = extractPoints(payload);
+  // Chỉ lọc theo adj_close khi payload THỰC SỰ mang metadata adjusted.
+  // IntradayBar không có field này — nếu lọc sẽ làm chart 1m/5m/1H rỗng.
+  const hasAdjMetadata = rawPoints.some(
+    (p) => p.adj_close != null || p.adj_factor != null || p.price_source != null,
   );
+  const points = hasAdjMetadata
+    ? rawPoints.filter(
+      (p) => Number.isFinite(Number(p.adj_close)) && Number(p.adj_close) > 0
+        && (!adjusted || p.price_source !== 'unmapped_cafef'),
+    )
+    : rawPoints;
   const sorted = points.sort((a, b) =>
     new Date(a.timestamp ?? a.time ?? a.date).getTime()
     - new Date(b.timestamp ?? b.time ?? b.date).getTime());

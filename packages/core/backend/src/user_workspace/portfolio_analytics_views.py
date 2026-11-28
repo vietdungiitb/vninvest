@@ -12,7 +12,9 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from market_data.pricing import DAILY_PRICE_VALUE_FIELDS, effective_close, pilot_adjusted_enabled
+from market_data.pricing import (
+    DAILY_PRICE_VALUE_FIELDS, effective_close, pilot_adjusted_enabled, rebase_base_close,
+)
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -592,10 +594,12 @@ def _nav_series(holdings, symbols, date_from, portfolio=None, tenant=None):
     deltas = _ledger_quantity_deltas(portfolio, tenant, symbols) if portfolio is not None else None
     date_price_map: dict[date, dict[str, Decimal]] = {}
     for p in prices:
-        # adj_close là giá hệ thống cho NAV (flag đang =1). LedgerEntry Q(t) có
-        # thể đã phản ánh SPLIT/BONUS — rủi ro double-count được theo dõi riêng
-        # (xem test_nav_basis_s6.py), không đọc close thô ở đây nữa.
-        eff = effective_close(p)
+        if deltas is not None:
+            # S6: Q(t) đã phản ánh SPLIT/BONUS. Dùng base_close (thông qua helper
+            # duy nhất trong pricing) để tránh nhân đôi hệ số.
+            eff = rebase_base_close(p)
+        else:
+            eff = effective_close(p)
         if eff is None:  # R1: bỏ dòng unmapped_cafef
             continue
         date_price_map.setdefault(p.date, {})[p.symbol] = eff

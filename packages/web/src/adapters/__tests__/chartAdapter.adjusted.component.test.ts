@@ -26,7 +26,8 @@ describe('chartAdapter — adj_close là giá hệ thống', () => {
     const bars = parseBars({ points: rows, adjusted_display: false }, state);
     expect(bars).toHaveLength(2);
     expect(bars[0].close).toBe(17940);
-    expect(bars[0].open).toBe(43000); // flag off ⇒ không scale O/H/L
+    // close lấy từ adj_close ⇒ O/H/L phải cùng factor, kể cả flag off
+    expect(bars[0].open).toBe(18044.9122804);
     expect(bars[1].close).toBe(17630);
     expect(state.priceBasis).toBe('raw'); // nhãn vẫn do BE khai
   });

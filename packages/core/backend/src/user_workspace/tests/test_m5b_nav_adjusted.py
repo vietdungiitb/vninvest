@@ -25,6 +25,8 @@ class M5bNavAdjustedTests(TestCase):
         return _nav_series(self.holdings, ['TPB'], self.day - timedelta(days=1))
 
     def test_adj_close_is_ssot_even_when_flag_off(self):
+        # Owner: adj_close là giá hệ thống, mọi giá hiển thị đều là adjusted.
+        # Flag chỉ còn ý nghĩa nhãn; flag off KHÔNG quay về raw close.
         series = self._series()
         self.assertEqual(len(series), 1)
         self.assertEqual(series[0]['nav'], float(Decimal('17940') * 2))

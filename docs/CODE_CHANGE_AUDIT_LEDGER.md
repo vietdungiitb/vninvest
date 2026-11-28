@@ -10,7 +10,8 @@
 
 - **Owner chot**: khong drop/khong rename `close`; `adj_close` SSOT; `close` chi fallback trong `pricing.py` (diem tuong thich duy nhat). Backfill ~930k dong con thieu la slice sau.
 - **Code** (20 file BE/FE): `pricing.effective_close/effective_ohlc` uu tien adj_close, tra None khi ca hai thieu (bo raise), them `rebase_base_close()`; consumer (chart/ohlcv/NAV/tran-san/he so/technical/screener/advisory) khong doc close truc tiep; FE chartAdapter bo nhanh raw, bo nen khi thieu adj_close; `integrity.py` them `adj_close_null` (khong mark violation); consumer khong ep None→0.
-- **Gate**: pytest 38 passed (5 file unit), FE vitest 5/5, `py_compile`/`node --check` OK, `pre-push-gate` 36 PASS. BE API tests co DB **CHUA CHAY** (khong co Postgres local).
+- **Gate**: pytest 38 passed (5 file unit), FE vitest 5/5, `py_compile`/`node --check` OK, `pre-push-gate` 36 PASS. BE DB-tests (`test_m5b_nav_adjusted.py`) **CHUA CHAY** — `psycopg.ConnectionTimeout`, khong co Postgres local.
+- **B8 audit**: vong 1 NEED_REVISION (4 objection: NAV double-count, intraday rong, tron basis he so, FE flag-off lech) → da sua tai `portfolio_analytics_views.py:596-601`, `chartAdapter.js:47-76`, `adjustment.py:33,183,190`, `test_nav_basis_s6.py` (value-preserving 10000/12000); re-audit **AGREE / 0 objection**.
 - **Migration**: them `0017_merge_20261128_2159.py` do `makemigrations --merge` sinh de giai 2 leaf (0015/0016 tu agent khac); doc system-design regen 154 migration.
 - **Ledger**: don 3 conflict marker tu cac merge truoc + doi duplicate Entry 683 thanh 695.
 - **Reservation**: intraday `IntradayBar` khong co adj_close (can slice rieng); NAV value-preserving da test; khong deploy staging trong slice nay.

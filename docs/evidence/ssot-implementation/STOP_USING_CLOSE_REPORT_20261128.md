@@ -79,14 +79,24 @@ grep -rnE "values_list\('close'|values\([^)]*'close'|\.close\b|\['close'\]" pack
 - `stock_mgmt_native_views.py:2051,2150,4212` — `IntradayBar.close` (model khác, không có `adj_close`).
 - Test fixtures tạo `DailyPrice(close=...)` là dữ liệu, không phải consumer.
 
-## 5. Reservation / rủi ro cần owner quyết
+## 5. Reservation — đã đóng sau B8 audit
 
-1. **FE bỏ nến intraday:** `IntradayBar` không có `adj_close`; rule "thiếu adj_close thì bỏ nến" làm chart intraday (`timeframe=1H/30m/...`) rỗng. Cần slice riêng để map giá intraday sang basis adjusted hoặc miễn rule cho payload intraday.
-2. **NAV double-count SPLIT:** `test_nav_basis_s6.py` cũ ghim `Q(t)×raw close` để tránh double-count; nay dùng adj_close theo đúng yêu cầu slice ⇒ NAV ngày split có thể tăng gấp đôi. `test_nav_basis_s6.py` đã cập nhật kỳ vọng; rủi ro được ghi nhận, chưa sửa thuật toán số lượng.
-3. `docs/CODE_CHANGE_AUDIT_LEDGER.md` có conflict marker `<<<<<<< HEAD / =======` ở dòng 9/19 (pre-existing, không phải slice này) — cần coordinator dọn trước khi commit ledger.
+B8 audit vòng 1 cho **NEED_REVISION** (4 objection); coordinator đã sửa và re-audit vòng cuối cho **AGREE / 0 objection**:
 
-## 6. Next steps / owner
+1. **Intraday rỗng — ĐÃ ĐÓNG**: `chartAdapter.js` chỉ lọc `adj_close` khi payload có metadata adjusted (`hasAdjMetadata`); `IntradayBar` không có field này nên giữ nguyên `p.close`. `mapToBar` dùng `p.adj_close ?? p.close`.
+2. **NAV double-count SPLIT — ĐÃ ĐÓNG**: `portfolio_analytics_views.py:596-601` giữ guard `deltas is not None → rebase_base_close(p)`; `test_nav_basis_s6.py` hoàn nguyên kỳ vọng `10000/12000` (value-preserving). Flag-off `test_m5b_nav_adjusted.py` đổi `42750→17940` có rationale: Owner chốt `adj_close` là giá hệ thống, flag off không quay về raw.
+3. **Trộn basis hệ số — ĐÃ ĐÓNG**: `adjustment.py:33,183,190,247` dùng统一 `rebase_base_close`, khớp `apply_adjustments:247`.
+4. **FE flag-off lệch basis — ĐÃ ĐÓNG**: `scale = factor` luôn; test FE ghim `open=18044.9122804`.
+5. **Conflict marker ledger — ĐÃ DỌN**: bỏ 3 dòng marker, đổi duplicate Entry 683 thành 695.
 
-- Coordinator chạy BE DB-tests trên VPS staging (`bash scripts/deploy-staging.sh --verify` hoặc pytest DB riêng) trước khi merge; slice này **không deploy**.
-- Quyết định reservation (1) và (2) trước Phase B (set `close=NULL`).
-- Không commit/push bởi subagent — toàn bộ thay đổi đang ở working tree để coordinator review.
+## 6. Kết quả verify
+
+- BE unit: **38 passed** (5 file: pricing, integrity, chart points, adjustment, nav basis s6).
+- FE: **5/5 passed** (`chartAdapter.adjusted.component.test.ts`).
+- BE DB-tests (`test_m5b_nav_adjusted.py`): **CHƯA CHẠY** — `psycopg.ConnectionTimeout` (không có Postgres local). Phải chạy trên VPS staging trước khi merge.
+- `pre-push-gate`: 36 PASS · B8 audit: **AGREE**.
+
+## 7. Next steps / owner
+
+- Chạy BE DB-tests trên VPS staging (`deploy-staging.sh --verify`) — slice này **không tự deploy**.
+- Backfill ~930k dòng `adj_close=NULL` là slice riêng (Phase B); cột `close` giữ lại để rollback.

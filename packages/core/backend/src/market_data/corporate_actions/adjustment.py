@@ -30,7 +30,7 @@ def _prev_close(symbol: str, ex_date: date) -> Decimal | None:
         .order_by('-date')
         .first()
     )
-    return effective_close(prev) if prev is not None else None
+    return rebase_base_close(prev) if prev is not None else None
 
 
 def compute_adj_factors(symbol: str) -> list[AdjFactor]:
@@ -179,14 +179,15 @@ def apply_adjustment_service(symbol: str) -> dict:
             'ambiguous': any(e.ambiguous_cash_pct or e.ambiguous_ratio_pct for e in group),
             'ex_date': ex_date,
         }
-        prev_price = effective_close(prev)
+        # Cùng một nền với apply_adjustments(:246) — không trộn adjusted/raw.
+        prev_price = rebase_base_close(prev)
         if prev_price is None:
             raise ValueError('NO_PREV_CLOSE')
         factors.append({'ex_date': ex_date, 'factor': compute_event_factor(payload, prev_price)})
 
     computed = recompute_adjusted(
         [
-            {'date': p.date, 'base_close': effective_close(p),
+            {'date': p.date, 'base_close': rebase_base_close(p),
              'base_as_of': getattr(p, 'base_as_of', None)}
             for p in prices
         ],

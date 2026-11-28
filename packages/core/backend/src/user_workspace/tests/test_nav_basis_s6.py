@@ -1,4 +1,4 @@
-"""NAV dùng giá hệ thống `adj_close` (flag đang =1) — close thô không còn là SSOT."""
+"""S6 — NAV with historical quantities must use raw close, not adj_close."""
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
@@ -20,10 +20,10 @@ class NavBasisContract(SimpleTestCase):
     @patch('market_data.pricing.pilot_adjusted_enabled', return_value=True)
     @patch('market_data.models.DailyPrice.objects.filter')
     @patch('user_workspace.portfolio_analytics_views._ledger_quantity_deltas')
-    def test_ledger_quantities_multiply_adjusted_price(self, mock_deltas, mock_filter, _mock_flag):
-        # Giá hệ thống là adj_close; Q(t) từ LedgerEntry chỉ là số lượng.
-        # (Rủi ro double-count SPLIT được theo dõi ở reservation riêng — slice
-        # này chỉ đảm bảo không đọc close thô.)
+    def test_ledger_quantities_multiply_raw_close(self, mock_deltas, mock_filter, _mock_flag):
+        # Split on day 2 doubles the share count; day-1 adj_close already
+        # divides by the split factor, so multiplying Q(t) x adj_close would
+        # double-count the split.
         mock_filter.return_value.order_by.return_value = [
             _row(date(2024, 1, 1), '100', '50', '0.5'),
             _row(date(2024, 1, 2), '60', '60', '1.0'),
@@ -37,8 +37,8 @@ class NavBasisContract(SimpleTestCase):
             portfolio=object(), tenant=None,
         )
         self.assertEqual(len(series), 2)
-        self.assertEqual(series[0]['nav'], 5000.0)  # 100 shares x adj 50
-        self.assertEqual(series[1]['nav'], 12000.0)  # 200 shares x adj 60
+        self.assertEqual(series[0]['nav'], 10000.0)  # 100 shares x raw 100
+        self.assertEqual(series[1]['nav'], 12000.0)  # 200 shares x raw 60
 
     @patch('market_data.pricing.pilot_adjusted_enabled', return_value=True)
     @patch('market_data.models.DailyPrice.objects.filter')
