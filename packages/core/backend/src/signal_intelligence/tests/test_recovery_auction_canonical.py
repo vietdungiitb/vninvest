@@ -63,11 +63,20 @@ class RecoverWhaleAuctionCanonicalTests(TestCase):
 
     @patch('data_ingest.tasks.backfill_intraday_tick_system.apply_async')
     def test_chain_dispatch_only_when_requested(self, mock_apply) -> None:
+        from market_data.models import IntradayTick
+
+        old_tick = IntradayTick.objects.create(
+            symbol='VIC', timestamp=_ict(date(2026, 9, 18), 14, 45),
+            price=Decimal('100000'), volume=100, side='BUY', match_type='ATC',
+        )
         call_command('recover_whale_auction_canonical', dry_run=True, chain=True, stdout=StringIO())
         mock_apply.assert_not_called()
+        self.assertTrue(IntradayTick.objects.filter(pk=old_tick.pk).exists())
         call_command('recover_whale_auction_canonical', execute=True, chain=True, stdout=StringIO())
         self.assertEqual(mock_apply.call_count, 1)
         self.assertEqual(mock_apply.call_args.kwargs['kwargs']['symbol'], 'VIC')
+        # R1: tick cu phai bi xoa neu khong presence-check se skip backfill.
+        self.assertFalse(IntradayTick.objects.filter(pk=old_tick.pk).exists())
 
     def test_symbol_filter(self) -> None:
         _seed('FPT', date(2026, 9, 18), _ict(date(2026, 9, 18), 14, 45))
