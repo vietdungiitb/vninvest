@@ -41,21 +41,27 @@ function extractPoints(payload) {
 
 function mapToBar(p, i, adjusted = false) {
   const date = new Date(p.timestamp ?? p.time ?? p.date);
-  // M5c: BE trả close thô + adj_close/adj_factor. Widget OHLCVBar chỉ có
-  // 6 field và không tự render adjusted ⇒ host scale CẢ O/H/L/C trước khi
-  // truyền widget. Chỉ scale khi đủ điều kiện (cafef + có factor + adj_close).
-  // F1: mọi nguồn có adj_close/adj_factor đều dùng được — sau Anchor A
-  // price_source là 'vnbroker_fallback', không còn 'cafef'.
-  const useAdjusted = adjusted
-    && p.adj_factor != null
-    && p.adj_close != null;
-  const factor = useAdjusted ? Number(p.adj_factor) : 1;
-  const close = useAdjusted ? Number(p.adj_close) : Number(p.close ?? 0);
+  // adj_close là giá hệ thống: KHÔNG còn nhánh raw close. Thiếu adj_close ⇒
+  // bỏ nến (tránh render giá sai basis).
+  // Daily đã được lọc kỹ ở parseBars; intraday không có adj_close nên vẫn
+  // dùng close của payload (cùng basis vì cả O/H/L/close đều ở payload đó).
+  const close = Number(p.adj_close ?? p.close);
+  if (!Number.isFinite(close) || close <= 0) return null;
+  // Widget OHLCVBar chỉ có 6 field ⇒ host tự scale O/H/L. Dùng adj_factor khi
+  // có; nếu thiếu, suy từ adj_close/close (close lúc này đã là giá hiệu dụng
+  // do BE trả, chỉ làm base suy factor — không phải nguồn giá).
+  const stated = Number(p.adj_factor);
+  const base = Number(p.close);
+  const derived = Number.isFinite(base) && base > 0 ? close / base : 1;
+  const factor = Number.isFinite(stated) && stated > 0 ? stated : derived;
+  // close lấy từ adj_close ⇒ O/H/L PHẢI cùng factor, kể cả khi flag off
+  // (nếu không, cùng một nến có open raw / close adjusted).
+  const scale = factor;
   return {
     date,
-    open: Number(p.open ?? p.close ?? 0) * factor,
-    high: Number(p.high ?? p.close ?? 0) * factor,
-    low: Number(p.low ?? p.close ?? 0) * factor,
+    open: Number(p.open ?? close) * scale,
+    high: Number(p.high ?? close) * scale,
+    low: Number(p.low ?? close) * scale,
     close,
     volume: Number(p.volume ?? 0),
     index: i,
@@ -65,9 +71,18 @@ function mapToBar(p, i, adjusted = false) {
 
 export function parseBars(payload, state) {
   const adjusted = payload?.adjusted_display === true;
-  const points = extractPoints(payload).filter(
-    (p) => !adjusted || p.price_source !== 'unmapped_cafef'
+  const rawPoints = extractPoints(payload);
+  // Chỉ lọc theo adj_close khi payload THỰC SỰ mang metadata adjusted.
+  // IntradayBar không có field này — nếu lọc sẽ làm chart 1m/5m/1H rỗng.
+  const hasAdjMetadata = rawPoints.some(
+    (p) => p.adj_close != null || p.adj_factor != null || p.price_source != null,
   );
+  const points = hasAdjMetadata
+    ? rawPoints.filter(
+      (p) => Number.isFinite(Number(p.adj_close)) && Number(p.adj_close) > 0
+        && (!adjusted || p.price_source !== 'unmapped_cafef'),
+    )
+    : rawPoints;
   const sorted = points.sort((a, b) =>
     new Date(a.timestamp ?? a.time ?? a.date).getTime()
     - new Date(b.timestamp ?? b.time ?? b.date).getTime());
@@ -77,20 +92,16 @@ export function parseBars(payload, state) {
   // series stays visible but is labelled as provider-adjusted fallback.
   let basis = 'raw';
   let note;
-  let visible = sorted;
+  const visible = sorted;
   if (adjusted) {
-    const adjustedRows = sorted.filter(
-      (p) => p.adj_factor != null && p.adj_close != null,
+    const withFactor = sorted.filter(
+      (p) => p.adj_factor != null && Number(p.adj_factor) > 0,
     );
-    if (adjustedRows.length > 0) {
+    if (sorted.length > 0) {
       basis = 'adjusted';
-      if (adjustedRows.length < sorted.length) {
-        visible = adjustedRows;
-        note = 'mixed_sources_dropped_legacy';
+      if (withFactor.length < sorted.length) {
+        note = 'mixed_sources_partial_adjustment_basis';
       }
-    } else {
-      basis = 'provider_adjusted_fallback';
-      note = 'no_cafef_source';
     }
   }
   // Basis do BE khai báo (SSOT) — FE không tự suy từ price_source nữa.
@@ -104,7 +115,7 @@ export function parseBars(payload, state) {
   }
   return visible
     .map((p, i) => mapToBar(p, i, adjusted))
-    .filter((b) => !isNaN(b.date.getTime()));
+    .filter((b) => b !== null && !isNaN(b.date.getTime()));
 }
 
 export function createChartStockDataAdapter({ env = {} }) {

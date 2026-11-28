@@ -3769,6 +3769,8 @@ def reconcile_cafef_drift(self, symbols: list[str] | None = None,
 
     if os.getenv('PRICE_MIGRATION_PAUSED', '0') == '1':
         return {'skipped': True, 'reason': 'PRICE_MIGRATION_PAUSED=1'}
+    from market_data.pricing import DAILY_PRICE_VALUE_FIELDS, effective_close
+
     if symbols is None:
         symbols = list(
             DailyPrice.objects.filter(anchor_basis_q(), adj_close__isnull=False)
@@ -3781,13 +3783,16 @@ def reconcile_cafef_drift(self, symbols: list[str] | None = None,
     for symbol in symbols:
         rows = list(
             DailyPrice.objects.filter(symbol=symbol).filter(anchor_basis_q())
-            .order_by('date').values('date', 'close')[:120]
+            .order_by('date').values(*DAILY_PRICE_VALUE_FIELDS)[:120]
         )
-        if len(rows) < 2:
+        # drift sentinel so sánh trên giá hệ thống (adjusted), bỏ dòng thiếu giá.
+        priced = [(r['date'], effective_close(r)) for r in rows]
+        priced = [(d, c) for d, c in priced if c is not None]
+        if len(priced) < 2:
             continue
         frame = pd.DataFrame({
-            'time': pd.to_datetime([r['date'] for r in rows]),
-            'close': [float(r['close']) for r in rows],
+            'time': pd.to_datetime([d for d, _ in priced]),
+            'close': [float(c) for _, c in priced],
         })
         try:
             report = Vnbroker().reconcile_prices(

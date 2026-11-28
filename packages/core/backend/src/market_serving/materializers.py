@@ -59,6 +59,7 @@ def materialize_pre_open_snapshots(
     render a stable pre-market view before the live session starts.
     """
     from market_data.models import DailyPrice, StockProfile
+    from market_data.pricing import DAILY_PRICE_VALUE_FIELDS, effective_close
     from market_serving.models import SymbolSnapshot
     
     try:
@@ -80,7 +81,7 @@ def materialize_pre_open_snapshots(
             DailyPrice.objects
             .filter(symbol__in=target_symbols, date__lte=snapshot_date)
             .order_by('symbol', '-date')
-            .values('symbol', 'date', 'close', 'volume')
+            .values(*DAILY_PRICE_VALUE_FIELDS)
         )
 
         latest_rows: dict[str, dict] = {}
@@ -103,15 +104,20 @@ def materialize_pre_open_snapshots(
                 missing_symbols.append(symbol)
                 continue
 
-            latest_close = Decimal(str(latest_row.get('close') or 0))
+            latest_close = effective_close(latest_row)
+            if latest_close is None:
+                # Không ép None→0: bỏ mã thiếu cả adj_close lẫn close.
+                missing_symbols.append(symbol)
+                continue
             previous_row = previous_rows.get(symbol)
             previous_close = None
             reference_price = None
             ceiling = None
             floor = None
             
-            if previous_row is not None and previous_row.get('close') is not None:
-                previous_close = Decimal(str(previous_row.get('close') or 0))
+            if previous_row is not None:
+                previous_close = effective_close(previous_row)
+            if previous_close is not None:
                 reference_price = previous_close
                 ceiling = reference_price * Decimal('1.07')
                 floor = reference_price * Decimal('0.93')

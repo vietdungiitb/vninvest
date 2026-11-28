@@ -55,6 +55,9 @@ def test_factor_inconsistent_with_ratio_is_flagged():
 def test_raw_only_rows_are_valid():
     report = audit_rows([_row(adj_close=None, adj_factor=None)])
     assert report['ok'] is True
+    # adj_close_null là code thống kê cho ops — KHÔNG mark violation.
+    assert report['counts']['adj_close_null'] == 0
+    assert 'adj_close_null' not in report['violations']
 
 
 def test_adjustment_without_factor_is_flagged():

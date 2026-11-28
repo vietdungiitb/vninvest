@@ -104,7 +104,8 @@ def fetch_realtime_tickers_from_vnbroker(symbols: list[str]) -> list[dict]:
                 DailyPrice.objects.filter(symbol=symbol.upper(), date__lt=today)
                 .order_by('-date').first()
             )
-            ref_dec = yesterday_price.close if yesterday_price else close
+            from market_data.pricing import effective_close
+            ref_dec = (effective_close(yesterday_price) if yesterday_price else None) or close
 
             price_change = close - ref_dec
             price_change_pct = (price_change / ref_dec * Decimal('100')) if ref_dec != 0 else Decimal('0')
@@ -139,6 +140,7 @@ def materialize_symbol_snapshot_from_vnbroker(symbols: list[str] | None = None):
     Writes same SymbolSnapshot contract (no downstream changes needed).
     """
     from market_data.models import DailyPrice
+    from market_data.pricing import DAILY_PRICE_VALUE_FIELDS, effective_close
     from market_serving.models import SymbolSnapshot
     
     try:
@@ -192,13 +194,13 @@ def materialize_symbol_snapshot_from_vnbroker(symbols: list[str] | None = None):
             row['symbol']: row
             for row in DailyPrice.objects.filter(
                 symbol__in=target_symbols, date=yesterday
-            ).values('symbol', 'close')
+            ).values(*DAILY_PRICE_VALUE_FIELDS)
         }
         _dp_today = {
             row['symbol']: row
             for row in DailyPrice.objects.filter(
                 symbol__in=target_symbols, date=today
-            ).values('symbol', 'open', 'high', 'low', 'close', 'volume')
+            ).values(*DAILY_PRICE_VALUE_FIELDS)
         }
         live_prices: dict[str, dict] = {}
         for sym in target_symbols:
@@ -233,21 +235,27 @@ def materialize_symbol_snapshot_from_vnbroker(symbols: list[str] | None = None):
                     live_high = live['high']
                     live_low = live['low']
                 elif today_db_price:
-                    live_close = today_db_price['close']
+                    fallback_close = effective_close(today_db_price)
+                    if fallback_close is None:
+                        logger.debug('No effective close for %s today — skipping', symbol)
+                        continue
+                    live_close = fallback_close
                     live_volume = today_db_price['volume']
-                    live_open = today_db_price['open'] or today_db_price['close']
-                    live_high = today_db_price['high'] or today_db_price['close']
-                    live_low = today_db_price['low'] or today_db_price['close']
+                    live_open = today_db_price['open'] or fallback_close
+                    live_high = today_db_price['high'] or fallback_close
+                    live_low = today_db_price['low'] or fallback_close
                 else:
                     logger.debug(f"No price data for {symbol} today — skipping")
                     continue
 
                 # Reference price for change/ceiling/floor calculations
                 if yesterday_price:
-                    reference_price = yesterday_price['close']
+                    reference_price = effective_close(yesterday_price)
                 elif today_db_price:
-                    reference_price = today_db_price['close']
+                    reference_price = effective_close(today_db_price)
                 else:
+                    reference_price = None
+                if reference_price is None:
                     reference_price = live_close
 
                 price_change = live_close - reference_price

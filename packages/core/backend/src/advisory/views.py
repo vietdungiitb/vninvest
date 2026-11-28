@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 from commercial.models import QuotaRecord
 from identity_access.models import CoreTenant
 from market_data.models import DailyPrice
-from market_data.pricing import pilot_adjusted_enabled
+from market_data.pricing import DAILY_PRICE_VALUE_FIELDS, effective_close, pilot_adjusted_enabled
 from ops_audit.models import AuditEvent
 
 from .models import AdvisoryRecord, AdvisorySession, SystemAISettings
@@ -966,9 +966,14 @@ class AdvisoryBacktestView(APIView):
             DailyPrice.objects
             .filter(symbol=symbol, date__gte=cutoff - timedelta(days=10))
             .order_by('date')
-            .values_list('date', 'close')
+            .values(*DAILY_PRICE_VALUE_FIELDS)
         )
-        closes = [(d, float(c)) for d, c in price_rows]
+        closes = [
+            (r['date'], float(c))
+            for r in price_rows
+            for c in [effective_close(r)]
+            if c is not None
+        ]
         close_by_date = {d: c for d, c in closes}
 
         samples = []

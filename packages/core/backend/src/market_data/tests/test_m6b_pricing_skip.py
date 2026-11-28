@@ -41,3 +41,26 @@ class M6bPricingSkipTests(SimpleTestCase):
     @patch.dict('os.environ', {'PRICE_ADJUSTED_DISPLAY': 'false'})
     def test_unmapped_row_keeps_raw_when_flag_off(self):
         self.assertEqual(effective_close(row()), Decimal('42750'))
+
+    def test_adj_close_is_ssot_even_when_flag_off(self):
+        r = row('vnbroker_legacy')
+        r.adj_close = Decimal('17940')
+        r.adj_factor = None  # factor có thể suy từ adj_close/close
+        self.assertEqual(effective_close(r), Decimal('17940'))
+        self.assertEqual(effective_ohlc(r)[3], Decimal('17940'))
+        expected_open = Decimal('17940') / Decimal('42750') * Decimal('43000')
+        self.assertEqual(effective_ohlc(r)[0], expected_open)
+
+    def test_no_close_no_adj_returns_none_instead_of_raising(self):
+        r = row('vnbroker_legacy')
+        r.close = None
+        self.assertIsNone(effective_close(r))
+        self.assertIsNone(effective_ohlc(r))
+
+    def test_dict_values_row_is_supported(self):
+        r = {'price_source': 'vnbroker_fallback', 'open': Decimal('10'),
+             'high': Decimal('12'), 'low': Decimal('9'), 'close': Decimal('11'),
+             'adj_close': Decimal('5.5'), 'adj_factor': Decimal('0.5')}
+        self.assertEqual(effective_close(r), Decimal('5.5'))
+        self.assertEqual(effective_ohlc(r)[3], Decimal('5.5'))
+        self.assertEqual(effective_ohlc(r)[1], Decimal('6'))

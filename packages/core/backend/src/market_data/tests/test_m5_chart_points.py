@@ -47,7 +47,7 @@ class M5ChartPointTests(SimpleTestCase):
         ]
         points = _aggregate_daily_rows(rows, 'W')
         self.assertEqual(len(points), 1)
-        self.assertEqual(points[0]['close'], 43100.0)  # close = phiên cuối
+        self.assertEqual(points[0]['close'], 18080.0)  # giá hệ thống = adj của phiên cuối
         self.assertEqual(points[0]['adj_close'], 18080.0)  # adj = phiên cuối, KHÔNG aggregate
         self.assertEqual(points[0]['adj_factor'], 0.4195)
         self.assertEqual(points[0]['price_source'], 'cafef')
@@ -67,7 +67,7 @@ class M5ChartPointTests(SimpleTestCase):
         ]
         bars = _aggregate_daily_to_ohlcv_bars(rows, 'W')
         self.assertEqual(len(bars), 1)
-        self.assertEqual(bars[0]['close'], 43100.0)
+        self.assertEqual(bars[0]['close'], 18080.0)  # adj_close là giá hệ thống
         self.assertEqual(bars[0]['adj_close'], 18080.0)
         self.assertEqual(bars[0]['adj_factor'], 0.4195)
         self.assertEqual(bars[0]['price_source'], 'cafef')

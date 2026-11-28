@@ -12,7 +12,9 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from market_data.pricing import effective_close, pilot_adjusted_enabled
+from market_data.pricing import (
+    DAILY_PRICE_VALUE_FIELDS, effective_close, pilot_adjusted_enabled, rebase_base_close,
+)
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -593,9 +595,9 @@ def _nav_series(holdings, symbols, date_from, portfolio=None, tenant=None):
     date_price_map: dict[date, dict[str, Decimal]] = {}
     for p in prices:
         if deltas is not None:
-            # S6: Q(t) already reflects SPLIT/BONUS; adj_close also divides by
-            # that factor. Multiplying both double-counts the corporate action.
-            eff = Decimal(str(p.close)) if p.close is not None else None
+            # S6: Q(t) đã phản ánh SPLIT/BONUS. Dùng base_close (thông qua helper
+            # duy nhất trong pricing) để tránh nhân đôi hệ số.
+            eff = rebase_base_close(p)
         else:
             eff = effective_close(p)
         if eff is None:  # R1: bỏ dòng unmapped_cafef
@@ -629,9 +631,9 @@ def _benchmark_returns(symbol, date_from, date_to):
     rows = (
         DailyPrice.objects
         .filter(symbol=symbol, date__gte=date_from, date__lte=date_to)
-        .order_by('date').values_list('close', flat=True)
+        .order_by('date').values(*DAILY_PRICE_VALUE_FIELDS)
     )
-    closes = [float(c) for c in rows if c is not None]
+    closes = [float(c) for c in (effective_close(r) for r in rows) if c is not None]
     if len(closes) < 2:
         return [], 'no_benchmark_data'
     return [(cur - prev) / prev for prev, cur in zip(closes, closes[1:]) if prev != 0], None
@@ -2935,16 +2937,18 @@ class PortfolioWhaleAnalyticsView(APIView):
             reference_price = float(snapshot_row.reference_price)
         elif snapshot_row is not None and snapshot_row.price is not None and snapshot_row.price_change is not None:
             reference_price = float(snapshot_row.price) - float(snapshot_row.price_change)
-        elif previous_daily is not None and previous_daily.close is not None:
-            reference_price = float(previous_daily.close)
-        elif current_daily is not None and current_daily.open is not None:
+        elif previous_daily is not None:
+            eff_prev = effective_close(previous_daily)
+            reference_price = float(eff_prev) if eff_prev is not None else None
+        if reference_price is None and current_daily is not None and current_daily.open is not None:
             reference_price = float(current_daily.open)
 
         latest_price = None
         if snapshot_row is not None and snapshot_row.price is not None:
             latest_price = float(snapshot_row.price)
-        elif current_daily is not None and current_daily.close is not None:
-            latest_price = float(current_daily.close)
+        elif current_daily is not None:
+            eff_current = effective_close(current_daily)
+            latest_price = float(eff_current) if eff_current is not None else None
 
         price_points = {}
         bubble_series = []
@@ -3589,7 +3593,7 @@ def _compute_scan(conditions, session_date, include_ai):
     lookback_date = session_date - timedelta(days=window_days)
     prices = DailyPrice.objects.filter(
         symbol__in=symbols, date__gte=lookback_date).only(
-        'symbol', 'date', 'close', 'volume', 'high', 'low').order_by('symbol', 'date')
+        *DAILY_PRICE_VALUE_FIELDS).order_by('symbol', 'date')
 
     history_map = defaultdict(list)
     for p in prices:
@@ -3916,8 +3920,12 @@ class PortfolioScreenerRuleRunView(APIView):
             valued.sort(key=lambda item: _scan_sort_value(item, sort), reverse=(order == 'desc'))
             matched = valued + noval
         else:
-            # Legacy path (no params): exact P0 behavior — close desc, full list.
-            matched.sort(key=lambda item: item.get('close') or 0, reverse=True)
+            # Legacy path (no params): close desc, full list. None (thiếu giá)
+            # luôn xếp cuối, KHÔNG ép 0.
+            valued = [r for r in matched if r.get('close') is not None]
+            missing = [r for r in matched if r.get('close') is None]
+            valued.sort(key=lambda item: item['close'], reverse=True)
+            matched = valued + missing
 
         payload = {
             'rule_id': rule.id,
@@ -4591,10 +4599,13 @@ class ScreenerHistoryBacktestView(APIView):
             if run_date:
                 qs = qs.filter(date__gt=run_date)
             qs = qs.order_by('date')[:horizon]
-            closes = list(qs.values_list('close', flat=True))
-            if not closes:
+            exits = [
+                c for c in (effective_close(r) for r in qs.values(*DAILY_PRICE_VALUE_FIELDS))
+                if c is not None
+            ]
+            if not exits:
                 continue
-            exit_price = float(closes[-1])
+            exit_price = float(exits[-1])
             win = (exit_price > entry) if action == 'BUY' else (exit_price < entry)
             if win:
                 wins += 1

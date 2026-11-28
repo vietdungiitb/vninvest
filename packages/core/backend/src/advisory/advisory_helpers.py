@@ -4,7 +4,6 @@ Advisory helpers for packages/core backend.
 Includes prompt config parser & validator, and lookback window context builders.
 """
 import logging
-from decimal import Decimal
 
 from market_data.models import DailyPrice
 from market_data.pricing import effective_ohlc
@@ -233,10 +232,9 @@ def build_ohlcv_lookback_context(symbol: str, limit: int = 20) -> str:
         if eff is None:  # R1: bỏ dòng unmapped_cafef khỏi lookback adjusted
             continue
         p_open, p_high, p_low, p_close = eff
-        p_open = p_open if p_open is not None else Decimal('0')
-        p_high = p_high if p_high is not None else Decimal('0')
-        p_low = p_low if p_low is not None else Decimal('0')
-        p_close = p_close if p_close is not None else Decimal('0')
+        if any(v is None for v in (p_open, p_high, p_low, p_close)):
+            # Không ép None→0: bỏ dòng thiếu giá, tránh đưa giá 0 giả vào prompt.
+            continue
         p_vol = getattr(p, 'volume', 0)
 
         context += f"| {p.date} | {float(p_open):,.0f} | {float(p_high):,.0f} | {float(p_low):,.0f} | {float(p_close):,.0f} | {int(p_vol):,} |\n"
