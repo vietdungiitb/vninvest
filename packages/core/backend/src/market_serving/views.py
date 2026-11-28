@@ -94,6 +94,16 @@ def _delta_strength_pct_from_facts(obj: SessionFacts) -> float:
     return round((obj.whale_net_flow or 0) / total * 100.0, 4)
 
 
+def _reconciliation_quality(symbol: str, fallback: str) -> str:
+    """S6: phan anh ket qua doi soat that thay vi hard-code verified."""
+    from market_data.models import GlobalSymbolCoverage
+
+    row = GlobalSymbolCoverage.objects.filter(registry__symbol=symbol).first()
+    if row and isinstance(row.detail, dict) and row.detail.get('data_quality'):
+        return str(row.detail['data_quality'])
+    return fallback
+
+
 def _get_materialized_session_fact_buckets(facts: SessionFacts, window: str) -> list[dict]:
     return list(
         SessionFactsBucket.objects
@@ -543,7 +553,9 @@ class SessionFactsCvdView(APIView):
             'unit': 'vnd',
             'metric': self._metric,
             'source': 'market_tick_aggregate' if self._metric == 'market' else 'whale_aggregate',
-            'data_quality': 'verified' if self._metric == 'market' else 'derived_from_whale_alerts',
+            'data_quality': _reconciliation_quality(
+                symbol, 'verified' if self._metric == 'market' else 'derived_from_whale_alerts'
+            ),
             'cvd_source': (
                 buckets[0].get('cvd_source', 'whale_fallback_only') if buckets
                 else 'whale_fallback_only'
@@ -685,7 +697,9 @@ class SessionFactsCvdView(APIView):
             'unit': 'vnd',
             'metric': self._metric,
             'source': 'market_tick_aggregate' if self._metric == 'market' else 'whale_aggregate',
-            'data_quality': 'verified' if self._metric == 'market' else 'derived_from_whale_alerts',
+            'data_quality': _reconciliation_quality(
+                symbol, 'verified' if self._metric == 'market' else 'derived_from_whale_alerts'
+            ),
             'coverage_ratio': bucket_rows[0].get('coverage_ratio', 0.0) if bucket_rows else 0.0,
             'cvd_source': bucket_rows[0].get('cvd_source', 'whale_fallback_only') if bucket_rows else 'whale_fallback_only',
             'revision': revision,

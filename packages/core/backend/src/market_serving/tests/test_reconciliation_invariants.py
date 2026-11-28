@@ -62,9 +62,18 @@ class ReconciliationInvariantTests(TestCase):
         from market_serving.tasks import reconcile_market_data_invariants
 
         with patch('market_serving.reconciliation.check_invariants') as mock_check, \
+             patch('market_serving.reconciliation_tasks._build_payload') as mock_payload, \
              patch('market_serving.reconciliation_tasks._notify_soc') as mock_soc:
             mock_check.return_value = [{'code': 'I-1', 'detail': 'whale > bar'}]
+            mock_payload.return_value = {'has_data': True}
             result = reconcile_market_data_invariants(symbol='VIC', session_date='2026-11-25')
         assert result['data_quality'] == 'degraded'
         assert result['violations'] == 1
         mock_soc.assert_called_once()
+
+    def test_empty_payload_is_not_verified(self):
+        from market_serving.tasks import reconcile_market_data_invariants
+
+        result = reconcile_market_data_invariants(symbol='NOPE', session_date='2026-11-25')
+        assert result['data_quality'] != 'verified'
+        assert any(v['code'] == 'I-0' for v in result['detail'])
