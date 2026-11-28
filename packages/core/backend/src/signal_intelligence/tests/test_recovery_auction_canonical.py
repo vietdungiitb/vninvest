@@ -63,7 +63,7 @@ class RecoverWhaleAuctionCanonicalTests(TestCase):
 
     @patch('data_ingest.tasks.backfill_intraday_tick_system.apply_async')
     def test_chain_dispatch_only_when_requested(self, mock_apply) -> None:
-        call_command('recover_whale_auction_canonical', execute=True, stdout=StringIO())
+        call_command('recover_whale_auction_canonical', dry_run=True, chain=True, stdout=StringIO())
         mock_apply.assert_not_called()
         call_command('recover_whale_auction_canonical', execute=True, chain=True, stdout=StringIO())
         self.assertEqual(mock_apply.call_count, 1)
