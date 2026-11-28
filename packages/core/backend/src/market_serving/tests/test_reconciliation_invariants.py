@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, time, timezone as dt_timezone
 
-import pytest
+from django.test import TestCase
 
 from market_serving.reconciliation import check_invariants
 
@@ -27,7 +27,7 @@ def _clean(**overrides):
     return payload
 
 
-class ReconciliationInvariantTests:
+class ReconciliationInvariantTests(TestCase):
     def test_clean_payload_has_no_violation(self):
         assert check_invariants(_clean()) == []
 
