@@ -546,7 +546,7 @@ class StockManagementNativeApiTestCase(TestCase):
             price=18.2,
             volume=100,
             side=IntradayTick.SideChoices.BUY,
-            source='core', price_source='core',
+            source='core',
         )
 
         native_response = self.client.get('/core/v1/stock-management/stocks/TPB/order-flow/?window=30m&limit=10')
@@ -701,7 +701,7 @@ class StockManagementNativeApiTestCase(TestCase):
             price=18.2,
             volume=100,
             side=IntradayTick.SideChoices.BUY,
-            source='core', price_source='core',
+            source='core',
         )
         IntradayTick.objects.create(
             symbol='TPB',
@@ -709,7 +709,7 @@ class StockManagementNativeApiTestCase(TestCase):
             price=18.21,
             volume=1200,
             side=IntradayTick.SideChoices.SELL,
-            source='core', price_source='core',
+            source='core',
         )
         IntradayTick.objects.create(
             symbol='TPB',
@@ -717,7 +717,7 @@ class StockManagementNativeApiTestCase(TestCase):
             price=18.22,
             volume=5200,
             side=IntradayTick.SideChoices.BUY,
-            source='core', price_source='core',
+            source='core',
         )
 
         response = self.client.get('/core/v1/stock-management/stocks/TPB/order-flow/?window=30m&limit=10')
