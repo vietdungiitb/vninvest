@@ -1,3 +1,11 @@
+## Entry 713: Handoff cuối — Master Plan S0-S6 + CVD Phase 2 C1-C4 CODE-COMPLETE (DOC-ONLY)
+
+- Ngày 2026-11-29 · Agent `handoff-code-complete` · Branch `docs/handoff-code-complete-1129` (base `origin/dev fd47107f3`).
+- File: `docs/handoffs/HANDOFF_2026-11-29_MASTER_PLAN_CODE_COMPLETE.md` — danh sách 13 PR đã merge (S0-S6 + C1-C4 + doc TV), Entry 691-712, bằng chứng evidence, reservation Q2/Q8.
+- Gates cuối dev: `check-multi-agent` 0; `check-system-design` SACH; `pre-push-gate` 36 PASS/0 FAIL.
+- Con lai: deploy staging, probe read-only, S4 dry-run/execute (khoa Q2), beat 15:15 that, full regression — deu ghi **CHUA CHAY** trong handoff.
+- Khong code, khong migration, khong staging write.
+
 ## Entry 712: C4 P2 — FE dual-mode Whale/Market CVD, anchor & trust badge (Phase 2 cuối)
 
 - Ngày 2026-11-29 · Agent `c4-fe-wiring` · Branch `feat/c4-fe-wiring` (rebase `origin/dev 36dce2ba2`).
