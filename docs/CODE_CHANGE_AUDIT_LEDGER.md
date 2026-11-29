@@ -1,3 +1,11 @@
+## Entry 701: Phân tích CVD TradingView, đối chiếu staging & kế hoạch CVD Phase 2 (doc-only S0)
+
+- Ngày 2026-11-28 · Agent `cvd-tv-analysis-plan` · Branch `docs/cvd-tv-analysis-plan`.
+- **TV CSV + Staging probe:** 3 file CSV (`VHM 1D` 300 bar, `VIC 60` 1.255 bar, `VIC 1D` 328 bar): delta `1m` vs `30m` ngược dấu **64/250 ngày (25,6%)**, đảo chiều 4/13 tháng; `CVD High < max(O,C)` ở 31–38% bar; `VHM` 4 ngày `Intrabars=0`. Probe read-only VPS (5.405.992 tick): `VHM` coverage 5,5–63,2%, `VIC` 25,6%; **55.386/55.401** tick `<1000` là penny/CW hợp lệ, chỉ 15 rows/5 mã lỗi đơn vị.
+- **Giám sát S5:** 4 phát hiện `SR-01..SR-04` (`coverage_ratio=1.0` gán cứng, `datetime.combine` naive, top-level lấy `buckets[0]`, guard đơn vị) → đưa vào **Slice C1**; cấm bật `enableCVD` công khai trước khi C1+S4 xong.
+- **Kế hoạch:** `PLAN_CVD_PHASE2_TV_PARITY_AND_COVERAGE_20261128.md` REV.2 (`C1..C4`) qua 2 vòng audit độc lập → **AGREE** (4 reservation `R-1..R-4`, R-1/R-2 đã đóng).
+- **Gates:** `check-multi-agent` PASS, `check-lessons` PASS (60/60), Python CSV verify PASS. **CHƯA CHẠY**: pytest / `makemigrations --check` / `tsc` / `npm run build` / deploy staging (S0 doc-only).
+
 ## Entry 698: S6 P1/P2 REQ-BE-M09/10 — reconciliation 6 bất biến (code + unit test)
 
 - Ngày 2026-11-29 · Agent `m06-reconciliation` · Branch `feat/m06-reconciliation` (rebase `origin/dev 4b41442c0`).
