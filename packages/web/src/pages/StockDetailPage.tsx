@@ -356,17 +356,17 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
         onCvdMetricChange: setCvdMetric,
         onCvdAnchorChange: setCvdAnchor,
         cvdTrustBadge: (() => {
-          if (cvdMetric !== "market") return "Whale CVD";
+          if (cvdMetric !== "market") return t("stockDetail.cvdWhale");
           if (String(activeTimeframe).toLowerCase() === "w") {
-            return "Market CVD chưa hỗ trợ khung 1W — đang hiển thị Whale CVD";
+            return t("stockDetail.cvdWeeklyUnsupported");
           }
           const source = chartOrderFlowData?._cvd_source;
           const coverage = chartOrderFlowData?._cvd_coverage;
-          if (!source) return "Whale CVD";
+          if (!source) return t("stockDetail.cvdWhale");
           const pct = Math.round(Number(coverage || 0) * 100);
-          if (source === "full_tick") return `Tick đầy đủ (${pct}%)`;
-          if (source === "partial_tick") return `Tick một phần (${pct}% KL phiên)`;
-          return "Chỉ lệnh lớn ≥500M";
+          if (source === "full_tick") return t("stockDetail.cvdFullTick", { pct });
+          if (source === "partial_tick") return t("stockDetail.cvdPartialTick", { pct });
+          return t("stockDetail.cvdFallbackOnly");
         })(),
         whaleSignals: chartWhaleSignals,
         workspaceId: `stock-${symbol}`,
