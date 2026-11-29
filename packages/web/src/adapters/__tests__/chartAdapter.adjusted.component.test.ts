@@ -42,7 +42,7 @@ describe('chartAdapter — adj_close là giá hệ thống', () => {
     expect(bars[0].low).toBeCloseTo(42000 * 0.4196491228, 2);
     expect(bars[1].close).toBeCloseTo(17630, 2);
     expect(state.priceBasis).toBe('adjusted');
-    expect(state.basisNote).toBeUndefined();
+    expect(state.basisNote).toBe('missing_adjusted'); // Option 2: dòng thiếu adj bị bỏ + nhãn
   });
 
   it('mã 100% legacy (không có adj_close) → không có nến', () => {
@@ -55,7 +55,7 @@ describe('chartAdapter — adj_close là giá hệ thống', () => {
     expect(bars).toHaveLength(0);
   });
 
-  it('thiếu adj_factor nhưng có adj_close → suy factor từ adj_close/close', () => {
+  it('thiếu adj_factor và raw_close → factor=1, KHÔNG suy từ p.close', () => {
     const state = { priceBasis: 'init' } as { priceBasis: string; basisNote?: string };
     const bars = parseBars({
       points: [{
@@ -66,9 +66,52 @@ describe('chartAdapter — adj_close là giá hệ thống', () => {
     }, state);
     expect(bars).toHaveLength(1);
     expect(bars[0].close).toBe(50);
-    expect(bars[0].open).toBeCloseTo(50, 2);
+    expect(bars[0].open).toBe(100); // không có raw_close/adj_factor ⇒ không scale
     expect(state.priceBasis).toBe('adjusted');
     expect(state.basisNote).toBe('mixed_sources_partial_adjustment_basis');
+  });
+
+  it('Option 2: daily có raw_close nhưng thiếu adj_close → vẫn bỏ nến, không fallback p.close', () => {
+    const state = { priceBasis: 'init' } as { priceBasis: string; basisNote?: string };
+    const bars = parseBars({
+      points: [{
+        date: '2010-10-19', open: 5900, high: 6000, low: 5800, close: 5995.23,
+        raw_close: 5995.23, adj_close: null, adj_factor: null,
+        price_source: 'vnbroker_legacy', volume: 100,
+      }],
+      adjusted_display: true,
+    }, state);
+    expect(bars).toHaveLength(0);
+    expect(state.basisNote).toBe('missing_adjusted');
+  });
+
+  it('factor suy từ raw_close khi có, KHÔNG suy từ p.close', () => {
+    const state = { priceBasis: 'init' } as { priceBasis: string; basisNote?: string };
+    const bars = parseBars({
+      points: [{
+        date: '2010-10-19', open: 5900, high: 6000, low: 5800, close: 5995.23,
+        raw_close: 6000, adj_close: 5595.35, adj_factor: null,
+        price_source: 'vnbroker_legacy', volume: 100,
+      }],
+      adjusted_display: true,
+    }, state);
+    expect(bars).toHaveLength(1);
+    expect(bars[0].close).toBe(5595.35);
+    expect(bars[0].open).toBeCloseTo(5900 * 5595.35 / 6000, 2);
+  });
+
+  it('intraday không có metadata adjusted → vẫn dùng close của payload', () => {
+    const state = { priceBasis: 'init' } as { priceBasis: string; basisNote?: string };
+    const bars = parseBars({
+      points: [{
+        date: '2026-11-29T09:00:00', open: 10, high: 13, low: 9,
+        close: 12, volume: 100,
+      }],
+      adjusted_display: true,
+    }, state);
+    expect(bars).toHaveLength(1);
+    expect(bars[0].close).toBe(12);
+    expect(bars[0].open).toBe(10);
   });
 
   it('R-B: notify listener khi basis doi', () => {

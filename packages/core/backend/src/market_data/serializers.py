@@ -20,7 +20,7 @@ class DailyPriceSerializer(serializers.ModelSerializer):
     class Meta:
         model = DailyPrice
         fields = [
-            'symbol', 'date', 'open', 'high', 'low', 'close',
+            'symbol', 'date', 'open', 'high', 'low', 'close', 'raw_close',
             'volume', 'value', 'change_pct', 'source', 'is_adjusted',
             'adj_close', 'adj_factor', 'price_source',
         ]

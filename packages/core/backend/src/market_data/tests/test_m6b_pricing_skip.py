@@ -12,7 +12,7 @@ from market_data.pricing import effective_close, effective_ohlc
 def row(source='unmapped_cafef'):
     return SimpleNamespace(
         date=date(2022, 1, 4), open=Decimal('43000'), high=Decimal('43500'),
-        low=Decimal('42000'), close=Decimal('42750'),
+        low=Decimal('42000'), close=Decimal('42750'), raw_close=None,
         adj_close=None, adj_factor=None, price_source=source,
     )
 
@@ -24,10 +24,10 @@ class M6bPricingSkipTests(SimpleTestCase):
         self.assertIsNone(effective_ohlc(row()))
 
     @patch.dict('os.environ', {'PRICE_ADJUSTED_DISPLAY': 'true'})
-    def test_legacy_row_keeps_raw(self):
+    def test_legacy_row_without_adj_or_raw_is_skipped(self):
         r = row('vnbroker_legacy')
-        self.assertEqual(effective_close(r), Decimal('42750'))
-        self.assertEqual(effective_ohlc(r)[3], Decimal('42750'))
+        self.assertIsNone(effective_close(r))
+        self.assertIsNone(effective_ohlc(r))
 
     @patch.dict('os.environ', {'PRICE_ADJUSTED_DISPLAY': 'true'})
     def test_any_source_with_adjustment_uses_adj_close(self):
@@ -39,8 +39,8 @@ class M6bPricingSkipTests(SimpleTestCase):
         self.assertEqual(effective_ohlc(r)[3], Decimal('17940'))
 
     @patch.dict('os.environ', {'PRICE_ADJUSTED_DISPLAY': 'false'})
-    def test_unmapped_row_keeps_raw_when_flag_off(self):
-        self.assertEqual(effective_close(row()), Decimal('42750'))
+    def test_unmapped_row_without_adj_or_raw_is_skipped_even_when_flag_off(self):
+        self.assertIsNone(effective_close(row()))
 
     def test_adj_close_is_ssot_even_when_flag_off(self):
         r = row('vnbroker_legacy')

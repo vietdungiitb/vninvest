@@ -181,7 +181,8 @@ class Command(BaseCommand):
                 plan = classify_row(None, new, 'cafef')
                 objs.append(DailyPrice(
                     symbol=key[0], date=key[1],
-                    close=plan['close_new'], adj_close=plan['adj_close_new'],
+                    close=plan['close_new'], raw_close=plan['close_new'],
+                    adj_close=plan['adj_close_new'],
                     open=plan['open_new'], high=plan['high_new'], low=plan['low_new'],
                     volume=plan['volume_new'], value=plan['value_new'],
                     change_pct=plan['change_pct_new'],

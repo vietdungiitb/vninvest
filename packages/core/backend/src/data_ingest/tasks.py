@@ -738,6 +738,7 @@ def _classify_daily_price_rows(existing_rows_by_date: dict, history_rows: list[d
                 'high': Decimal(str(row['high'])),
                 'low': Decimal(str(row['low'])),
                 'close': close_value,
+                'raw_close': close_value,  # slice A: raw tham chiếu (Entry 706)
                 'volume': int(row['volume']),
                 'source': source,
                 'adj_close': close_value,

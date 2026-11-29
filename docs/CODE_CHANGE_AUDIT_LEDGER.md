@@ -1,3 +1,13 @@
+## Entry 707: Slice A+B — raw_close nullable + fail-closed fallback + FE bỏ nhánh raw (2026-11-29)
+
+- Theo Entry 706 (Option 2): khong fetch provider cho 53 ma; giu `adj_close=NULL`, KHONG fallback sang `close`.
+- Schema: migration `0018_dailyprice_raw_close.py` do `makemigrations` sinh (AddField nullable). **Khong drop cot close**. Doc system-design regen 155→156 migration.
+- BE: `effective_close`/`effective_ohlc` tra None khi thieu ca adj_close lan raw_close; `rebase_base_close` uu tien raw_close; field lists/serializer/payload `/bars/` mang raw_close; writer T+0 + persist ghi them raw_close. FE: daily chi adj_close, thieu → bo nen + `missing_adjusted`, factor tu adj_factor/raw_close (khong tu p.close); intraday giu hanh vi cu.
+- Slice B: them command `backfill_raw_close.py` (dry-run/backup/apply/rollback-sql) tu `CafefDailyPrice.close_raw`; phan khong phu de NULL.
+- Gate: fail-before DO (4 BE + 2 FE + 1 ModuleNotFound) → **68 BE + 8 FE passed** (co case intraday + backup-set test); `makemigrations --check` sach; `pre-push-gate` 36 PASS.
+- B8 v1 NEED_REVISION 4 objection da dong: bo guard re-run toan bang (writer da ghi raw_close) → checksum backup/current; docstring `effective_close` bo fallback close; them test intraday FE.
+- **CHUA CHAY**: slice B apply tren staging (chua merge/deploy); 15 DB-test errors do khong co Postgres local.
+- Evidence: `SLICE_A_B_EVIDENCE_20261129.md`.
 ## Entry 706: Quyết định độc lập basis cho 53 mã adj_close=NULL — CHỌN Option 2 (doc-only, 2026-11-29)
 
 - Ngày 2026-11-29 · Chuyên gia audit độc lập (thay mặt Owner) · Worktree `price-rebase-s2` · **Số 706 = max 705 trên `origin/dev` + 1** (ledger trong worktree này còn stale, chỉ tới 702).

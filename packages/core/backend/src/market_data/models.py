@@ -72,6 +72,11 @@ class DailyPrice(models.Model):
     high = models.DecimalField(max_digits=18, decimal_places=2, verbose_name='Giá cao nhất')
     low = models.DecimalField(max_digits=18, decimal_places=2, verbose_name='Giá thấp nhất')
     close = models.DecimalField(max_digits=18, decimal_places=2, verbose_name='Giá đóng cửa')
+    # Slice A (Entry 706): raw tham chiếu từ CafeF, nullable — KHÔNG dùng để hiển thị.
+    raw_close = models.DecimalField(
+        max_digits=18, decimal_places=2, null=True, blank=True,
+        verbose_name='Giá đóng cửa thô (đối chiếu CafeF)',
+    )
     volume = models.BigIntegerField(verbose_name='Khối lượng khớp lệnh')
     value = models.BigIntegerField(null=True, blank=True, verbose_name='Giá trị khớp lệnh (VNĐ)')
     change_pct = models.DecimalField(max_digits=8, decimal_places=4, null=True, blank=True, verbose_name='% thay đổi')

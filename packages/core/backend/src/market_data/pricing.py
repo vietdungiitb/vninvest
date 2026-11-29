@@ -1,15 +1,15 @@
 """Helper giá hiệu dụng — `adj_close` là giá hệ thống (SSOT).
 
-`DailyPrice.close` chỉ tồn tại để rollback và **chỉ** được đọc tại file này,
-như điểm fallback khi `adj_close` NULL. Mọi consumer khác phải đi qua
-`effective_close()` / `effective_ohlc()` (hoặc đọc thẳng `adj_close`).
+`DailyPrice.close` chỉ tồn tại để rollback (Entry 706). `raw_close` là raw
+tham chiếu (CafeF), nullable. `effective_close`/`effective_ohlc` trả `None`
+khi thiếu CẢ `adj_close` lẫn `raw_close` — consumer phải bỏ dòng, không ép 0,
+không kế thừa giá cũ, không fallback im lặng sang `close`.
 
 - `unmapped_cafef` khi flag bật ⇒ **None** (R1: loại khỏi cửa sổ adjusted,
   KHÔNG thay raw close vào — tránh nhảy basis 42750 vs 17940).
 - `adj_close` có giá trị ⇒ dùng ngay; không cần so literal nguồn (sau Anchor A
   nguồn có thể là `vnbroker_fallback`).
-- `adj_close` NULL ⇒ fallback `close` (tương thích duy nhất).
-- Cả hai NULL ⇒ `None` (consumer phải bỏ dòng, KHÔNG ép 0).
+- `adj_close` NULL ⇒ `raw_close` (nếu có); cả hai NULL ⇒ `None` (bỏ dòng).
 """
 import os
 from collections.abc import Mapping
@@ -21,14 +21,14 @@ PILOT_FLAG = 'PRICE_ADJUSTED_DISPLAY'
 # Fields cần thiết để `effective_close`/`effective_ohlc` đọc dict `.values()`.
 # `close` chỉ nằm ở đây — consumer không bao giờ khai nó trong query của mình.
 DAILY_PRICE_VALUE_FIELDS = (
-    'symbol', 'date', 'open', 'high', 'low', 'close', 'volume',
+    'symbol', 'date', 'open', 'high', 'low', 'close', 'raw_close', 'volume',
     'adj_close', 'adj_factor', 'price_source',
 )
 
 # Tập tối thiểu cho audit integrity (giữ nguyên shape dict đầu ra).
 PRICE_AUDIT_VALUE_FIELDS = (
-    'symbol', 'date', 'price_source', 'close', 'adj_close', 'adj_factor',
-    'adj_basis',
+    'symbol', 'date', 'price_source', 'close', 'raw_close', 'adj_close',
+    'adj_factor', 'adj_basis',
 )
 
 
@@ -58,15 +58,18 @@ def rebase_base_close(row) -> Optional[Decimal]:
     Chỉ fallback sang `adj_close` khi `close` NULL (sau Phase B). Consumer
     rebase không tự đọc `close`; mọi fallback nằm ở helper này.
     """
-    raw = _dec(_field(row, 'close'))
+    raw = _dec(_field(row, 'raw_close'))
+    if raw is None:
+        raw = _dec(_field(row, 'close'))
     return raw if raw is not None else _dec(_field(row, 'adj_close'))
 
 
 def effective_close(row, *, enabled=None) -> Optional[Decimal]:
     """Trả close hiệu dụng (Decimal) cho một DailyPrice.
 
-    Ưu tiên `adj_close` (giá hệ thống); fallback `close` **duy nhất** khi
-    `adj_close` NULL; trả `None` khi cả hai NULL — consumer phải bỏ dòng.
+    Ưu tiên `adj_close` (giá hệ thống); `raw_close` khi thiếu adj;
+    trả `None` khi cả hai NULL — consumer bỏ dòng (Option 2, Entry 706).
+    `close` KHÔNG được dùng làm fallback giá.
     """
     if enabled is None:
         enabled = pilot_adjusted_enabled()
@@ -76,28 +79,30 @@ def effective_close(row, *, enabled=None) -> Optional[Decimal]:
     adj_close = _dec(_field(row, 'adj_close'))
     if adj_close is not None:
         return adj_close
-    return _dec(_field(row, 'close'))
+    return _dec(_field(row, 'raw_close'))
 
 
 def effective_ohlc(row, *, enabled=None):
     """Trả (open, high, low, close) hiệu dụng.
 
-    adjusted: close = `adj_close`, O/H/L = raw × adj_factor
-    (theo SSOT `adj_factor = adj_close/close`, plan §1.3). Khi `adj_close`
-    NULL mà `close` có ⇒ fallback raw. Khi **cả hai** NULL ⇒ `None`.
+    adjusted: close = `adj_close`, O/H/L = raw × adj_factor. Base suy factor
+    ưu tiên `raw_close`; `close` chỉ là base legacy khi chưa có raw.
+    Thiếu CẢ `adj_close` lẫn `raw_close` ⇒ `None` (bỏ dòng, Option 2).
     """
     if enabled is None:
         enabled = pilot_adjusted_enabled()
     source = _field(row, 'price_source')
     if enabled and source == 'unmapped_cafef':
         return None
-    o, h, l, c = (_dec(_field(row, key)) for key in ('open', 'high', 'low', 'close'))
+    o, h, l = (_dec(_field(row, key)) for key in ('open', 'high', 'low'))
     factor = _dec(_field(row, 'adj_factor'))
     adj_close = _dec(_field(row, 'adj_close'))
+    raw_close = _dec(_field(row, 'raw_close'))
+    base = raw_close if raw_close is not None else _dec(_field(row, 'close'))
 
     if adj_close is not None:
-        if factor is None and c not in (None, 0):
-            factor = adj_close / c
+        if factor is None and base not in (None, 0):
+            factor = adj_close / base
         if factor is not None:
             return (
                 o * factor if o is not None else None,
@@ -105,9 +110,9 @@ def effective_ohlc(row, *, enabled=None):
                 l * factor if l is not None else None,
                 adj_close,
             )
-        # Thiếu factor và thiếu close để suy ⇒ giữ O/H/L thô, close vẫn adjusted.
+        # Thiếu factor và thiếu base để suy ⇒ giữ O/H/L, close vẫn adjusted.
         return (o, h, l, adj_close)
 
-    if c is None:
+    if raw_close is None:
         return None
-    return (o, h, l, c)
+    return (o, h, l, raw_close)
