@@ -42,6 +42,7 @@ def _rows(n):
             'id': i, 'symbol': 'TPB', 'date': '2026-01-05',
             'price_source': 'cafef', 'close': 16.6,
             'adj_close': 13.93, 'adj_factor': 0.839,
+            'adj_basis': 'anchor_provider',
         }
         for i in range(1, n + 1)
     ]

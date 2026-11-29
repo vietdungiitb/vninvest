@@ -21,6 +21,10 @@ TOLERANCE = Decimal('0.005')
 MIN_FACTOR = Decimal('0.01')
 MAX_FACTOR = Decimal('1.05')
 DEFAULT_MIN_COVERAGE = Decimal('0.95')
+# Backfill 2026-11-29: dòng `vnbroker_legacy` được dán nhãn adj_close từ chính
+# close đã adjusted của provider VCI/KBS. Đây KHÔNG phải residual trộn basis —
+# miễn đúng basis này; mọi basis khác vẫn bị mark như cũ.
+RELABEL_BASIS = 'vnbroker_legacy_relabel'
 
 
 def anchor_basis_q() -> Q:
@@ -100,10 +104,14 @@ def audit_rows(rows: Iterable[dict], min_coverage: Decimal | None = None) -> dic
         if source == 'cafef':
             cafef_rows += 1
             per_symbol[symbol]['cafef'] = True
-        if source in ('vnbroker_legacy', 'unmapped_cafef', 'vnbroker_fallback') and has_adj:
+        relabelled = basis == RELABEL_BASIS
+        if (
+            source in ('vnbroker_legacy', 'unmapped_cafef', 'vnbroker_fallback')
+            and has_adj and not relabelled
+        ):
             per_symbol[symbol]['foreign_adjusted'] = True
 
-        if source == 'vnbroker_legacy' and has_adj:
+        if source == 'vnbroker_legacy' and has_adj and not relabelled:
             mark('residual_adjusted_legacy')
         if source == 'unmapped_cafef' and has_adj:
             mark('unmapped_with_adjustment')
