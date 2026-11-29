@@ -319,6 +319,7 @@ def _build_bucket_rows(
                 'whale_sell_value': int(market_row.get('whale_sell_value') or 0),
                 'cvd_source': (market or {}).get('cvd_source') or 'whale_fallback_only',
                 'coverage_ratio': float((market or {}).get('coverage_ratio') or 0.0),
+                'over_coverage_detected': bool((market or {}).get('over_coverage_detected') or False),
             })
     return payload
 
@@ -392,6 +393,9 @@ def classify_cvd_source(tick_shares: int, daily_volume: int) -> str:
     # PLAN §53: daily_volume thieu nhung CO tick thi van la partial_tick (Rule 15).
     if not daily_volume or daily_volume <= 0:
         return 'partial_tick' if (tick_shares or 0) > 0 else 'whale_fallback_only'
+    raw_ratio = float(tick_shares or 0) / float(daily_volume)
+    if raw_ratio > 1.05:
+        return 'partial_tick' if (tick_shares or 0) > 0 else 'whale_fallback_only'
     ratio = compute_coverage_ratio(tick_shares, daily_volume)
     if ratio <= 0:
         return 'whale_fallback_only'
@@ -451,7 +455,7 @@ def _aggregate_market_from_rows(
             'has_intrabar_excursion': False, 'auction_value': 0,
             'trade_count': 0, 'whale_buy_value': 0, 'whale_sell_value': 0,
             'cvd_source': 'whale_fallback_only', 'coverage_ratio': 0.0,
-            'buckets': {},
+            'over_coverage_detected': False, 'buckets': {},
         }
 
     buckets: dict[datetime, dict] = defaultdict(lambda: {
@@ -523,6 +527,7 @@ def _aggregate_market_from_rows(
         'whale_sell_value': sum(b['whale_sell_value'] for b in buckets.values()),
         'cvd_source': classify_cvd_source(all_shares, daily_volume or 0),
         'coverage_ratio': compute_coverage_ratio(all_shares, daily_volume or 0),
+        'over_coverage_detected': raw_ratio > 1.05,
         'buckets': dict(buckets),
     }
 
@@ -668,6 +673,7 @@ def compute_session_facts_for_all_active(
                         whale_sell_value=bucket_row['whale_sell_value'],
                         cvd_source=bucket_row['cvd_source'],
                         coverage_ratio=bucket_row['coverage_ratio'],
+                        over_coverage_detected=bool(bucket_row.get('over_coverage_detected') or False),
                     )
                     for bucket_row in bucket_rows
                 ])

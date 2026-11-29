@@ -1,3 +1,11 @@
+## Entry 730: D-3 over_coverage_detected - co fail-closed + migration 0010 (2026-11-29)
+
+- Agent c3-over-coverage - Audit D-3.
+- Them field over_coverage_detected (BooleanField, default False) vao SessionFactsBucket + migration 0010_over_coverage_detected.py (makemigrations, khong tu dat so).
+- classify_cvd_source: raw_ratio > 1.05 -> partial_tick (khong full_tick); _aggregate_market_from_rows tra over_coverage_detected; _build_bucket_rows + bulk_create propagate; views.py expose 6 diem (bucket row, aggregate top-level, history, bucket list).
+- Tests: TrueCoverageTests 6/6 xanh tren Postgres (them classify(1500,1000)=partial_tick + assert aggregate False). Fail-before: classify(1500,1000) truoc sua tra full_tick (vi ratio clamp 1.0 >=0.8).
+- CHUA lam: FE trust badge (D-3b), DB-test staging that, backfill tick (D-5 chua chung minh), D-4 SQL doi chung. Khong chay staging, khong backfill.
+
 ## Entry 729: S4 recovery command safety - D-1/D-2/D-6/A8/A9 (2026-11-29)
 
 - Agent s4-recovery-safety - Audit D-1, D-2, D-6, A8, A9.

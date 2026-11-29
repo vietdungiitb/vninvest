@@ -161,6 +161,7 @@ def _analytics_for_rows(symbol: str, window: str, rows: list[dict], metric: str 
         return [{**stub, 'analytics_status': 'unsupported_window'} for _ in rows]
     source = str(rows[0].get('cvd_source') or 'whale_fallback_only')
     coverage = float(rows[0].get('coverage_ratio') or 0.0)
+    over_coverage = bool(rows[0].get('over_coverage_detected', False))
     if source != 'full_tick' or coverage < 0.80:
         return [{**stub, 'analytics_status': 'skipped_low_coverage'} for _ in rows]
 
@@ -228,6 +229,7 @@ def _analytics_for_rows(symbol: str, window: str, rows: list[dict], metric: str 
     # N-F1: truyen source/coverage CUA TUNG BAR (sau warm-up) de gate dung cho moi ngay.
     sources = [str(r.get('cvd_source') or 'whale_fallback_only') for r in all_rows]
     coverages = [float(r.get('coverage_ratio') or 0.0) for r in all_rows]
+    over_coverages = [bool(r.get('over_coverage_detected', False)) for r in all_rows]
     result = compute_cvd_analytics(continuous, deltas, bars, sources, coverages, window)
     return result[-n:]
 
@@ -606,6 +608,7 @@ class SessionFactsCvdView(APIView):
                 'trade_count': int(row.trade_count or 0),
                 'cvd_source': row.cvd_source,
                 'coverage_ratio': float(row.coverage_ratio or 0.0),
+                'over_coverage_detected': bool(getattr(row, 'over_coverage_detected', False)),
                 'buy_strength': row.buy_strength,
                 'institutional_strength': row.institutional_strength,
                 'pk': row.pk,
@@ -686,6 +689,7 @@ class SessionFactsCvdView(APIView):
             ),
             'cvd_source': b.get('cvd_source', 'whale_fallback_only'),
             'coverage_ratio': b.get('coverage_ratio', 0.0),
+            'over_coverage_detected': bool(b.get('over_coverage_detected', False)),
         } for b in buckets]
         _analytics = _analytics_for_rows(symbol, window, _analytics_rows, metric=self._metric)
 
@@ -909,6 +913,7 @@ class SessionFactsCvdView(APIView):
                 'trade_count': bucket_row['trade_count'],
                 'cvd_source': bucket_row['cvd_source'],
                 'coverage_ratio': float(bucket_row.get('coverage_ratio') or 0.0),
+                'over_coverage_detected': bool(bucket_row.get('over_coverage_detected', False)),
             })
 
         _analytics = _analytics_for_rows(symbol, window, [{
@@ -942,6 +947,7 @@ class SessionFactsCvdView(APIView):
             # PLAN §69: single-session — moi bucket cung 1 phien chia se source/coverage.
             'cvd_source': bucket_rows[0].get('cvd_source', 'whale_fallback_only') if bucket_rows else 'whale_fallback_only',
             'coverage_ratio': float(bucket_rows[0].get('coverage_ratio') or 0.0) if bucket_rows else 0.0,
+            'over_coverage_detected': bool(bucket_rows[0].get('over_coverage_detected', False)) if bucket_rows else False,
             'data_quality': _c1_data_quality(
                 self._metric,
                 bucket_rows[0].get('cvd_source', 'whale_fallback_only') if bucket_rows else 'whale_fallback_only',
