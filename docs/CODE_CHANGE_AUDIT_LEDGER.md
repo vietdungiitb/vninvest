@@ -1,3 +1,9 @@
+## Entry 710: Slice B apply staging + sửa integrity factor denominator (2026-11-29)
+
+- Apply `backfill_raw_close --apply`: **2.111.930 dòng**, khớp backup; 100 mẫu so `CafefDailyPrice.close_raw` = 0 mismatch; 53 mãLegacy giữ NULL đúng Option 2 (86/100 mẫu `effective_close=None`, 14 có raw).
+- Full-scan sau apply: `factor_close_mismatch` tăng 10.406 → 155.742. Root cause: `rebase_base_close` slice A ưu tiên `raw_close`, trong khi `adj_factor = adj_close/close` — integrity dùng nhầm mẫu số (134.370 dòng relabel + 21.614 dòng anchor). Sửa `cafef/integrity.py` dùng `close`; test fail-before `test_factor_check_uses_close_not_raw_close` đỏ→xanh.
+- Tổng gate: **69 BE + 8 FE passed**; pre-push-gate 36 PASS. CHƯA CHẠY: re-scan full-scan trên staging sau deploy fix.
+- `unmapped_with_adjustment` 2238→2955, `mixed_basis_symbol` 109→110 là drift từ writer slice khác — slice A/B không đổi `adj_close` nhóm này; phải làm rõ sau re-scan.
 ## Entry 709: C3 P1/P2 — Anchor Reset & CVD Absorption/Divergence (Phase 2, PR #637)
 
 - Ngày 2026-11-29 · Agent `c3-anchor-analytics` · Branch `feat/c3-anchor-analytics`.

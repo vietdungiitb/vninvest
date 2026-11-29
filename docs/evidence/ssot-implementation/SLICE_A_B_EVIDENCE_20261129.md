@@ -26,7 +26,20 @@ Branch `feat/slice-a-raw-close` · Quyết định Entry 706 (Option 2) · Plan 
 - **FE**: daily chỉ lấy `adj_close`; thiếu ⇒ bỏ nến + `basisNote='missing_adjusted'`; factor lấy `adj_factor`/`raw_close`, không suy từ `p.close`; intraday (không có metadata) giữ hành vi cũ.
 - **Slice B**: command `backfill_raw_close.py` (`--dry-run` mặc định, `--backup`, `--apply`, `--rollback-sql`) lấy raw từ `CafefDailyPrice.close_raw`; phần CafeF không phủ để NULL theo Owner.
 
-## 4. CHƯA CHẠY
+## 4. Apply slice B trên staging + phát hiện integrity
+
+| Lệnh | Kết quả |
+|---|---|
+| `backfill_raw_close --dry-run --limit 5` | `would_update=5 skip=0` |
+| `backfill_raw_close --backup` | `backup rows=2111930`, table `market_data_rawclose_backup_20261129` |
+| `backfill_raw_close --apply` (detached) | `applied rows=2111930` |
+| Kiểm chứng DB | `raw_count=2111930`; 100 mẫu so `CafefDailyPrice.close_raw` → **0 mismatch**; trong 100 dòng legacy còn thiếu adj có 14 dòng có raw, 86 dòng `effective_close=None` (đúng Option 2) |
+
+**Phát hiện**: full-scan integrity sau apply có `factor_close_mismatch` 10.406 → 155.742. Nguyên nhân: `rebase_base_close` (slice A) ưu tiên `raw_close`, nhưng `adj_factor` được định nghĩa là `adj_close/close` — integrity dùng nhầm mẫu số cho 134.370 dòng relabel + 21.614 dòng anchor. Đã sửa `cafef/integrity.py` dùng `close` làm mẫu số, với test fail-before `test_factor_check_uses_close_not_raw_close` (đỏ trước, xanh sau). Tổng **69 BE + 8 FE**.
+
+`unmapped_with_adjustment` 2238→2955 và `mixed_basis_symbol` 109→110 là drift từ writer của slice khác trong cùng khung giờ — slice A/B không sửa `adj_close` của nhóm này; phải đo lại sau deploy fix để phân biệt.
+
+## 5. CHƯA CHẠY
 
 - `--dry-run/--backup/--apply` của slice B trên staging — code chưa merge/deploy. Không tự apply 2,3M dòng trước khi có backup + deploy.
 - BE DB-tests (`data_ingest/tests/test_tasks.py`) — 15 errors do `OperationalError: connection timeout expired` (không có Postgres local). Chạy trên staging sau deploy.

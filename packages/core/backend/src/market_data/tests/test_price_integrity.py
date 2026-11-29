@@ -41,6 +41,14 @@ def test_unmapped_cafef_with_adjustment_is_flagged():
     assert 'unmapped_with_adjustment' in report['violations']
 
 
+def test_factor_check_uses_close_not_raw_close():
+    # adj_factor được định nghĩa là adj_close/close — raw_close là tham chiếu,
+    # không được thay vào mẫu số khi kiểm factor (Entry 708).
+    report = audit_rows([_row(raw_close=Decimal('999'))])
+    assert report['ok'] is True
+    assert report['counts']['factor_close_mismatch'] == 0
+
+
 def test_factor_out_of_bounds_is_flagged():
     report = audit_rows([_row(adj_factor=Decimal('1.20'))])
     assert 'factor_out_of_bounds' in report['violations']
