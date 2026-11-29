@@ -35,6 +35,16 @@ Kết quả: `picked=10 matched=30 ok=29 bad=1`. Mismatch duy nhất: `SMA 2010-
 - Nhưng với `ACB`, `AST`, `AAA`, … toàn bộ ngày có `CafefDailyPrice` trong DB đều thuộc `price_source='cafef'` (đã có `adj_close`), còn dòng `vnbroker_legacy` ở các ngày **không có** bản ghi CafeF tương ứng (`date_inter=0`).
 - Vì vậy không thể lấy `CafefDailyPrice.close_adjusted` làm oracle **cùng symbol+ngày** cho nhóm legacy. Chọn provider VCI làm oracle độc lập; dùng CafeF chỉ làm **negative control** (raw ≠ adjusted) để chứng minh oracle phân biệt được hai basis.
 
-## 4. Reservation
+## 4. Raw coverage cho 53 mã bị loại (đo sau apply, 2026-11-29)
 
-Số liệu trên là probe độc lập, **không phải kết quả apply**. Chưa có `--backup`/`--apply` nào chạy; staging chưa deploy xong. Mọi kết luận về 852.155 dòng vẫn là baseline chưa thay đổi.
+```
+DailyPrice(price_source='vnbroker_legacy', adj_close__isnull=True) → sample 2000 dòng / 53 mã
+join CafefDailyPrice.close_raw theo (symbol, date)
+→ có raw: 297 dòng; thiếu: 1703 dòng (~85%)
+```
+
+Hệ quả: `raw_close` từ CafeF **không đủ** làm fallback cho cohort 64.251 dòng còn lại — chỉ phủ ~15%. Đây là quyết định basis cần Owner, không phải lỗi kỹ thuật tự sửa được.
+
+## 5. Reservation
+
+Các probe ở mục 1–3 là trước apply; mục 4 là sau apply (Entry 703). Không tự ý đổi basis của 53 mã.
