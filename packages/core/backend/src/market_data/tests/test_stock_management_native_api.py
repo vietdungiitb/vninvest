@@ -18,8 +18,15 @@ from market_data.models import (
     IntradayTick,
     StockProfile,
 )
+from market_data.stock_mgmt_native_views import StockManagementTechnicalsView
 from market_data.tests.envelope import unwrapped_json
 from service_ops.models import CachedSymbolGroup, CachedSymbolGroupMember
+
+
+def _same_thread_dispatch(self, request, *args, **kwargs):
+    """TestCase giữ fixture trong transaction chưa commit — view phải chạy cùng
+    thread/connection thì mới thấy. Production vẫn dùng threadpool (Entry 508)."""
+    return super(StockManagementTechnicalsView, self).dispatch(request, *args, **kwargs)
 from signal_intelligence.models import UnifiedAlert
 from user_workspace.models import PriceAlert, TrackedSymbol, Watchlist, WatchlistItem
 
@@ -611,7 +618,10 @@ class StockManagementNativeApiTestCase(TestCase):
                 source='core', price_source='core',
             )
 
-        response = self.client.get('/core/v1/stock-management/technicals/bulk/?symbols=TPB,FPT')
+        with patch.object(StockManagementTechnicalsView, 'dispatch', _same_thread_dispatch):
+            response = self.client.get(
+                '/core/v1/stock-management/technicals/bulk/?symbols=TPB,FPT'
+            )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         payload = unwrapped_json(response)
@@ -665,6 +675,7 @@ class StockManagementNativeApiTestCase(TestCase):
         self.assertIn('sma20', payload['technicals'][0])
         self.assertIn('momentum_20d_pct', payload['technicals'][0])
         self.assertEqual(payload['results'][0]['symbol'], 'TPB')
+        self.assertIsNotNone(payload['technicals'][0]['rsi_14'])  # tránh None == None
         self.assertEqual(payload['results'][0]['rsi_14'], payload['technicals'][0]['rsi_14'])
 
     def test_stock_order_flow_returns_radar_contract_fields(self):
