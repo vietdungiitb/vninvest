@@ -58,7 +58,7 @@
 
 - Re-run 103 DB-test staging (DB riêng `vninvest_core_keytest`) vẫn 5 fail: `_display_adj_close` dùng `_has_adjustment` nên yêu cầu `adj_factor`, trong khi fixture/core rows chỉ có `adj_close`.
 - Sửa: chỉ chặn `vnbroker_legacy` KHÔNG có `adj_basis` (adj_close stale); mọi nguồn khác có adj_close là giá hệ thống dù thiếu factor. 20 unit local xanh. CHƯA CHẠY: re-run 103 DB-test sau deploy.
-## Entry 726: Sửa 5 expectation DB-test sau bỏ key close (2026-11-29)
+## Entry 732: Sửa 5 expectation DB-test sau bỏ key close (2026-11-29)
 
 - Chạy 103 DB-test trên staging với DB riêng `vninvest_core_keytest` (tránh `test_vninvest_core` bị agent khác giữ): **5 failures**, đều là expectation cũ:
   - `test_stock_management_native_api`: fixture thiếu `adj_close` (dark-money daily, technicals bulk) → candles/rsi rỗng.
