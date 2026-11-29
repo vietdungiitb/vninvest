@@ -1,3 +1,11 @@
+## Entry 721: Q2 recovery toan san — xoa 4846 WhaleAlertCanonical ATC cu (DOC-ONLY, 2026-11-29)
+
+- Agent `q2-full-evidence` · Owner uy quyen quyet dinh ky thuat · Snapshot tuoi 4 bang (50.984 whale rows) truoc rollout.
+- Dry-run ALL: 4846/50984 row (9,5%). Execute ALL: xoa dung 4846, khong --chain, khong backfill DNSE.
+- Kiem chung: I-3 strict 14:30:01-14:59:59 ICT = 0 row toan cuc; 24 row bien 14:30:00 thuoc CONTINUOUS theo spec; skew 14h VIC 0.4409 / FPT 0.5676 / VNM 0.5962 (<0.85).
+- Materialize lai 46 ngay / 3609 cap (symbol,date) / 240 ma: thuc te tat ca ok (bộ đếm fail=35 la loi grep, da chan doan 2026-10-05 va 2026-11-23 deu errors=0). Fallback 100% o mot so ngay la hop le vi IntradayTick chi giu 7 ngay.
+- Coverage khong doi (11-46%) vi tinh theo tick shares; muon full_tick can backfill IntradayTick — ticket rieng. Khong tu backfill.
+
 ## Entry 720: Q2 canary recovery tren staging — 73/63/57 row ATC cu duoc don (DOC-ONLY, 2026-11-29)
 
 - Agent `q2-canary-evidence` · Branch `docs/q2-canary-evidence-1129` · Owner uy quyen quyet dinh ky thuat.
