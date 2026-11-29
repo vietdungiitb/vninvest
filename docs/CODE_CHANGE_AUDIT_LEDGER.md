@@ -1,3 +1,11 @@
+## Entry 706: C2 P1 — True CVD Candles & Dual-Unit (Phase 2)
+
+- Ngày 2026-11-29 · Agent `c2-cvd-candles` · Branch `feat/c2-cvd-candles` (rebase `origin/dev ef0a39ffc`).
+- 5 field additive trên `SessionFactsBucket` (migration `0009` do `makemigrations` sinh): `market_delta_high/low`, `market_buy_shares`, `market_sell_shares`, `has_intrabar_excursion`.
+- Excursion tuần tự theo `(timestamp, pk)`; `compute_cvd_candle` clamp an toàn → **0% bucket vi phạm** `low<=min(O,C)<=max(O,C)<=high`; pre-C2 trả `cvd_ohlc_exact=False`, `metric=whale` trả 4 field `None` (backward-compat).
+- Fail-before `ImportError` → pass-after **22/22** VPS DB tạm (5 file test, gồm API-level OHLC/shares/whale-None).
+- Re-audit độc lập **AGREE** (reservation R1 evidence/R2 API test đã đóng trước merge). Gates: `check-multi-agent` 0; `pre-push-gate` 36 PASS; `check-system-design --check` SACH (156 migration). Không staging.
+
 ## Entry 702: C1 P1 — True CVD coverage, SR-01..SR-04 (Phase 2 doc #629)
 
 - Ngày 2026-11-29 · Agent `c1-true-coverage` · Branch `feat/c1-true-coverage` (rebase `origin/dev 6ba8f34cd`).
