@@ -22,6 +22,10 @@
 - Materialize lai 46 ngay / 3609 cap (symbol,date) / 240 ma: thuc te tat ca ok (bộ đếm fail=35 la loi grep, da chan doan 2026-10-05 va 2026-11-23 deu errors=0). Fallback 100% o mot so ngay la hop le vi IntradayTick chi giu 7 ngay.
 - Coverage khong doi (11-46%) vi tinh theo tick shares; muon full_tick can backfill IntradayTick — ticket rieng. Khong tu backfill.
 
+## Entry 728: Fixture DailyPrice phải khai price_source (2026-11-29)
+
+- Sau Entry 727, 103 DB-test vẫn 5 fail: fixture chỉ khai `source='core'`, để `price_source` ở default `vnbroker_legacy` ⇒ `_display_adj_close` chặn adj_close như stale legacy.
+- Sửa 38 fixture trong `test_stock_management_native_api.py` + `test_ohlcv_bars_native_api.py`: thêm `price_source='core'`. CHƯA CHẠY: re-run 103 DB-test sau deploy.
 ## Entry 727: Nới `_display_adj_close` — không yêu cầu adj_factor (2026-11-29)
 
 - Re-run 103 DB-test staging (DB riêng `vninvest_core_keytest`) vẫn 5 fail: `_display_adj_close` dùng `_has_adjustment` nên yêu cầu `adj_factor`, trong khi fixture/core rows chỉ có `adj_close`.
