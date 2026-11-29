@@ -27,6 +27,7 @@ class TrueCoverageTests(TestCase):
         self.assertEqual(classify_cvd_source(800, 1000), 'full_tick')
         self.assertEqual(classify_cvd_source(500, 1000), 'partial_tick')
         self.assertEqual(classify_cvd_source(0, 1000), 'whale_fallback_only')
+        self.assertEqual(classify_cvd_source(1500, 1000), 'partial_tick')
 
     def test_aggregate_uses_daily_volume(self) -> None:
         rows = [{
@@ -36,6 +37,7 @@ class TrueCoverageTests(TestCase):
         result = _aggregate_market_from_rows(rows, 15, daily_volume=100)
         self.assertEqual(result['coverage_ratio'], 0.8)
         self.assertEqual(result['cvd_source'], 'full_tick')
+        self.assertFalse(result['over_coverage_detected'])
         self.assertEqual(result['market_buy_shares'], 80)
 
     def test_naive_datetime_is_aware_after_load(self) -> None:
