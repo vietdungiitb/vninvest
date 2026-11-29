@@ -1,3 +1,11 @@
+## Entry 724: Handoff deploy staging + Q2 recovery toan san (DOC-ONLY, 2026-11-29)
+
+- Agent `staging-q2-handoff` · Owner uy quyen toan quyen ky thuat · dev @ 168bb9d0e.
+- Deploy staging that (Q8) + materialize 4 ma → API trung thuc partial_tick/coverage 11-46% (Entry 718).
+- Hotfix pgbouncer .iterator() (PR #648) → dry-run → canary 73/63/57 (Entry 720) → rollout toan san 4846/50984 row, I-3 = 0, skew 14h 44-60%, materialize 46 ngay (Entry 723).
+- Dong claim hotfix-recovery-cursor (da merge PR #648). Khong backfill DNSE, khong --chain, rollback san tu 4 bang snapshot.
+- CHUA DAT: backfill IntradayTick de coverage >=0.8; full BE 3865/60/234; beat 15:15 that. Xem docs/handoffs/HANDOFF_2026-11-29_STAGING_Q2_ROLLOUT.md.
+
 ## Entry 723: Q2 recovery toan san — xoa 4846 WhaleAlertCanonical ATC cu (DOC-ONLY, 2026-11-29)
 
 - Agent `q2-full-evidence` · Owner uy quyen quyet dinh ky thuat · Snapshot tuoi 4 bang (50.984 whale rows) truoc rollout.
