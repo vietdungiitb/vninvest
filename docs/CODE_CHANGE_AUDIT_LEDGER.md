@@ -1,3 +1,11 @@
+## Entry 726: D-7 SSOT docs - widget SSOT, dedup claims, ledger newline (2026-11-29)
+
+- Agent d7-ssot-docs - coordinator doc sync per audit D-7 (deny-list trailer).
+- AGENTS.md: widget npm ^1.2.5 + local .d.ts -> vendored tarball 0.4.7-ent (self-types), Nguyên tắc 4 + prompt framework cap nhat.
+- CLAIMS.md: xoa 2 claim trung (adj-close-backfill, cvd-tv-analysis-plan in-progress), drop-close-key Entry 720 -> 721.
+- Ledger: them LF giua Entry 721 va 720 (gate quet ^## Entry).
+- Khong code, khong build impact. Gate 36 PASS.
+
 ## Entry 730: D-3 over_coverage_detected - co fail-closed + migration 0010 (2026-11-29)
 
 - Agent c3-over-coverage - Audit D-3.
@@ -62,7 +70,9 @@
 - BE: mọi payload giá (chart/bars daily+W/M, intraday/ticker, screener, technicals, serializer) chỉ trả key `adj_close`; daily lấy đúng trường SSOT qua helper `_adj_close_of` (xử lý dict `.values()`), **không fallback `raw_close`** — Option 2 giữ nguyên; intraday lấy `bar.close` nhưng đổi tên key.
 - FE: chartAdapter (cả nhánh intraday), heatmap, screener page/history/store/results/export, signal adapter — ghi/đọc `adj_close`.
 - B3 audit 4 vòng (3 NEED_REVISION + 1 scope-completion) → PASS; B8 v1 4 objection → v2 **PASS**. Grep sau: scope §2 `PAYLOAD_KEY close = 0`, control non-goal vẫn có 5.
-- Gate: 21 unit BE + 9 vitest + 126 FE component + `tsc --noEmit` sạch + `pre-push-gate` 36 PASS. DB-test 36 errors do thiếu Postgres local — CHƯA CHẠY; sẽ chạy staging sau deploy. Không migration/flag/data.## Entry 720: Q2 canary recovery tren staging — 73/63/57 row ATC cu duoc don (DOC-ONLY, 2026-11-29)
+- Gate: 21 unit BE + 9 vitest + 126 FE component + `tsc --noEmit` sạch + `pre-push-gate` 36 PASS. DB-test 36 errors do thiếu Postgres local — CHƯA CHẠY; sẽ chạy staging sau deploy. Không migration/flag/data.
+
+## Entry 720: Q2 canary recovery tren staging — 73/63/57 row ATC cu duoc don (DOC-ONLY, 2026-11-29)
 
 - Agent `q2-canary-evidence` · Branch `docs/q2-canary-evidence-1129` · Owner uy quyen quyet dinh ky thuat.
 - Snapshot 4 bang truoc ghi/xoa (bk_q2_20261129). Hotfix PR #648 bo .iterator() (pgbouncer InvalidCursorName).

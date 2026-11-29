@@ -154,9 +154,9 @@ Sửa 1 hiểu nhầm đã làm 1 phiên báo sai: câu "6 agent `tenantreg-*` c
 - **Cần user quyết định trước khi code**: AI CC là **user self-service** hay **staff-only**? Menu nói user, BE nav nói staff, API nói user — 3 chiều lệch nhau.
 - **Order tiếp**: quyết định trên → R0 (9 ticket) → R1 → R2 → R3 → R4 → R5. **Không làm UI/UX trước R0.**
 ## Key Decisions & Metrics
-- Local `vninvestcharts/` component tree (~745 files, -102k lines) replaced by npm package `vninvestcharts-widget` ^1.2.5
+- Local `vninvestcharts/` component tree (~745 files, -102k lines) replaced by vendored tarball `vninvestcharts-widget-0.4.7-ent.tgz` (package self-types at `dist/dts/public-api.d.ts`; khong co local `.d.ts`)
 - New adapter file: `packages/web/src/adapters/chartAdapter.js` — bridges core API → chart bar format
-- New type declarations: `packages/web/src/types/vninvestcharts-widget.d.ts` — 44 lines
+- Type declarations: do chinh package tarball cung cap (`dist/dts/public-api.d.ts`); khong co file local `.d.ts` trong `src/types/`
 - renderSeries() registry refactor (Priority 2) completed in commit `3df5ff6c`
 - **Widget lazy-load** (Option B): Widget code-split thành async chunk. App đã upgrade lên React 19 — recharts@2.15.4 hỗ trợ ^19.0.0.
 - **SOC DataOps parity: ~95%+** (tất cả 20 feature gaps đóng).
@@ -175,7 +175,7 @@ Mọi prompt audit, nghiên cứu, phân tích chi tiết dự án (bao gồm nh
 | Plan bảo CSS "chết" nhưng code vẫn dùng | **Nguyên tắc 1**: grep/scrape PHẢI quét TOÀN repo bao gồm `.css`, `.module.css`, `soc.tokens.css`, `soc.components.css`, config (`vite.config.ts`, `tsconfig*.json`), demo, i18n (`src/i18n/vi.js`, `en.js`). Không dừng ở file `.ts`/`.tsx`. |
 | Plan bảo field X có trong state nhưng code không có | **Nguyên tắc 2**: Đối chiếu plan→code phải có mục CONTRADICTIONS riêng, mỗi dòng kèm `plan:file:line \| code:file:line \| impact`. |
 | Plan trỏ file không tồn tại | **Nguyên tắc 3**: MỌI reference file phải được `read` hoặc `grep` xác nhận tồn tại. File KHÔNG TỒN TẠI → báo `KHÔNG TỒN TẠI`, không suy diễn "có thể ở đâu đó". |
-| Quên external package coupling | **Nguyên tắc 4**: Web app tiêu thụ `vninvestcharts-widget` (npm `^1.2.5`) và `defaultCoreApiAdapter`. Mọi tracing qua ranh giới widget/adapter PHẢI kiểm tra (a) type declarations `src/types/vninvestcharts-widget.d.ts`, (b) adapter `src/adapters/core/market.js` + `transport.js`, (c) version thực tế trong `packages/web/package.json`. Không đoán shape của package ngoài. |
+| Quên external package coupling | **Nguyên tắc 4**: Web app tiêu thụ `@vninvestcharts/widget` (vendored tarball `0.4.7-ent`, xem `packages/web/package.json:107`) và `defaultCoreApiAdapter`. Mọi tracing qua ranh giới widget/adapter PHẢI kiểm tra (a) types tu tarball `node_modules/@vninvestcharts/widget/dist/dts/public-api.d.ts`, (b) adapter `src/adapters/core/market.js` + `transport.js`, (c) version thực tế trong `packages/web/package.json`. Không đoán shape của package ngoài. |
 | Quên i18n / fat-file / quality gates | **Nguyên tắc 5**: Phần "Quality Gates" audit PHẢI gồm: (a) eslint status (`npm run lint`), (b) type-check status (`npm run build` = `tsc && vite build`), (c) i18n hardcoded string scan (`src/i18n/vi.js`, `en.js`, `npm run i18n:scan`), (d) test coverage gap (`npm run test`, `npm run test:components`). |
 | Debug navigation/TDZ do thiếu trace thực tế | **Nguyên tắc 6**: Mọi điều tra bug runtime/UI PHẢI reproduce-first và trace từng bước qua file:line. Không chốt root cause bằng suy luận; phải có bằng chứng (console error, repro script, hoặc trace log) trước khi đề xuất fix. |
 
@@ -217,7 +217,7 @@ B. [SUB] — [mô tả subsystem B]
 
 C. CROSS-PACKAGE / EXTERNAL COUPLING (nếu có)
    - web↔core API contract (defaultCoreApiAdapter, src/adapters/core/*)
-   - web↔vninvestcharts-widget (src/types/vninvestcharts-widget.d.ts, package.json version)
+   - web↔vninvestcharts-widget (tarball types, package.json version)
    - dist vs src staleness nếu liên quan engine
 
 D. QUALITY GATES
