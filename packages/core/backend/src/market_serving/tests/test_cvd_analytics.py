@@ -1,0 +1,85 @@
+"""C3 / Anchor Reset & Absorption/Divergence — fail-before: module chua ton tai."""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+
+from django.test import SimpleTestCase
+
+from market_serving.cvd_analytics import (
+    anchor_key,
+    compute_cvd_analytics,
+    running_by_anchor,
+)
+
+
+class CvdAnalyticsTests(SimpleTestCase):
+    def test_anchor_month_resets_running(self) -> None:
+        days = [date(2026, 10, 30), date(2026, 11, 2), date(2026, 11, 3)]
+        deltas = [100, 200, -50]
+        result = running_by_anchor(days, deltas, '1M')
+        self.assertEqual(result, [100, 200, 150])
+        self.assertEqual(anchor_key(datetime(2026, 10, 30, 9), '1M'), (2026, 10))
+        self.assertEqual(anchor_key(datetime(2026, 11, 2, 9), '1M'), (2026, 11))
+
+    def test_anchor_none_is_continuous(self) -> None:
+        days = [date(2026, 10, 30), date(2026, 11, 2), date(2026, 11, 3)]
+        self.assertEqual(running_by_anchor(days, [100, 200, -50], 'none'), [100, 300, 250])
+
+    def test_low_coverage_bar_is_skipped(self) -> None:
+        bars = [{'open': 100, 'high': 102, 'low': 99, 'close': 101} for _ in range(25)]
+        result = compute_cvd_analytics(
+            continuous_cvd=[float(i) for i in range(25)],
+            deltas=[1.0] * 25, bars=bars,
+            cvd_source='partial_tick', coverage_ratio=0.45, window='1D',
+        )
+        self.assertEqual(result[-1]['analytics_status'], 'skipped_low_coverage')
+        self.assertIsNone(result[-1]['absorption_signal'])
+        self.assertIsNone(result[-1]['divergence_signal'])
+
+    def test_unsupported_window(self) -> None:
+        bars = [{'open': 100, 'high': 102, 'low': 99, 'close': 101} for _ in range(25)]
+        result = compute_cvd_analytics(
+            continuous_cvd=[float(i) for i in range(25)],
+            deltas=[1.0] * 25, bars=bars,
+            cvd_source='full_tick', coverage_ratio=0.99, window='15m',
+        )
+        self.assertEqual(result[-1]['analytics_status'], 'unsupported_window')
+
+    def test_bullish_absorption_known_answer(self) -> None:
+        # 20 phien nen on dinh + phien cuoi delta=-3*median, range=0.3*median, close>open.
+        bars = []
+        for i in range(24):
+            bars.append({'open': 100 + i, 'high': 102 + i, 'low': 99 + i, 'close': 101 + i})
+        bars.append({'open': 130, 'high': 130.3, 'low': 129.7, 'close': 130.2})
+        result = compute_cvd_analytics(
+            continuous_cvd=[float(i) for i in range(25)],
+            deltas=[1.0] * 24 + [-3.0], bars=bars,
+            cvd_source='full_tick', coverage_ratio=0.99, window='1D',
+        )
+        self.assertEqual(result[-1]['absorption_signal'], 'bullish_absorption')
+
+    def test_no_false_divergence_through_anchor(self) -> None:
+        # Gia va CVD cung tang deu qua ranh giới thang — khong bao divergence.
+        bars = [{'open': 100 + i, 'high': 102 + i, 'low': 99 + i, 'close': 101 + i}
+                for i in range(25)]
+        result = compute_cvd_analytics(
+            continuous_cvd=[float(i) for i in range(25)],
+            deltas=[1.0] * 25, bars=bars,
+            cvd_source='full_tick', coverage_ratio=0.99, window='1D',
+        )
+        self.assertFalse(result[-1]['bullish_divergence'])
+        self.assertFalse(result[-1]['bearish_divergence'])
+
+    def test_api_rejects_bad_anchor(self) -> None:
+        from django.contrib.auth import get_user_model
+        from rest_framework.test import APIClient
+
+        user = get_user_model().objects.create_user(
+            username='anchor-reader', email='anchor@test.local', password='pass123'
+        )
+        client = APIClient()
+        client.force_authenticate(user=user)
+        response = client.get('/core/v1/session-facts/VIC/cvd/?window=1h&anchor=bad')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()['code'], 'UNSUPPORTED_ANCHOR')
