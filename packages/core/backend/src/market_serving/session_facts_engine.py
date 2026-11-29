@@ -373,6 +373,9 @@ def compute_coverage_ratio(tick_shares: int, daily_volume: int) -> float:
 
 def classify_cvd_source(tick_shares: int, daily_volume: int) -> str:
     """Q-C1: >=0.80 full_tick · (0,0.80) partial_tick · 0 whale_fallback_only."""
+    # PLAN §53: daily_volume thieu nhung CO tick thi van la partial_tick (Rule 15).
+    if not daily_volume or daily_volume <= 0:
+        return 'partial_tick' if (tick_shares or 0) > 0 else 'whale_fallback_only'
     ratio = compute_coverage_ratio(tick_shares, daily_volume)
     if ratio <= 0:
         return 'whale_fallback_only'
@@ -392,7 +395,11 @@ def is_unit_mismatch(price: float, daily_close: float) -> bool:
 
 
 def _aggregate_market_from_rows(
-    rows: list[dict], bucket_minutes: int, daily_volume: int | None = None
+    rows: list[dict],
+    bucket_minutes: int,
+    *,
+    daily_volume: int | None = None,
+    ref_close: float | None = None,
 ) -> dict:
     """F1 (re-audit S5): bucket phai theo `bucket_minutes` CUA WINDOW, khong co dinh 15m."""
     from collections import defaultdict
@@ -415,7 +422,14 @@ def _aggregate_market_from_rows(
     buy_shares = sell_shares = all_shares = 0
     for row in rows:
         shares = int(row.get('volume') or 0)
-        value = int(Decimal(str(row['price'])) * shares)
+        price = Decimal(str(row['price']))
+        # SR-04 (PLAN §71): chi normalize 1000x khi co ref_close>=5000, gia<1000
+        # va ti le >=100 — khong đụng 55.386 tick penny/CW hop le.
+        if ref_close is not None and ref_close >= 5000 and 0 < float(price) < 1000 \
+                and ref_close / float(price) >= 100:
+            logger.warning('C1 SR-04 unit normalize: price=%s ref_close=%s', price, ref_close)
+            price = price * 1000
+        value = int(price * shares)
         ts = row['timestamp']
         if ts.tzinfo is None:
             ts = ts.replace(tzinfo=timezone.utc)
@@ -471,6 +485,7 @@ def compute_market_cvd_from_ticks(
         _load_intraday_tick_values(symbol, session_date),
         bucket_minutes,
         daily_volume=int(daily.volume or 0) if daily else 0,
+        ref_close=float(daily.close) if daily and daily.close is not None else None,
     )
 
 
@@ -521,7 +536,10 @@ def compute_session_facts_for_all_active(
             from market_data.models import DailyPrice
             daily_row = DailyPrice.objects.filter(symbol=symbol, date=target_date).first()
             daily_volume = int(daily_row.volume or 0) if daily_row else 0
-            market = _aggregate_market_from_rows(tick_rows, 15, daily_volume=daily_volume)
+            market = _aggregate_market_from_rows(
+                tick_rows, 15, daily_volume=daily_volume,
+                ref_close=float(daily_row.close) if daily_row and daily_row.close is not None else None,
+            )
             if not rows and market['trade_count'] == 0:
                 skipped += 1
                 continue
@@ -563,7 +581,9 @@ def compute_session_facts_for_all_active(
             from market_data.models import DailyPrice
             _daily = DailyPrice.objects.filter(symbol=symbol, date=target_date).first()
             market = _aggregate_market_from_rows(
-                tick_rows, 15, daily_volume=int(_daily.volume or 0) if _daily else 0
+                tick_rows, 15,
+                daily_volume=int(_daily.volume or 0) if _daily else 0,
+                ref_close=float(_daily.close) if _daily and _daily.close is not None else None,
             )
             bucket_rows = _build_bucket_rows(rows, market=market, tick_rows=tick_rows)
             if bucket_rows:

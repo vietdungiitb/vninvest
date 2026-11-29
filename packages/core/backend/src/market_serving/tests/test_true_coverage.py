@@ -48,6 +48,23 @@ class TrueCoverageTests(TestCase):
         rows = _load_intraday_tick_values('VIC', self.day)
         self.assertTrue(rows and rows[0]['timestamp'].tzinfo is not None)
 
+    def test_sr04_unit_normalization_in_value(self) -> None:
+        # (a) ref_close=50000, tick price=50 -> *1000 -> value=5_000_000.
+        a = _aggregate_market_from_rows([{
+            'timestamp': self.ts, 'price': Decimal('50'), 'volume': 100,
+            'side': 'BUY', 'match_type': 'Continuous',
+        }], 15, ref_close=50000.0)
+        self.assertEqual(a['market_buy_value'], 5_000_000)
+        # (b) control penny/CW: ref_close=500, price=500 -> khong nhan 1000.
+        b = _aggregate_market_from_rows([{
+            'timestamp': self.ts, 'price': Decimal('500'), 'volume': 100,
+            'side': 'BUY', 'match_type': 'Continuous',
+        }], 15, ref_close=500.0)
+        self.assertEqual(b['market_buy_value'], 50_000)
+
+    def test_missing_daily_volume_with_ticks_is_partial(self) -> None:
+        self.assertEqual(classify_cvd_source(100, 0), 'partial_tick')
+
     def test_unit_guard_is_proportional_not_absolute(self) -> None:
         DailyPrice.objects.create(
             symbol='PENNY', date=self.day, open=500, high=500, low=500, close=500, volume=1000,
