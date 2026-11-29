@@ -27,6 +27,13 @@
 - Ledger: them LF giua Entry 721 va 720 (gate quet ^## Entry).
 - Khong code, khong build impact. Gate 36 PASS.
 
+## Entry 734: Đóng test technicals/bulk — root cause test isolation (2026-11-30)
+
+- Audit doc lap `docs/AUDIT_TECHNICALS_BULK_TEST_ISOLATION_20261130.md`: khong phai payload/adj_close/cache.
+- Root cause: `StockManagementTechnicalsView.dispatch` (stock_mgmt_native_views.py:1611-1623) chay `thread_sensitive=False` tu commit fb213ab1a (2026-11-14) ⇒ connection khac, khong thay fixture chua commit cua TestCase ⇒ `history_rows=[]`, `rsi_14=None`. PRE-EXISTING.
+- A/B that tren VPS: TestCase `rsi14=None`; TransactionTestCase `rsi14=100.0`. Sua 1 file test: patch dispatch cung thread; giu cache v3, khong doi production. Them assertIsNotNone cho test thu 2.
+- Gate: `pre-push-gate` 2 FAIL do node_modules junction rong (moi truong), 34 PASS; DB-test staging `--keepdb` se chay sau deploy. Khong bao PASS cho gate chua chay.
+- Phat hien phu: 2x Entry 733, CLAIMS.md control char — tach ticket rieng. Evidence `VERIFY_TECHNICALS_ISOLATION_20261130.md`.
 ## Entry 733: Hoàn tất dọn key close — localStorage history + DB-test 102/103 (2026-11-29)
 
 - FE `screenerHistoryStore.ts`: one-time migrate row `close` → `adj_close` khi đọc `vninvest_screener_history_v1`, ghi lại storage; test `loadScreenerRuns migration` 5/5 + `tsc --noEmit` sạch.
