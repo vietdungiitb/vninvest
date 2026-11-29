@@ -1,3 +1,10 @@
+## Entry 733: D-4/D-5 verification - I-3 doc lap, retention claim sai (2026-11-29)
+
+- Agent d4-d5-verify - read-only VPS.
+- D-4: strict ATC 14:30:01-14:59:59.999 ICT = 0 row (join dung w.alert_id bigint = u.id bigint); boundary 14:30:00 = 24 row (CONTINUOUS per spec). Evidence: D4_D5_VERIFICATION_20261129.md.
+- D-5: phat hien giai thich 'retention 7 ngay' trong Q2_FULL_ROLLOUT la SAI. IntradayTick luu 51 ngay (5.4M row, 1377 symbol); VIC 2026-10-05 co 348 tick aggressor va sau materialize = partial_tick 0.17. 100% fallback la stale materialization. Da sua Q2_FULL_ROLLOUT va AUDIT D-5. Beat 15:15 that van CHUA CHAY.
+- Khong backfill.
+
 ## Entry 732: D-8 basis label theo du lieu (khong phu thuoc flag) (2026-11-29)
 
 - Agent chart-basis-label - Audit D-8 (b).
