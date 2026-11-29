@@ -1,3 +1,11 @@
+## Entry 723: Q2 recovery toan san — xoa 4846 WhaleAlertCanonical ATC cu (DOC-ONLY, 2026-11-29)
+
+- Agent `q2-full-evidence` · Owner uy quyen quyet dinh ky thuat · Snapshot tuoi 4 bang (50.984 whale rows) truoc rollout.
+- Dry-run ALL: 4846/50984 row (9,5%). Execute ALL: xoa dung 4846, khong --chain, khong backfill DNSE.
+- Kiem chung: I-3 strict 14:30:01-14:59:59 ICT = 0 row toan cuc; 24 row bien 14:30:00 thuoc CONTINUOUS theo spec; skew 14h VIC 0.4409 / FPT 0.5676 / VNM 0.5962 (<0.85).
+- Materialize lai 46 ngay / 3609 cap (symbol,date) / 240 ma: thuc te tat ca ok (bộ đếm fail=35 la loi grep, da chan doan 2026-10-05 va 2026-11-23 deu errors=0). Fallback 100% o mot so ngay la hop le vi IntradayTick chi giu 7 ngay.
+- Coverage khong doi (11-46%) vi tinh theo tick shares; muon full_tick can backfill IntradayTick — ticket rieng. Khong tu backfill.
+
 ## Entry 722: Deploy + probe payload thực — key close biến mất (2026-11-29)
 
 - Deploy `PR #650` xanh. Probe với 3 dòng DailyPrice TPB thật qua `_aggregate_daily_rows`: `POINTS 3`, keys = `adj_close/adj_factor/date/high/low/open/price_source/raw_close/volume`, `HAS_CLOSE False`, `ADJ=12100.0` — AC5 đạt.
@@ -8,8 +16,7 @@
 - BE: mọi payload giá (chart/bars daily+W/M, intraday/ticker, screener, technicals, serializer) chỉ trả key `adj_close`; daily lấy đúng trường SSOT qua helper `_adj_close_of` (xử lý dict `.values()`), **không fallback `raw_close`** — Option 2 giữ nguyên; intraday lấy `bar.close` nhưng đổi tên key.
 - FE: chartAdapter (cả nhánh intraday), heatmap, screener page/history/store/results/export, signal adapter — ghi/đọc `adj_close`.
 - B3 audit 4 vòng (3 NEED_REVISION + 1 scope-completion) → PASS; B8 v1 4 objection → v2 **PASS**. Grep sau: scope §2 `PAYLOAD_KEY close = 0`, control non-goal vẫn có 5.
-- Gate: 21 unit BE + 9 vitest + 126 FE component + `tsc --noEmit` sạch + `pre-push-gate` 36 PASS. DB-test 36 errors do thiếu Postgres local — CHƯA CHẠY; sẽ chạy staging sau deploy. Không migration/flag/data.
-## Entry 720: Q2 canary recovery tren staging — 73/63/57 row ATC cu duoc don (DOC-ONLY, 2026-11-29)
+- Gate: 21 unit BE + 9 vitest + 126 FE component + `tsc --noEmit` sạch + `pre-push-gate` 36 PASS. DB-test 36 errors do thiếu Postgres local — CHƯA CHẠY; sẽ chạy staging sau deploy. Không migration/flag/data.## Entry 720: Q2 canary recovery tren staging — 73/63/57 row ATC cu duoc don (DOC-ONLY, 2026-11-29)
 
 - Agent `q2-canary-evidence` · Branch `docs/q2-canary-evidence-1129` · Owner uy quyen quyet dinh ky thuat.
 - Snapshot 4 bang truoc ghi/xoa (bk_q2_20261129). Hotfix PR #648 bo .iterator() (pgbouncer InvalidCursorName).
