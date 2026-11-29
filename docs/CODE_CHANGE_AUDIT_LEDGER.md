@@ -1,4 +1,4 @@
-## Entry 707: Slice A+B — raw_close nullable + fail-closed fallback + FE bỏ nhánh raw (2026-11-29)
+## Entry 708: Slice A+B — raw_close nullable + fail-closed fallback + FE bỏ nhánh raw (2026-11-29)
 
 - Theo Entry 706 (Option 2): khong fetch provider cho 53 ma; giu `adj_close=NULL`, KHONG fallback sang `close`.
 - Schema: migration `0018_dailyprice_raw_close.py` do `makemigrations` sinh (AddField nullable). **Khong drop cot close**. Doc system-design regen 155→156 migration.
@@ -8,6 +8,14 @@
 - B8 v1 NEED_REVISION 4 objection da dong: bo guard re-run toan bang (writer da ghi raw_close) → checksum backup/current; docstring `effective_close` bo fallback close; them test intraday FE.
 - **CHUA CHAY**: slice B apply tren staging (chua merge/deploy); 15 DB-test errors do khong co Postgres local.
 - Evidence: `SLICE_A_B_EVIDENCE_20261129.md`.
+## Entry 707: C2 P1 — True CVD Candles & Dual-Unit (Phase 2, PR #635)
+
+- Ngày 2026-11-29 · Agent `c2-cvd-candles` · Branch `feat/c2-cvd-candles`.
+- 5 field additive trên `SessionFactsBucket` (migration `0009` do `makemigrations` sinh): `market_delta_high/low`, `market_buy_shares`, `market_sell_shares`, `has_intrabar_excursion`.
+- Excursion tuần tự theo `(timestamp, pk)`; `compute_cvd_candle` clamp an toàn → **0% bucket vi phạm** OHLC bất biến; pre-C2 `cvd_ohlc_exact=False`, `metric=whale` trả 4 field `None` (backward-compat).
+- Fail-before `ImportError` → pass-after **22/22** VPS DB tạm (5 file test, gồm API-level OHLC/shares/whale-None).
+- Re-audit độc lập **AGREE** (R1 evidence/R2 API test đã đóng). Gates: `check-multi-agent` 0; `pre-push-gate` 36 PASS; `check-system-design --check` SACH (156 migration). Không staging.
+
 ## Entry 706: Quyết định độc lập basis cho 53 mã adj_close=NULL — CHỌN Option 2 (doc-only, 2026-11-29)
 
 - Ngày 2026-11-29 · Chuyên gia audit độc lập (thay mặt Owner) · Worktree `price-rebase-s2` · **Số 706 = max 705 trên `origin/dev` + 1** (ledger trong worktree này còn stale, chỉ tới 702).
@@ -3168,4 +3176,3 @@ e074038e5 (docs(ledger): Entry 425 T1 AC5 CRLF fix (B8 PASS) + re-audit evidence
 - **Files**: `docs/BACKEND_VNINVEST_ENTERPRISE_DEMO_SPEC_2026-11-12.md` (mới, 228 dòng) · `docs/CLAIMS.md` (1 dòng claim).
 - **Gates**: docs-only ⇒ **không** có thay đổi source ⇒ BE test / `manage.py check` / `makemigrations --check` **KHÔNG CHẠY** (không đổi migration). `node packages/web/scripts/check-multi-agent.mjs` chạy sau khi commit (xem kết quả trong PR).
 - **Next**: đội backend xác nhận Q-B1..Q-B4 → cắt ticket theo tuần (B-1+B-5 tuần 1 · B-2+B-4 tuần 2 · B-3+B-6 tuần 3) → widget team build E0-E5 song song (contract generic + adapter packages + conformance kit).
-

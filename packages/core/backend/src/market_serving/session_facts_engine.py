@@ -297,6 +297,11 @@ def _build_bucket_rows(
                 'sell_volume': int(bucket.get('sell_volume') or 0),
                 'market_buy_value': int(market_row.get('market_buy_value') or 0),
                 'market_sell_value': int(market_row.get('market_sell_value') or 0),
+                'market_buy_shares': int(market_row.get('market_buy_shares') or 0),
+                'market_sell_shares': int(market_row.get('market_sell_shares') or 0),
+                'market_delta_high': int(market_row.get('market_delta_high') or 0),
+                'market_delta_low': int(market_row.get('market_delta_low') or 0),
+                'has_intrabar_excursion': bool(market_row.get('has_intrabar_excursion') or False),
                 'auction_value': int(market_row.get('auction_value') or 0),
                 'trade_count': int(market_row.get('trade_count') or 0),
                 'whale_buy_value': int(market_row.get('whale_buy_value') or 0),
@@ -360,7 +365,7 @@ def _load_intraday_tick_values(symbol: str, session_date: date) -> list[dict]:
     return list(
         IntradayTick.objects.filter(
             symbol=symbol.upper(), timestamp__gte=start, timestamp__lt=end,
-        ).values('timestamp', 'price', 'volume', 'side', 'match_type').order_by('timestamp')
+        ).values('pk', 'timestamp', 'price', 'volume', 'side', 'match_type').order_by('timestamp', 'pk')
     )
 
 
@@ -394,6 +399,29 @@ def is_unit_mismatch(price: float, daily_close: float) -> bool:
     return ratio > 10 or ratio < 0.1
 
 
+def compute_cvd_candle(
+    running: float,
+    delta: float,
+    delta_high: float,
+    delta_low: float,
+    has_excursion: bool,
+) -> dict:
+    """C2 §93-99: CVD OHLC an toan — khong bao gio vi pham low<=min(O,C)<=max(O,C)<=high."""
+    cvd_open = float(running)
+    cvd_close = cvd_open + float(delta)
+    if has_excursion:
+        cvd_high = max(cvd_open, cvd_close, cvd_open + float(delta_high))
+        cvd_low = min(cvd_open, cvd_close, cvd_open + float(delta_low))
+    else:
+        cvd_high = max(cvd_open, cvd_close)
+        cvd_low = min(cvd_open, cvd_close)
+    return {
+        'cvd_open': cvd_open, 'cvd_high': cvd_high,
+        'cvd_low': cvd_low, 'cvd_close': cvd_close,
+        'cvd_ohlc_exact': bool(has_excursion),
+    }
+
+
 def _aggregate_market_from_rows(
     rows: list[dict],
     bucket_minutes: int,
@@ -408,7 +436,8 @@ def _aggregate_market_from_rows(
     if not rows:
         return {
             'market_buy_value': 0, 'market_sell_value': 0, 'market_buy_shares': 0,
-            'market_sell_shares': 0, 'auction_value': 0,
+            'market_sell_shares': 0, 'market_delta_high': 0, 'market_delta_low': 0,
+            'has_intrabar_excursion': False, 'auction_value': 0,
             'trade_count': 0, 'whale_buy_value': 0, 'whale_sell_value': 0,
             'cvd_source': 'whale_fallback_only', 'coverage_ratio': 0.0,
             'buckets': {},
@@ -417,6 +446,9 @@ def _aggregate_market_from_rows(
     buckets: dict[datetime, dict] = defaultdict(lambda: {
         'market_buy_value': 0, 'market_sell_value': 0, 'auction_value': 0,
         'trade_count': 0, 'whale_buy_value': 0, 'whale_sell_value': 0,
+        'market_buy_shares': 0, 'market_sell_shares': 0,
+        # C2: bien tam tinh excursion tuần tự trong bucket.
+        '_rel': 0, '_rel_high': 0, '_rel_low': 0,
     })
     total_buy = total_sell = total_auction = total_count = 0
     buy_shares = sell_shares = all_shares = 0
@@ -442,6 +474,11 @@ def _aggregate_market_from_rows(
             else:
                 sell_shares += shares
             buckets[key]['market_buy_value' if side == 'BUY' else 'market_sell_value'] += value
+            buckets[key]['market_buy_shares' if side == 'BUY' else 'market_sell_shares'] += shares
+            bucket = buckets[key]
+            bucket['_rel'] += value if side == 'BUY' else -value
+            bucket['_rel_high'] = max(bucket['_rel_high'], bucket['_rel'])
+            bucket['_rel_low'] = min(bucket['_rel_low'], bucket['_rel'])
             if value >= 500_000_000:
                 buckets[key]['whale_buy_value' if side == 'BUY' else 'whale_sell_value'] += value
             total_buy += value if side == 'BUY' else 0
@@ -452,6 +489,13 @@ def _aggregate_market_from_rows(
         else:
             buckets[key]['auction_value'] += value
             total_auction += value
+
+    # C2: chot excursion moi bucket (bat bien low <= min(0,delta) <= max(0,delta) <= high).
+    for bucket in buckets.values():
+        bucket['market_delta_high'] = bucket.pop('_rel_high')
+        bucket['market_delta_low'] = bucket.pop('_rel_low')
+        bucket.pop('_rel', None)
+        bucket['has_intrabar_excursion'] = True
 
     total = total_buy + total_sell + total_auction
     raw_ratio = (float(all_shares) / float(daily_volume)) if daily_volume else 0.0
@@ -602,6 +646,11 @@ def compute_session_facts_for_all_active(
                         sell_volume=bucket_row['sell_volume'],
                         market_buy_value=bucket_row['market_buy_value'],
                         market_sell_value=bucket_row['market_sell_value'],
+                        market_buy_shares=bucket_row['market_buy_shares'],
+                        market_sell_shares=bucket_row['market_sell_shares'],
+                        market_delta_high=bucket_row['market_delta_high'],
+                        market_delta_low=bucket_row['market_delta_low'],
+                        has_intrabar_excursion=bucket_row['has_intrabar_excursion'],
                         auction_value=bucket_row['auction_value'],
                         trade_count=bucket_row['trade_count'],
                         whale_buy_value=bucket_row['whale_buy_value'],

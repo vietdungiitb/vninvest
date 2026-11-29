@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 from vninvest_core.pagination import SnapshotCursorPagination
 
 from .models import SessionFacts, SessionFactsBucket, SymbolSnapshot
+from .session_facts_engine import compute_cvd_candle
 from .serializers import SessionFactsSerializer, SymbolSnapshotSerializer
 
 _SNAPSHOT_TTL = 15   # seconds — SM-P2.4 cache TTL for market data
@@ -156,6 +157,11 @@ def _get_materialized_session_fact_buckets(facts: SessionFacts, window: str) -> 
             'sell_volume',
             'market_buy_value',
             'market_sell_value',
+            'market_buy_shares',
+            'market_sell_shares',
+            'market_delta_high',
+            'market_delta_low',
+            'has_intrabar_excursion',
             'auction_value',
             'trade_count',
             'cvd_source',
@@ -502,6 +508,11 @@ class SessionFactsCvdView(APIView):
                 'sell_volume': int(row.sell_volume or 0),
                 'market_buy_value': int(row.market_buy_value or 0),
                 'market_sell_value': int(row.market_sell_value or 0),
+                'market_buy_shares': int(row.market_buy_shares or 0),
+                'market_sell_shares': int(row.market_sell_shares or 0),
+                'market_delta_high': int(row.market_delta_high or 0),
+                'market_delta_low': int(row.market_delta_low or 0),
+                'has_intrabar_excursion': bool(row.has_intrabar_excursion),
                 'auction_value': int(row.auction_value or 0),
                 'trade_count': int(row.trade_count or 0),
                 'cvd_source': row.cvd_source,
@@ -545,6 +556,11 @@ class SessionFactsCvdView(APIView):
                     'sell_volume': 0,
                     'market_buy_value': 0,
                     'market_sell_value': 0,
+                    'market_buy_shares': 0,
+                    'market_sell_shares': 0,
+                    'market_delta_high': 0,
+                    'market_delta_low': 0,
+                    'has_intrabar_excursion': False,
                     'auction_value': 0,
                     'trade_count': 0,
                     'cvd_source': 'whale_fallback_only',
@@ -604,10 +620,23 @@ class SessionFactsCvdView(APIView):
                 {
                     'bucket_ts': dj_timezone.localtime(b['bucket_ts']).isoformat(),
                     'cumulative_cvd': cum,
+                    **(
+                        compute_cvd_candle(
+                            cum - (b['market_buy_value'] - b['market_sell_value']),
+                            b['market_buy_value'] - b['market_sell_value'],
+                            b['market_delta_high'], b['market_delta_low'],
+                            b['has_intrabar_excursion'],
+                        ) if self._metric == 'market' else {
+                            'cvd_open': None, 'cvd_high': None, 'cvd_low': None,
+                            'cvd_close': None, 'cvd_ohlc_exact': False,
+                        }
+                    ),
                     'buy_strength': b['buy_strength'],
                     'institutional_strength': b['institutional_strength'],
                     'buy_volume': b['market_buy_value'] if self._metric == 'market' else b['buy_volume'],
                     'sell_volume': b['market_sell_value'] if self._metric == 'market' else b['sell_volume'],
+                    'buy_shares': b['market_buy_shares'] if self._metric == 'market' else None,
+                    'sell_shares': b['market_sell_shares'] if self._metric == 'market' else None,
                     'auction_volume': b['auction_value'],
                     'delta': (
                         (b['market_buy_value'] - b['market_sell_value']) if self._metric == 'market'
@@ -720,6 +749,39 @@ class SessionFactsCvdView(APIView):
         top_level_delta = sum(
             int(row['buy_volume']) - int(row['sell_volume']) for row in bucket_rows
         )
+        # C2: tinh CVD candle tuần tự trong 1 session (open cua bucket sau = close bucket truoc).
+        _running = 0.0
+        _series = []
+        for bucket_row in bucket_rows:
+            delta_market = int(bucket_row['market_buy_value']) - int(bucket_row['market_sell_value'])
+            delta_whale = int(bucket_row['buy_volume']) - int(bucket_row['sell_volume'])
+            delta = delta_market if self._metric == 'market' else delta_whale
+            candle = (
+                compute_cvd_candle(
+                    _running, delta, bucket_row['market_delta_high'],
+                    bucket_row['market_delta_low'], bucket_row['has_intrabar_excursion'],
+                ) if self._metric == 'market' else {
+                    'cvd_open': None, 'cvd_high': None, 'cvd_low': None,
+                    'cvd_close': None, 'cvd_ohlc_exact': False,
+                }
+            )
+            _running += delta
+            _series.append({
+                'bucket_ts': dj_timezone.localtime(bucket_row['bucket_ts']).isoformat(),
+                'cumulative_cvd': bucket_row['cumulative_cvd'],
+                **candle,
+                'buy_strength': bucket_row['buy_strength'],
+                'institutional_strength': bucket_row['institutional_strength'],
+                'buy_volume': bucket_row['market_buy_value'] if self._metric == 'market' else bucket_row['buy_volume'],
+                'sell_volume': bucket_row['market_sell_value'] if self._metric == 'market' else bucket_row['sell_volume'],
+                'buy_shares': bucket_row['market_buy_shares'] if self._metric == 'market' else None,
+                'sell_shares': bucket_row['market_sell_shares'] if self._metric == 'market' else None,
+                'auction_volume': bucket_row['auction_value'],
+                'delta': delta,
+                'trade_count': bucket_row['trade_count'],
+                'cvd_source': bucket_row['cvd_source'],
+            })
+
         data = {
             'symbol': symbol,
             'delta': top_level_delta,
@@ -742,29 +804,7 @@ class SessionFactsCvdView(APIView):
             'revision': revision,
             'updated_at': dj_timezone.localtime(facts.computed_at).isoformat(),
             'trade_count': sum(int(b.get('trade_count') or 0) for b in bucket_rows) or None,
-            'cvd_series': [
-                {
-                    'bucket_ts': dj_timezone.localtime(bucket_row['bucket_ts']).isoformat(),
-                    'cumulative_cvd': bucket_row['cumulative_cvd'],
-                    'buy_strength': bucket_row['buy_strength'],
-                    'institutional_strength': bucket_row['institutional_strength'],
-                    'buy_volume': (
-                        bucket_row['market_buy_value'] if self._metric == 'market' else bucket_row['buy_volume']
-                    ),
-                    'sell_volume': (
-                        bucket_row['market_sell_value'] if self._metric == 'market' else bucket_row['sell_volume']
-                    ),
-                    'auction_volume': bucket_row['auction_value'],
-                    'delta': (
-                        (bucket_row['market_buy_value'] - bucket_row['market_sell_value'])
-                        if self._metric == 'market'
-                        else bucket_row['buy_volume'] - bucket_row['sell_volume']
-                    ),
-                    'trade_count': bucket_row['trade_count'],
-                    'cvd_source': bucket_row['cvd_source'],
-                }
-                for bucket_row in bucket_rows
-            ],
+            'cvd_series': _series,
             'bucket_count': len(bucket_rows),
         }
 
