@@ -47,7 +47,18 @@ import statistics
 from datetime import date, datetime, time, timedelta, timezone
 from django.utils import timezone as dj_timezone
 
+from market_data.pricing import effective_close
+
 logger = logging.getLogger(__name__)
+
+
+def _ref_close(row) -> float | None:
+    """Giá tham chiếu trần/sàn — SSOT `effective_close` (không đọc cột close)."""
+    if row is None:
+        return None
+    value = effective_close(row)
+    return float(value) if value is not None else None
+
 
 # ─── Hằng số ──────────────────────────────────────────────
 _BUCKET_MINUTES = 15          # độ rộng bucket mặc định (phút)
@@ -529,7 +540,7 @@ def compute_market_cvd_from_ticks(
         _load_intraday_tick_values(symbol, session_date),
         bucket_minutes,
         daily_volume=int(daily.volume or 0) if daily else 0,
-        ref_close=float(daily.close) if daily and daily.close is not None else None,
+        ref_close=_ref_close(daily),
     )
 
 
@@ -582,7 +593,7 @@ def compute_session_facts_for_all_active(
             daily_volume = int(daily_row.volume or 0) if daily_row else 0
             market = _aggregate_market_from_rows(
                 tick_rows, 15, daily_volume=daily_volume,
-                ref_close=float(daily_row.close) if daily_row and daily_row.close is not None else None,
+                ref_close=_ref_close(daily_row),
             )
             if not rows and market['trade_count'] == 0:
                 skipped += 1
@@ -627,7 +638,7 @@ def compute_session_facts_for_all_active(
             market = _aggregate_market_from_rows(
                 tick_rows, 15,
                 daily_volume=int(_daily.volume or 0) if _daily else 0,
-                ref_close=float(_daily.close) if _daily and _daily.close is not None else None,
+                ref_close=_ref_close(_daily),
             )
             bucket_rows = _build_bucket_rows(rows, market=market, tick_rows=tick_rows)
             if bucket_rows:

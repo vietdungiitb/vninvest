@@ -23,7 +23,8 @@ TARGET_SOURCE = 'vnbroker_legacy'
 LEGACY_BASIS = RELABEL_BASIS
 BACKUP_TABLE = 'market_data_adjclose_legacy_backup_20261129'
 BACKUP_FIELDS = (
-    'id', 'close', 'adj_close', 'adj_factor', 'is_adjusted',
+    # Slice D: cột `close` đã xoá — backup chỉ giữ các field còn tồn tại.
+    'id', 'raw_close', 'adj_close', 'adj_factor', 'is_adjusted',
     'adj_as_of', 'adj_version', 'adj_basis',
 )
 WRITE_FIELDS = (
@@ -38,13 +39,17 @@ MAX_SKIP_RATIO = Decimal('0.10')
 
 
 def build_backfill_plan(rows, stamp):
-    """Trả (updates, skipped_ids) — dán nhãn lại close đã adjusted, không đụng close."""
+    """Trả (updates, skipped_ids) — dán nhãn lại giá adjusted, không đụng raw."""
     updates, skipped = [], []
     for row in rows:
-        if row.adj_close is not None or row.close is None:
+        # Slice D: cột `close` đã xoá — đọc raw_close (fixture cũ vẫn có close).
+        source_close = getattr(row, 'raw_close', None)
+        if source_close is None:
+            source_close = getattr(row, 'close', None)
+        if row.adj_close is not None or source_close is None:
             skipped.append(row.id)
             continue
-        row.adj_close = row.close
+        row.adj_close = source_close
         row.adj_factor = Decimal('1')
         row.is_adjusted = True
         row.adj_as_of = stamp
@@ -120,14 +125,14 @@ def _table_exists(name: str) -> bool:
 def _backup_stats():
     with connection.cursor() as cur:
         cur.execute(
-            f'SELECT COUNT(*), COALESCE(SUM(id),0), COALESCE(SUM(close),0) '
+            f'SELECT COUNT(*), COALESCE(SUM(id),0), COALESCE(SUM(adj_close),0) '
             f'FROM {BACKUP_TABLE}'
         )
         return cur.fetchone()
 
 
 def _target_stats(qs):
-    agg = qs.aggregate(sum_id=Sum('id'), sum_close=Sum('close'))
+    agg = qs.aggregate(sum_id=Sum('id'), sum_close=Sum('adj_close'))
     return (
         qs.count(),
         agg['sum_id'] or 0,
@@ -165,7 +170,7 @@ class Command(BaseCommand):
                 continue
             chosen = [dates[0], dates[len(dates) // 2], dates[-1]][:DATES_PER_SYMBOL]
             closes = dict(self._target_qs().filter(symbol=symbol, date__in=chosen)
-                          .values_list('date', 'close'))
+                          .values_list('date', 'raw_close'))
             out.append((symbol, chosen, closes))
         return out
 
@@ -251,7 +256,7 @@ class Command(BaseCommand):
                 if not dates:
                     continue
                 closes = dict(qs.filter(symbol=symbol, date__in=dates)
-                              .values_list('date', 'close'))
+                              .values_list('date', 'raw_close'))
                 sample.append((symbol, dates, closes))
             stats = self._run_verification(sample, label='apply_verification')
             if halts(*stats[:4]):

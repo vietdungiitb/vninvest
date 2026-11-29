@@ -737,7 +737,7 @@ def _classify_daily_price_rows(existing_rows_by_date: dict, history_rows: list[d
                 'open': Decimal(str(row['open'])),
                 'high': Decimal(str(row['high'])),
                 'low': Decimal(str(row['low'])),
-                'close': close_value,
+                # Slice D: không ghi cột `close` (đã xoá) — SSOT là adj_close/raw_close.
                 'raw_close': close_value,  # slice A: raw tham chiếu (Entry 706)
                 'volume': int(row['volume']),
                 'source': source,
@@ -832,7 +832,7 @@ def _fetch_and_upsert_bucket(
             existing_rows_by_date = {
                 row['date']: row
                 for row in DailyPrice.objects.filter(symbol=symbol, date__in=history_dates).values(
-                    'date', 'open', 'high', 'low', 'close', 'volume', 'source', 'price_source',
+                    'date', 'open', 'high', 'low', 'raw_close', 'volume', 'source', 'price_source',
                     'adj_close', 'adj_factor', 'is_adjusted', 'base_as_of', 'adj_basis',
                 )
             }
@@ -847,7 +847,7 @@ def _fetch_and_upsert_bucket(
                     objs,
                     update_conflicts=True,
                     update_fields=[
-                        'open', 'high', 'low', 'close', 'volume', 'source',
+                        'open', 'high', 'low', 'raw_close', 'volume', 'source',
                         'adj_close', 'adj_factor', 'is_adjusted', 'base_as_of', 'adj_basis',
                     ],
                     unique_fields=['symbol', 'date'],
@@ -3635,7 +3635,10 @@ def rebase_symbol_from_cafef(self, symbol: str, exchange: str = 'HOSE',
                 raw_date = str(record.get('date'))[:10]
                 new_rows.append(SimpleNamespace(
                     date=date.fromisoformat(raw_date),
-                    close=close_raw, adj_close=adj_close, adj_factor=adj_close / close_raw,
+                    # Slice D: cột close đã xoá — raw đi qua raw_close (build_series
+                    # và assert_integrity đều dùng làm base đối chiếu factor).
+                    raw_close=close_raw, adj_close=adj_close,
+                    adj_factor=adj_close / close_raw,
                 ))
             if index < len(years) - 1:
                 time.sleep(3)  # nhịp giữa các năm — tránh burst ALL-export
@@ -3702,7 +3705,8 @@ def rebase_symbol_from_cafef(self, symbol: str, exchange: str = 'HOSE',
         assert_integrity([
             {
                 'symbol': symbol, 'price_source': 'cafef',
-                'close': row.close, 'adj_close': row.adj_close,
+                'raw_close': getattr(row, 'raw_close', None),
+                'adj_close': row.adj_close,
                 'adj_factor': row.adj_factor,
             }
             for row in new_rows

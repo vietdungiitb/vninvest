@@ -45,11 +45,12 @@ class M6bPricingSkipTests(SimpleTestCase):
     def test_adj_close_is_ssot_even_when_flag_off(self):
         r = row('vnbroker_legacy')
         r.adj_close = Decimal('17940')
-        r.adj_factor = None  # factor có thể suy từ adj_close/close
+        r.adj_factor = None  # Slice D: suy từ adj_close/raw_close, fallback adj_close
         self.assertEqual(effective_close(r), Decimal('17940'))
         self.assertEqual(effective_ohlc(r)[3], Decimal('17940'))
-        expected_open = Decimal('17940') / Decimal('42750') * Decimal('43000')
-        self.assertEqual(effective_ohlc(r)[0], expected_open)
+        # Không còn cột close và cũng không có raw_close ⇒ factor=1 (fallback
+        # adj_close) — giữ O/H/L raw, close vẫn là adj_close (SSOT).
+        self.assertEqual(effective_ohlc(r)[0], Decimal('43000'))
 
     def test_no_close_no_adj_returns_none_instead_of_raising(self):
         r = row('vnbroker_legacy')

@@ -50,7 +50,8 @@ def _backup_stats():
 
 def _target_stats(qs):
     from django.db.models import Sum
-    agg = qs.aggregate(sum_id=Sum('id'), sum_close=Sum('close'))
+    # Slice D: cột `close` đã xoá — checksum dùng adj_close (giá hệ thống).
+    agg = qs.aggregate(sum_id=Sum('id'), sum_close=Sum('adj_close'))
     return qs.count(), agg['sum_id'] or 0, agg['sum_close'] or 0
 
 
@@ -89,7 +90,7 @@ class Command(BaseCommand):
             with connection.cursor() as cur:
                 cur.execute(
                     f'CREATE TABLE {BACKUP_TABLE} AS '
-                    f'SELECT d.id, d.raw_close, d.close FROM market_data_dailyprice d '
+                    f'SELECT d.id, d.raw_close, d.adj_close AS close FROM market_data_dailyprice d '
                     f'WHERE d.raw_close IS NULL AND EXISTS ('
                     f'SELECT 1 FROM market_data_cafefdailyprice c '
                     f'WHERE c.symbol=d.symbol AND c.date=d.date'

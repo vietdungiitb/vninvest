@@ -151,23 +151,23 @@ class Command(BaseCommand):
 
     # -- internals -----------------------------------------------------
     def _price_map(self):
-        """Latest DailyPrice.close per symbol, fallback BASE_PRICES."""
+        """Latest DailyPrice effective close per symbol, fallback BASE_PRICES."""
         prices = dict(BASE_PRICES)
         try:
             from market_data.models import DailyPrice
+            from market_data.pricing import effective_close
             rows = (
                 DailyPrice.objects.filter(symbol__in=UNIVERSE)
                 .order_by("symbol", "-date")
-                .values("symbol", "close")
+                .values("symbol", "raw_close", "adj_close", "price_source")
             )
             seen = set()
             for r in rows:
                 if r["symbol"] not in seen:
                     seen.add(r["symbol"])
-                    try:
-                        prices[r["symbol"]] = float(r["close"])
-                    except (TypeError, ValueError):
-                        pass
+                    value = effective_close(r)
+                    if value is not None:
+                        prices[r["symbol"]] = float(value)
         except Exception:
             pass
         return prices

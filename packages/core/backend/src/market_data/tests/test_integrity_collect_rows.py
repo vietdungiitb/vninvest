@@ -40,9 +40,9 @@ def _rows(n):
     return [
         {
             'id': i, 'symbol': 'TPB', 'date': '2026-01-05',
-            'price_source': 'cafef', 'close': 16.6,
-            'adj_close': 13.93, 'adj_factor': 0.839,
-            'raw_close': 16.6, 'adj_basis': 'anchor_provider',
+            'price_source': 'cafef',  # Slice D: không còn cột close
+            'raw_close': 16.6, 'adj_close': 13.93, 'adj_factor': 0.839,
+            'adj_basis': 'anchor_provider',
         }
         for i in range(1, n + 1)
     ]

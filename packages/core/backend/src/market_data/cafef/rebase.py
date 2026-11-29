@@ -75,7 +75,7 @@ def build_series(rows) -> dict[date, dict[str, Any]]:
             continue
         raw = getattr(row, 'raw_close', None)
         series[row.date] = {
-            'close': Decimal(str(raw if raw is not None else row.close)),
+            'close': Decimal(str(raw if raw is not None else row.adj_close)),
             'adj_close': Decimal(str(row.adj_close)),
             'adj_factor': Decimal(str(row.adj_factor)),
         }

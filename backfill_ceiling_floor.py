@@ -11,6 +11,7 @@ from decimal import Decimal
 from django.utils.timezone import now
 from market_serving.models import SymbolSnapshot
 from market_data.models import DailyPrice
+from market_data.pricing import effective_close
 
 today = date.today()
 yesterday = today - timedelta(days=1)
@@ -29,7 +30,10 @@ for symbol in symbols:
         prev_daily = DailyPrice.objects.filter(symbol=symbol, date=two_days_ago).first()
     
     if prev_daily:
-        reference_price = prev_daily.close
+        reference_price = effective_close(prev_daily)
+        if reference_price is None:
+            # Option 2: thiếu CẢ adj_close lẫn raw_close ⇒ bỏ dòng, không ép 0.
+            continue
         ceiling = reference_price * Decimal('1.07')
         floor = reference_price * Decimal('0.93')
         
