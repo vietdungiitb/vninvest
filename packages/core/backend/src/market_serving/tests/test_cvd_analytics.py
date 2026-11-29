@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from django.test import SimpleTestCase
+from django.test import TestCase
 
 from market_serving.cvd_analytics import (
     anchor_key,
@@ -13,7 +13,7 @@ from market_serving.cvd_analytics import (
 )
 
 
-class CvdAnalyticsTests(SimpleTestCase):
+class CvdAnalyticsTests(TestCase):
     def test_anchor_month_resets_running(self) -> None:
         days = [date(2026, 10, 30), date(2026, 11, 2), date(2026, 11, 3)]
         deltas = [100, 200, -50]
