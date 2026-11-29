@@ -1,12 +1,21 @@
-## Entry 708: C3 P1/P2 — Anchor Reset & CVD Absorption/Divergence (Phase 2)
+## Entry 709: C3 P1/P2 — Anchor Reset & CVD Absorption/Divergence (Phase 2, PR #637)
 
-- Ngày 2026-11-29 · Agent `c3-anchor-analytics` · Branch `feat/c3-anchor-analytics` (base `origin/dev 20360287a`).
-- `cvd_analytics.py` (mới): `anchor_key`/`running_by_anchor` (none|1D|1W|1M) + `compute_cvd_analytics` — luôn dùng `continuous_cvd` (anchor=none) chống false divergence, gate **per-bar** `full_tick`/coverage>=0.80, absorption & divergence theo PLAN §122-126.
-- `views.py`: validate anchor → 400 `UNSUPPORTED_ANCHOR`, cache v6/v4 đều có anchor; OHLC 1D qua **`market_data.pricing.effective_ohlc` (adj_close SSOT — Owner chốt mọi nguồn giá dùng adj_close)**; fallback 1m rollup đúng; warm-up 20 bucket + delta theo metric.
-- Fail-before `ModuleNotFoundError` → pass-after **32/32** VPS DB tạm. Re-audit 3 vòng: v1 NEED_REVISION (analytics dead-code) → v2 NEED_REVISION (N-F1..F4) → v3 **AGREE**, 0 P0/P1.
-- Reservation: khung `1h` dùng raw `IntradayBar` (model không có `adj_close` — Entry 705), N+1 query OHLC, staging probe 4 CSV TV **CHƯA CHẠY** (Q8). Không ghi staging (Q2).
-- Gates: `check-multi-agent` 0; `pre-push-gate` 36 PASS.
+- Ngày 2026-11-29 · Agent `c3-anchor-analytics` · Branch `feat/c3-anchor-analytics`.
+- `cvd_analytics.py` (mới): anchor none|1D|1W|1M, `compute_cvd_analytics` dùng `continuous_cvd` (anchor=none) chống false divergence, gate per-bar full_tick/coverage>=0.80, absorption & divergence theo PLAN §122-126.
+- `views.py`: validation anchor → 400, cache v6/v4 có anchor, OHLC 1D qua `effective_ohlc` (**adj_close SSOT** theo Owner), fallback 1m rollup, warm-up 20 bucket + delta theo metric.
+- Fail-before `ModuleNotFoundError` → pass-after **32/32** VPS DB tạm. Re-audit 3 vòng → **AGREE**, 0 P0/P1.
+- Reservation: khung 1h dùng raw IntradayBar (không có adj_close — Entry 705), N+1 query OHLC, staging probe 4 CSV TV CHƯA CHẠY (Q8). Không ghi staging (Q2). Gates: check-multi-agent 0, pre-push 36 PASS.
 
+## Entry 708: Slice A+B — raw_close nullable + fail-closed fallback + FE bỏ nhánh raw (2026-11-29)
+
+- Theo Entry 706 (Option 2): khong fetch provider cho 53 ma; giu `adj_close=NULL`, KHONG fallback sang `close`.
+- Schema: migration `0018_dailyprice_raw_close.py` do `makemigrations` sinh (AddField nullable). **Khong drop cot close**. Doc system-design regen 155→156 migration.
+- BE: `effective_close`/`effective_ohlc` tra None khi thieu ca adj_close lan raw_close; `rebase_base_close` uu tien raw_close; field lists/serializer/payload `/bars/` mang raw_close; writer T+0 + persist ghi them raw_close. FE: daily chi adj_close, thieu → bo nen + `missing_adjusted`, factor tu adj_factor/raw_close (khong tu p.close); intraday giu hanh vi cu.
+- Slice B: them command `backfill_raw_close.py` (dry-run/backup/apply/rollback-sql) tu `CafefDailyPrice.close_raw`; phan khong phu de NULL.
+- Gate: fail-before DO (4 BE + 2 FE + 1 ModuleNotFound) → **68 BE + 8 FE passed** (co case intraday + backup-set test); `makemigrations --check` sach; `pre-push-gate` 36 PASS.
+- B8 v1 NEED_REVISION 4 objection da dong: bo guard re-run toan bang (writer da ghi raw_close) → checksum backup/current; docstring `effective_close` bo fallback close; them test intraday FE.
+- **CHUA CHAY**: slice B apply tren staging (chua merge/deploy); 15 DB-test errors do khong co Postgres local.
+- Evidence: `SLICE_A_B_EVIDENCE_20261129.md`.
 ## Entry 707: C2 P1 — True CVD Candles & Dual-Unit (Phase 2, PR #635)
 
 - Ngày 2026-11-29 · Agent `c2-cvd-candles` · Branch `feat/c2-cvd-candles`.
@@ -3175,4 +3184,3 @@ e074038e5 (docs(ledger): Entry 425 T1 AC5 CRLF fix (B8 PASS) + re-audit evidence
 - **Files**: `docs/BACKEND_VNINVEST_ENTERPRISE_DEMO_SPEC_2026-11-12.md` (mới, 228 dòng) · `docs/CLAIMS.md` (1 dòng claim).
 - **Gates**: docs-only ⇒ **không** có thay đổi source ⇒ BE test / `manage.py check` / `makemigrations --check` **KHÔNG CHẠY** (không đổi migration). `node packages/web/scripts/check-multi-agent.mjs` chạy sau khi commit (xem kết quả trong PR).
 - **Next**: đội backend xác nhận Q-B1..Q-B4 → cắt ticket theo tuần (B-1+B-5 tuần 1 · B-2+B-4 tuần 2 · B-3+B-6 tuần 3) → widget team build E0-E5 song song (contract generic + adapter packages + conformance kit).
-

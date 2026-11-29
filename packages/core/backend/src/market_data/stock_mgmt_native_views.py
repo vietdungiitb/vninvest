@@ -990,7 +990,7 @@ def _interval_for_timeframe(timeframe):
 
 
 def _serialize_price_point(point_dt, open_price, high_price, low_price, close_price, volume,
-                           adj_close=None, adj_factor=None, price_source=None):
+                           adj_close=None, adj_factor=None, price_source=None, raw_close=None):
     point = {
         'date': point_dt.isoformat(),
         'open': _to_float(open_price),
@@ -1002,6 +1002,7 @@ def _serialize_price_point(point_dt, open_price, high_price, low_price, close_pr
         # Intraday không có các field này ⇒ None (FE fallback hành vi cũ).
         'adj_close': _to_float(adj_close) if adj_close is not None else None,
         'adj_factor': _to_float(adj_factor) if adj_factor is not None else None,
+        'raw_close': _to_float(raw_close) if raw_close is not None else None,
         'price_source': price_source,
     }
     return point
@@ -1015,6 +1016,7 @@ def _aggregate_daily_rows(rows, timeframe):
                 adj_close=getattr(row, 'adj_close', None),
                 adj_factor=getattr(row, 'adj_factor', None),
                 price_source=getattr(row, 'price_source', None),
+                raw_close=getattr(row, 'raw_close', None),
             )
             for row in rows
         ]
@@ -1041,6 +1043,7 @@ def _aggregate_daily_rows(rows, timeframe):
                 # Reservation 5: mang field điều chỉnh từ phiên cuối bucket.
                 'adj_close': getattr(row, 'adj_close', None),
                 'adj_factor': getattr(row, 'adj_factor', None),
+                'raw_close': getattr(row, 'raw_close', None),
                 'price_source': getattr(row, 'price_source', None),
             }
             buckets.append(current_bucket)
@@ -1054,6 +1057,7 @@ def _aggregate_daily_rows(rows, timeframe):
         # Mỗi phiên mới là phiên cuối hiện tại ⇒ cập nhật field điều chỉnh.
         current_bucket['adj_close'] = getattr(row, 'adj_close', None)
         current_bucket['adj_factor'] = getattr(row, 'adj_factor', None)
+        current_bucket['raw_close'] = getattr(row, 'raw_close', None)
         current_bucket['price_source'] = getattr(row, 'price_source', None)
 
     return [
@@ -1067,6 +1071,7 @@ def _aggregate_daily_rows(rows, timeframe):
             adj_close=bucket['adj_close'],
             adj_factor=bucket['adj_factor'],
             price_source=bucket['price_source'],
+            raw_close=bucket['raw_close'],
         )
         for bucket in buckets
     ]

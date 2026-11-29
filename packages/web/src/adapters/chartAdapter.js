@@ -39,19 +39,16 @@ function extractPoints(payload) {
   return Array.isArray(points) ? points : [];
 }
 
-function mapToBar(p, i, adjusted = false) {
+function mapToBar(p, i, adjusted = false, intraday = false) {
   const date = new Date(p.timestamp ?? p.time ?? p.date);
-  // adj_close là giá hệ thống: KHÔNG còn nhánh raw close. Thiếu adj_close ⇒
-  // bỏ nến (tránh render giá sai basis).
-  // Daily đã được lọc kỹ ở parseBars; intraday không có adj_close nên vẫn
-  // dùng close của payload (cùng basis vì cả O/H/L/close đều ở payload đó).
-  const close = Number(p.adj_close ?? p.close);
+  // Option 2 (Entry 706): daily CHỈ dùng adj_close. Intraday không có metadata
+  // adjusted → vẫn dùng close của payload (cùng basis O/H/L/close).
+  const close = Number(intraday ? p.close : p.adj_close);
   if (!Number.isFinite(close) || close <= 0) return null;
-  // Widget OHLCVBar chỉ có 6 field ⇒ host tự scale O/H/L. Dùng adj_factor khi
-  // có; nếu thiếu, suy từ adj_close/close (close lúc này đã là giá hiệu dụng
-  // do BE trả, chỉ làm base suy factor — không phải nguồn giá).
+  // Factor từ adj_factor hoặc raw_close — KHÔNG suy từ p.close.
   const stated = Number(p.adj_factor);
-  const base = Number(p.close);
+  const raw = Number(p.raw_close);
+  const base = Number.isFinite(raw) && raw > 0 ? raw : NaN;
   const derived = Number.isFinite(base) && base > 0 ? close / base : 1;
   const factor = Number.isFinite(stated) && stated > 0 ? stated : derived;
   // close lấy từ adj_close ⇒ O/H/L PHẢI cùng factor, kể cả khi flag off
@@ -77,6 +74,8 @@ export function parseBars(payload, state) {
   const hasAdjMetadata = rawPoints.some(
     (p) => p.adj_close != null || p.adj_factor != null || p.price_source != null,
   );
+  const missingAdjusted = hasAdjMetadata
+    && rawPoints.some((p) => !(Number.isFinite(Number(p.adj_close)) && Number(p.adj_close) > 0));
   const points = hasAdjMetadata
     ? rawPoints.filter(
       (p) => Number.isFinite(Number(p.adj_close)) && Number(p.adj_close) > 0
@@ -106,6 +105,7 @@ export function parseBars(payload, state) {
   }
   // Basis do BE khai báo (SSOT) — FE không tự suy từ price_source nữa.
   if (payload?.price_basis) basis = payload.price_basis;
+  if (missingAdjusted) note = 'missing_adjusted';
   if (state) {
     if (state.priceBasis !== basis) {
       state.priceBasis = basis;
@@ -114,7 +114,7 @@ export function parseBars(payload, state) {
     state.basisNote = note;
   }
   return visible
-    .map((p, i) => mapToBar(p, i, adjusted))
+    .map((p, i) => mapToBar(p, i, adjusted, !hasAdjMetadata))
     .filter((b) => b !== null && !isNaN(b.date.getTime()));
 }
 
