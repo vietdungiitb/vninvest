@@ -1,3 +1,11 @@
+## Entry 707: C2 P1 — True CVD Candles & Dual-Unit (Phase 2, PR #635)
+
+- Ngày 2026-11-29 · Agent `c2-cvd-candles` · Branch `feat/c2-cvd-candles`.
+- 5 field additive trên `SessionFactsBucket` (migration `0009` do `makemigrations` sinh): `market_delta_high/low`, `market_buy_shares`, `market_sell_shares`, `has_intrabar_excursion`.
+- Excursion tuần tự theo `(timestamp, pk)`; `compute_cvd_candle` clamp an toàn → **0% bucket vi phạm** OHLC bất biến; pre-C2 `cvd_ohlc_exact=False`, `metric=whale` trả 4 field `None` (backward-compat).
+- Fail-before `ImportError` → pass-after **22/22** VPS DB tạm (5 file test, gồm API-level OHLC/shares/whale-None).
+- Re-audit độc lập **AGREE** (R1 evidence/R2 API test đã đóng). Gates: `check-multi-agent` 0; `pre-push-gate` 36 PASS; `check-system-design --check` SACH (156 migration). Không staging.
+
 ## Entry 706: Quyết định độc lập basis cho 53 mã adj_close=NULL — CHỌN Option 2 (doc-only, 2026-11-29)
 
 - Ngày 2026-11-29 · Chuyên gia audit độc lập (thay mặt Owner) · Worktree `price-rebase-s2` · **Số 706 = max 705 trên `origin/dev` + 1** (ledger trong worktree này còn stale, chỉ tới 702).

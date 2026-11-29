@@ -143,6 +143,13 @@ class SessionFactsBucket(models.Model):
     cvd_source = models.CharField(max_length=32, default='whale_fallback_only', db_index=True)
     coverage_ratio = models.FloatField(default=0.0)
 
+    # C2 / True CVD Candles — 5 field additive (mac dinh an toan cho bucket pre-C2).
+    market_delta_high = models.BigIntegerField(default=0)
+    market_delta_low = models.BigIntegerField(default=0)
+    market_buy_shares = models.BigIntegerField(default=0)
+    market_sell_shares = models.BigIntegerField(default=0)
+    has_intrabar_excursion = models.BooleanField(default=False)
+
     class Meta:
         verbose_name = 'Session Facts Bucket'
         verbose_name_plural = 'Session Facts Buckets'
