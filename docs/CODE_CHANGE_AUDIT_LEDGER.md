@@ -1,3 +1,10 @@
+## Entry 731: D-4/D-5 verification - I-3 doc lap xac nhan, retention claim sai (2026-11-29)
+
+- Agent d4-d5-verify - read-only VPS, khong ghi.
+- D-4: strict ATC khung 14:30:01-14:59:59.999 ICT = 0 row (join dung w.alert_id bigint = u.id bigint); boundary 14:30:00 = 24 row (CONTINUOUS per spec). Phan bo phut 16-30, 31-59 = 0. I-3 dat toan cuc theo spec, bang chung doc lap luu tai D4_D5_VERIFICATION_20261129.md.
+- D-5: phat hien giai thich 'retention 7 ngay' trong Q2_FULL_ROLLOUT_20261129.md:25 la SAI: IntradayTick luu 51 ngay (2026-05-22..2026-11-27, 5.4M row, 1377 symbol); VIC 2026-10-05 co 348 tick aggressor. _load_intraday_tick_values dung ICT day dung. Fallback 100% khong do thieu tick. Nguyen nhan thuc chua xac dinh (materialize truoc ingest / DailyPrice.volume 0 / symbol khong active). Da sua claim retention trong Q2_FULL_ROLLOUT va D-5 trong AUDIT.
+- Beat reconciliation 15:15 ICT that van CHUA CHAY. Khong backfill.
+
 ## Entry 726: D-7 SSOT docs - widget SSOT, dedup claims, ledger newline (2026-11-29)
 
 - Agent d7-ssot-docs - coordinator doc sync per audit D-7 (deny-list trailer).
