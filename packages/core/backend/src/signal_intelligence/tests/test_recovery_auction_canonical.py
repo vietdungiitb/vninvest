@@ -78,6 +78,16 @@ class RecoverWhaleAuctionCanonicalTests(TestCase):
         # R1: tick cu phai bi xoa neu khong presence-check se skip backfill.
         self.assertFalse(IntradayTick.objects.filter(pk=old_tick.pk).exists())
 
+    def test_dry_run_works_without_server_side_cursor(self) -> None:
+        """pgbouncer khong giu server-side cursor — .,iterator() se loi InvalidCursorName."""
+        from unittest.mock import patch
+
+        from django.db.models.query import QuerySet
+
+        with patch.object(QuerySet, 'iterator', side_effect=AssertionError('no server-side cursor')):
+            call_command('recover_whale_auction_canonical', dry_run=True, stdout=StringIO())
+        self.assertEqual(WhaleAlertCanonical.objects.count(), 4)
+
     def test_symbol_filter(self) -> None:
         _seed('FPT', date(2026, 9, 18), _ict(date(2026, 9, 18), 14, 45))
         call_command('recover_whale_auction_canonical', symbol='FPT', execute=True, stdout=StringIO())

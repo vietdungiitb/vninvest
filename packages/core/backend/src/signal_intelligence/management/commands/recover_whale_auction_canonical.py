@@ -55,7 +55,10 @@ class Command(BaseCommand):
         )
         if symbol:
             candidates = candidates.filter(symbol=symbol)
-        matched = [row for row in candidates.iterator() if _atc_window(row.executed_at)]
+        # pgbouncer (transaction pooling) khong giu duoc server-side cursor cua
+        # QuerySet.iterator() -> psycopg2.errors.InvalidCursorName khi chay that
+        # tren staging. Dung list() (client-side) — tap canary nho, an toan.
+        matched = [row for row in list(candidates) if _atc_window(row.executed_at)]
 
         if options['dry_run'] or not execute:
             self.stdout.write(
