@@ -1,3 +1,11 @@
+## Entry 698: S6 P1/P2 REQ-BE-M09/10 — reconciliation 6 bất biến (code + unit test)
+
+- Ngày 2026-11-29 · Agent `m06-reconciliation` · Branch `feat/m06-reconciliation` (rebase `origin/dev 4b41442c0`).
+- File mới: `market_serving/reconciliation.py` (I-1..I-6 thuần), `reconciliation_tasks.py` (task + daily wrapper beat 15:15 ICT, SOC alert qua `ops_audit.AuditEvent`), test 11 case; `tasks.py` shim; `settings.py` beat; `views.py` doc `data_quality` từ coverage detail.
+- Fail-before `ModuleNotFoundError` → pass-after **11/11** VPS DB tạm. Re-audit 3 vòng: v1 NEED_REVISION (I-3 UTC, I-2 skip, I-4 chết, fail-open, SOC/API chết) → v2 NEED_REVISION (I-2 so nhầm ngày) → v3 **AGREE**.
+- Mọi thao tác staging/beat/deploy vẫn bị Q2/Q8 khóa. **CHƯA CHẠY**: chạy beat thật, probe VN30.
+- Gates sau rebase: `check-multi-agent` 0; `pre-push-gate` 36 PASS; `check-system-design --check` SACH (50 beat entries). Không migration, không ghi staging.
+
 ## Entry 697: S4 P0 REQ-BE-M05 — recovery command ATC (CODE + UNIT TEST, KHÔNG chạy staging)
 
 - Ngày 2026-11-28 · Agent `m04-recovery-cmd` · Branch `feat/m04-recovery-cmd` (base `origin/dev 7a227b810`).
