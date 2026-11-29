@@ -55,7 +55,7 @@
 - Fail-before → pass-after **7/7** trên VPS; migration end-to-end 3 row trùng → 3 key, `min_len=64`, partial index xác nhận. Re-audit 2 vòng → `AGREE`.
 - Gates: `check-multi-agent` 0; `pre-push-gate` 36 PASS; `makemigrations --check` 0. Không ghi staging.
 
-## Entry 702: Ngừng đọc DailyPrice.close trực tiếp (giữ cột để rollback)
+## Entry 705: Ngừng đọc DailyPrice.close trực tiếp (giữ cột để rollback)
 
 - **Owner chot**: khong drop/khong rename `close`; `adj_close` SSOT; `close` chi fallback trong `pricing.py` (diem tuong thich duy nhat). Backfill ~930k dong con thieu la slice sau.
 - **Code** (20 file BE/FE): `pricing.effective_close/effective_ohlc` uu tien adj_close, tra None khi ca hai thieu (bo raise), them `rebase_base_close()`; consumer (chart/ohlcv/NAV/tran-san/he so/technical/screener/advisory) khong doc close truc tiep; FE chartAdapter bo nhanh raw, bo nen khi thieu adj_close; `integrity.py` them `adj_close_null` (khong mark violation); consumer khong ep None→0.
