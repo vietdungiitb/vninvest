@@ -1,3 +1,16 @@
+## Entry 714: Slice D B8 PASS — writer/migration guard + property close (2026-11-29)
+
+- B8 v1 NEED_REVISION 3 objection đã đóng: `data_ingest/tasks.py:850` update_fields `'close'`→`'raw_close'`; `:3708` integrity dict lấy `getattr(row,'raw_close',None)`; migration `0019` thêm `RunPython` guard backup count trước `RemoveField` (DB rỗng bỏ qua).
+- Thêm `@property close → raw_close` (không phải field) để fixture `DailyPrice(close=...)` không vỡ; `makemigrations --check` sạch.
+- Gate: **74 BE + 8 FE passed**, `pre-push-gate` 36 PASS, B8 **PASS**. CHƯA CHẠY: backup/apply/integrity trên staging, full BE DB-test.
+- Cutover: `--backup` → checksum → maintenance window → `--apply` (ACCESS EXCLUSIVE) → `migrate --fake market_data 0019`. Không chạy `migrate` thường trước backup.
+## Entry 715: Slice D — xoá `DailyPrice.close`, hệ số dùng adjusted (2026-11-29)
+
+- Branch `feat/drop-close-final` (worktree `price-rebase-s2`), theo plan `PLAN_DROP_CLOSE_FINAL_20261129.md` (B3 PASS). KHÔNG commit/push/deploy, KHÔNG đổi flag.
+- Model bỏ field `close`; migration `0019_remove_dailyprice_close.py` do `makemigrations` sinh (leaf duy nhất, phụ thuộc `0018` — không tự đặt số). `rebase_base_close()` = `adj_close` (D-01); `effective_ohlc()` suy factor từ `adj_factor` hoặc `adj_close/raw_close`, fallback adj_close, trả None khi thiếu cả adj+raw; integrity base = `raw_close` → skip mismatch khi None.
+- `apply_adjustments` dùng ngưỡng `base_as_of or price.date` + ghi vintage + equality guard ⇒ chạy 2 lần lần 2 **0 UPDATE**. Serializer giữ key payload `close` = `adj_close`. Command ops mới `backup_close_before_drop.py` (backup/checksum/lock/drop/rollback-sql). Consumer: admin/session_facts/materializer/seed/rebase/writer/ops commands.
+- Gate chạy thật: contract **8/8**, integrity+pricing batch **67/67**, FE vitest **8/8**, `makemigrations --check` sạch; system-design regen 157→**158 migration** → check SACH exit 0. Full pre-push-gate: lần đầu 1 FAIL/35 PASS (drift migration count) → sửa tài liệu → chạy lại **36 PASS / 0 FAIL**, exit 0.
+- **CHƯA CHẠY**: mọi DB-test (9 error ở setup — SQLite `no such function: array_agg`, không có Postgres local); staging backup+full-scan integrity (không tự deploy). Fixture DB truyền `close=` vào `DailyPrice` ở ~20 file test ngoài scope — cần sweep riêng. Evidence: `docs/evidence/ssot-implementation/REPORT_DROP_CLOSE_FINAL_20261129.md`.
 ## Entry 713: Handoff cuối — Master Plan S0-S6 + CVD Phase 2 C1-C4 CODE-COMPLETE (DOC-ONLY)
 
 - Ngày 2026-11-29 · Agent `handoff-code-complete` · Branch `docs/handoff-code-complete-1129` (base `origin/dev fd47107f3`).

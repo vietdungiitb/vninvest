@@ -50,7 +50,7 @@ class CafefDailyPriceAdmin(VNAdminMixin, admin.ModelAdmin):
 
 @admin.register(DailyPrice)
 class DailyPriceAdmin(VNAdminMixin, admin.ModelAdmin):
-    list_display = ('symbol', 'date', 'open', 'high', 'low', 'close', 'volume', 'change_badge', 'source', 'is_adjusted')
+    list_display = ('symbol', 'date', 'open', 'high', 'low', 'raw_close', 'volume', 'change_badge', 'source', 'is_adjusted')
     list_filter = ('source', 'is_adjusted', 'date')
     search_fields = ('symbol',)
     readonly_fields = ('created_at',)

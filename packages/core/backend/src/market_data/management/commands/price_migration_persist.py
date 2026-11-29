@@ -16,11 +16,12 @@ from market_data.cafef.persist import classify_row
 from market_data.models import CafefDailyPrice, DailyPrice, StockProfile
 
 BATCH = 2000
-LEGACY_FIELDS = ('id', 'symbol', 'date', 'close', 'adj_close', 'open', 'high',
+# Slice D: cột `close` đã xoá — không đọc/ghi field này ở phía DailyPrice.
+LEGACY_FIELDS = ('id', 'symbol', 'date', 'adj_close', 'open', 'high',
                  'low', 'volume', 'value', 'change_pct', 'price_source')
 CAFEF_FIELDS = ('close_raw', 'close_adjusted', 'open_raw', 'high_raw',
                 'low_raw', 'volume', 'value', 'change_pct')
-WRITE_FIELDS = ('close', 'adj_close', 'open', 'high', 'low', 'volume',
+WRITE_FIELDS = ('adj_close', 'open', 'high', 'low', 'volume',
                 'value', 'change_pct', 'adj_factor', 'price_source')
 
 
@@ -181,7 +182,7 @@ class Command(BaseCommand):
                 plan = classify_row(None, new, 'cafef')
                 objs.append(DailyPrice(
                     symbol=key[0], date=key[1],
-                    close=plan['close_new'], raw_close=plan['close_new'],
+                    raw_close=plan['close_new'],  # Slice D: không ghi `close`
                     adj_close=plan['adj_close_new'],
                     open=plan['open_new'], high=plan['high_new'], low=plan['low_new'],
                     volume=plan['volume_new'], value=plan['value_new'],

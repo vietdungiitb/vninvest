@@ -48,7 +48,11 @@ def build_relabel_plan(rows, now_value=None, allow_cafef_override=True):
                 skips += 1
                 continue
         row.price_source = 'vnbroker_fallback'
-        row.adj_close = row.close
+        # Slice D: cột `close` đã xoá — dùng raw_close (fixture cũ vẫn có close).
+        source_close = getattr(row, 'raw_close', None)
+        if source_close is None:
+            source_close = getattr(row, 'close', None)
+        row.adj_close = source_close
         row.adj_factor = Decimal('1')
         row.is_adjusted = True
         row.adj_as_of = stamp

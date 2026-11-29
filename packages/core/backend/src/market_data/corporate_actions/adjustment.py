@@ -219,8 +219,11 @@ def apply_adjustment_service(symbol: str) -> dict:
 
 
 def apply_adjustments(symbol: str) -> int:
-    """Walk ex_date tăng, nhân dồn factor cho mọi ex_date > t; không ghi đè close thô.
+    """Walk ex_date tăng, nhân dồn factor cho mọi ex_date > vintage; idempotent.
 
+    D-01 (Slice D): vintage = `base_as_of or price.date`. Sự kiện đã phản ánh
+    trong base (`ex_date <= vintage`) KHÔNG được nhân thêm — tránh double-adjust.
+    `base` là `adj_close` (đã adjusted tới vintage), KHÔNG dùng raw/close.
     Guard đặt ở ĐẦU HÀM để freeze cả vòng reset (F1) lẫn vòng ghi. Đặt guard sau
     vòng reset thì vẫn `save()` ⇒ vi phạm AC-1 "0 UPDATE".
     """
@@ -232,14 +235,29 @@ def apply_adjustments(symbol: str) -> int:
     prices = list(DailyPrice.objects.filter(symbol=symbol).order_by('date'))
     updated = 0
     for price in prices:
-        affecting = [f for f in factors if f.ex_date > price.date]
-        reset = (not affecting) or any(f.status != AdjFactor.Status.COMPUTED for f in affecting)
-        if reset:
-            # per-date: reset cả state cũ (F1) — sau correction không giữ adj_close stale.
+        vintage = getattr(price, 'base_as_of', None) or price.date
+        affecting = [f for f in factors if f.ex_date > vintage]
+        # F1: factor partial ⇒ xoá adj_close stale. Correction xoá sạch factor
+        # nhưng engine từng ghi (có base_as_of / self_computed) ⇒ cũng reset.
+        partial = any(f.status != AdjFactor.Status.COMPUTED for f in affecting)
+        engine_written = (
+            getattr(price, 'adj_basis', '') == 'self_computed'
+            or getattr(price, 'base_as_of', None) is not None
+        )
+        corrected = (not factors) and engine_written and (
+            price.adj_close is not None or price.is_adjusted
+        )
+        if partial or corrected:
             if price.adj_close is not None or price.is_adjusted:
                 price.adj_close = None
                 price.is_adjusted = False
-                price.save(update_fields=['adj_close', 'is_adjusted'])
+                price.base_as_of = None
+                price.save(update_fields=['adj_close', 'is_adjusted', 'base_as_of'])
+                updated += 1
+            continue
+        if not affecting:
+            # Base đã phản ánh mọi sự kiện tới vintage — KHÔNG có gì để áp và
+            # KHÔNG reset: idempotent, tránh double-adjust ở lần chạy sau.
             continue
         product = ONE
         for factor in affecting:
@@ -247,8 +265,12 @@ def apply_adjustments(symbol: str) -> int:
         base = rebase_base_close(price)
         if base is None:
             continue
-        price.adj_close = (base * product).quantize(Q2)
+        new_adj = (base * product).quantize(Q2)
+        if price.adj_close == new_adj and price.is_adjusted:
+            continue
+        price.adj_close = new_adj
         price.is_adjusted = True
-        price.save(update_fields=['adj_close', 'is_adjusted'])
+        price.base_as_of = max(f.ex_date for f in affecting)
+        price.save(update_fields=['adj_close', 'is_adjusted', 'base_as_of'])
         updated += 1
     return updated

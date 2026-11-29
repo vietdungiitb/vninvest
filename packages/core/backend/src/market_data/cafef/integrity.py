@@ -68,8 +68,9 @@ def audit_rows(rows: Iterable[dict], min_coverage: Decimal | None = None) -> dic
     """Trả báo cáo `{ok, violations, counts, rows, cafef_rows}`.
 
     `rows` là dict tối thiểu: symbol, price_source, adj_close, adj_factor
-    (xem `PRICE_AUDIT_VALUE_FIELDS`). `close` chỉ là base đối chiếu factor khi
-    còn, không phải nguồn giá. `date` chỉ cần cho báo cáo/ops.
+    (xem `PRICE_AUDIT_VALUE_FIELDS`). `raw_close` là base đối chiếu factor khi
+    có; không có base độc lập ⇒ BỎ QUA `factor_close_mismatch` (không thay bằng
+    `adj_factor != 1`). `date` chỉ cần cho báo cáo/ops.
     """
     rows = list(rows)
     counts = {code: 0 for code in VIOLATION_CODES}
@@ -89,11 +90,11 @@ def audit_rows(rows: Iterable[dict], min_coverage: Decimal | None = None) -> dic
     for row in rows:
         source = str(row.get('price_source') or '').lower()
         symbol = str(row.get('symbol') or '')
-        # adj_factor được định nghĩa là adj_close/close (xem models.py). Dùng
-        # CHÍNH `close` làm mẫu số — raw_close là tham chiếu CafeF, không được
-        # thay vào (Entry 708). `rebase_base_close` là helper cho hệ số sự kiện,
-        # khác mục đích với phép đối chiếu này.
-        base_close = _dec(row.get('close'))
+        # Slice D: cột `close` đã xoá — mẫu số đối chiếu là `raw_close` khi có.
+        # Khi KHÔNG có raw_close ⇒ không có base độc lập ⇒ bỏ qua
+        # `factor_close_mismatch` (KHÔNG thay bằng `adj_factor != 1`) — vẫn giữ
+        # khả năng phát hiện factor sai ở ~2,1M dòng có raw_close.
+        base_close = _dec(row.get('raw_close'))
         adj_close = _dec(row.get('adj_close'))
         factor = _dec(row.get('adj_factor'))
         has_adj = adj_close is not None

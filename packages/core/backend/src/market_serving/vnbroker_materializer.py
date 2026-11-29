@@ -105,7 +105,12 @@ def fetch_realtime_tickers_from_vnbroker(symbols: list[str]) -> list[dict]:
                 .order_by('-date').first()
             )
             from market_data.pricing import effective_close
-            ref_dec = (effective_close(yesterday_price) if yesterday_price else None) or close
+            ref_dec = effective_close(yesterday_price) if yesterday_price else None
+            if ref_dec is None:
+                # Slice D: KHÔNG fail-open sang live close — trần/sàn phải cùng
+                # basis với nến (adj_close), tránh nhảy basis 42750 vs 17940.
+                logger.warning('No effective close for %s — skip ticker', symbol)
+                continue
 
             price_change = close - ref_dec
             price_change_pct = (price_change / ref_dec * Decimal('100')) if ref_dec != 0 else Decimal('0')

@@ -16,7 +16,8 @@ def _row(**overrides):
         'symbol': 'TPB',
         'date': date(2026, 1, 5),
         'price_source': 'cafef',
-        'close': Decimal('16.60'),
+        # Slice D: base đối chiếu factor là raw_close (cột close đã xoá).
+        'raw_close': Decimal('16.60'),
         'adj_close': Decimal('13.93'),
         'adj_factor': Decimal('13.93') / Decimal('16.60'),
     }
@@ -41,11 +42,18 @@ def test_unmapped_cafef_with_adjustment_is_flagged():
     assert 'unmapped_with_adjustment' in report['violations']
 
 
-def test_factor_check_uses_close_not_raw_close():
-    # adj_factor được định nghĩa là adj_close/close — raw_close là tham chiếu,
-    # không được thay vào mẫu số khi kiểm factor (Entry 708).
+def test_factor_check_uses_raw_close_as_base():
+    # Slice D: cột close đã xoá — mẫu số đối chiếu là raw_close. Khi raw sai
+    # thì phải mark factor_close_mismatch (không mất khả năng phát hiện).
     report = audit_rows([_row(raw_close=Decimal('999'))])
-    assert report['ok'] is True
+    assert report['ok'] is False
+    assert report['counts']['factor_close_mismatch'] == 1
+
+
+def test_factor_check_skips_without_raw_base():
+    # Không có raw_close ⇒ không có base độc lập ⇒ BỎ QUA mismatch,
+    # KHÔNG thay bằng adj_factor != 1.
+    report = audit_rows([_row(raw_close=None)])
     assert report['counts']['factor_close_mismatch'] == 0
 
 

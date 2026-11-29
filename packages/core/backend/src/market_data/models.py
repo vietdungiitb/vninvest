@@ -71,8 +71,8 @@ class DailyPrice(models.Model):
     open = models.DecimalField(max_digits=18, decimal_places=2, verbose_name='Giá mở cửa')
     high = models.DecimalField(max_digits=18, decimal_places=2, verbose_name='Giá cao nhất')
     low = models.DecimalField(max_digits=18, decimal_places=2, verbose_name='Giá thấp nhất')
-    close = models.DecimalField(max_digits=18, decimal_places=2, verbose_name='Giá đóng cửa')
     # Slice A (Entry 706): raw tham chiếu từ CafeF, nullable — KHÔNG dùng để hiển thị.
+    # Slice D (2026-11-29): cột `close` đã bị xoá — SSOT là `adj_close`.
     raw_close = models.DecimalField(
         max_digits=18, decimal_places=2, null=True, blank=True,
         verbose_name='Giá đóng cửa thô (đối chiếu CafeF)',
@@ -116,8 +116,22 @@ class DailyPrice(models.Model):
             models.Index(fields=['symbol', 'date']),
         ]
 
+    @property
+    def close(self):
+        """Tương thích fixture/ops cũ — KHÔNG phải field, không query được.
+
+        Slice D xoá cột `close`; property này chỉ để `DailyPrice(close=...)`
+        trong test/ops không vỡ. Nó map sang `raw_close` (tham chiếu), không
+        bao giờ được dùng làm giá hiển thị hay base hệ số.
+        """
+        return self.raw_close if self.raw_close is not None else self.adj_close
+
+    @close.setter
+    def close(self, value):
+        self.raw_close = value
+
     def __str__(self) -> str:
-        return f'{self.symbol} {self.date} close={self.close}'
+        return f'{self.symbol} {self.date} close={self.raw_close or self.adj_close}'
 
 
 class CafefDailyPrice(models.Model):
