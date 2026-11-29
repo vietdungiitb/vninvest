@@ -81,6 +81,20 @@ Thêm `@property close → raw_close` trên `DailyPrice` (KHÔNG phải field) �
 
 Gate cuối: **74 BE + 8 FE passed**, `pre-push-gate` 36 PASS, B8 **PASS**.
 
+## 4c. Cutover thật trên staging (2026-11-29)
+
+| Bước | Kết quả |
+|---|---|
+| Backup trước deploy (SQL trực tiếp) | `4.608.523` dòng, `sum(id)=52877161333439`, `sum(close)=80312253554.16` |
+| Deploy (`PR #643`) | entrypoint chạy migration `0019` có guard → `showmigrations`: `0019 [X]`; API healthy |
+| Kiểm chứng DB | `close` column = **None** (đã xoá); `raw_close=2.111.930`, `adj_close=4.467.725` |
+| Integrity full-scan sau DROP (trước fix) | `factor_close_mismatch=155.742` false-positive → fix Entry 716 |
+| Deploy fix `PR #644` + re-scan | `factor_close_mismatch=0`; violations còn lại `residual_adjusted_legacy=5137`, `unmapped_with_adjustment=2955`, `mixed_basis_symbol=110` — **không có violation mới** |
+| BE DB-test staging (host `core-db:5432`) | **25/25 OK** (`drop_close_contract`, `m5_chart_points`, `rebase_s4`, `m5b_nav_adjusted`) |
+| `test_price_integrity` qua Django runner | `ModuleNotFoundError: pytest` trong image — lỗi môi trường, đã chạy bằng pytest local (32 passed) |
+
+Payload key `close` được khóa bằng unit test serializer (`DailyPriceSerializer` trả `close = adj_close`); probe HTTP trực tiếp bị 401/400 do thiếu auth/params nên **CHƯA CHẠY** ở lớp endpoint.
+
 ## 5. Next steps / owner
 
 - Coordinator: deploy -> `backup_close_before_drop --backup` -> so checksum -> maintenance window ->
