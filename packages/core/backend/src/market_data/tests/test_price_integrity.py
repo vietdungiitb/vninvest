@@ -50,6 +50,17 @@ def test_factor_check_uses_raw_close_as_base():
     assert report['counts']['factor_close_mismatch'] == 1
 
 
+def test_factor_check_skips_relabel_and_anchor_basis_after_drop():
+    # relabel/anchor: adj_factor=1 theo base đã adjusted — adj_close khác
+    # raw_close là thiết kế, KHÔNG phải mismatch (Entry 715).
+    for basis in ('vnbroker_legacy_relabel', 'anchor_provider'):
+        report = audit_rows([_row(
+            price_source='vnbroker_fallback', adj_basis=basis,
+            raw_close=Decimal('999'), adj_factor=Decimal('1'),
+        )])
+        assert report['counts']['factor_close_mismatch'] == 0
+
+
 def test_factor_check_skips_without_raw_base():
     # Không có raw_close ⇒ không có base độc lập ⇒ BỎ QUA mismatch,
     # KHÔNG thay bằng adj_factor != 1.

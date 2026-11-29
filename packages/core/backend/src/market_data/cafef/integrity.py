@@ -90,11 +90,13 @@ def audit_rows(rows: Iterable[dict], min_coverage: Decimal | None = None) -> dic
     for row in rows:
         source = str(row.get('price_source') or '').lower()
         symbol = str(row.get('symbol') or '')
-        # Slice D: cột `close` đã xoá — mẫu số đối chiếu là `raw_close` khi có.
-        # Khi KHÔNG có raw_close ⇒ không có base độc lập ⇒ bỏ qua
-        # `factor_close_mismatch` (KHÔNG thay bằng `adj_factor != 1`) — vẫn giữ
-        # khả năng phát hiện factor sai ở ~2,1M dòng có raw_close.
-        base_close = _dec(row.get('raw_close'))
+        # Sau Slice D (cột close đã xoá): `adj_factor` được định nghĩa lại theo
+        # base đã adjusted. Phép đối chiếu ratio chỉ có nghĩa ở dòng CafeF —
+        # nơi raw_close CHÍNH LÀ close_raw gốc (factor = adj_close/close_raw).
+        # Dòng relabel/anchor có adj_factor=1 nhưng adj_close khác raw_close
+        # theo thiết kế ⇒ KHÔNG mark (tránh 155k false-positive), vẫn mark khi
+        # factor CafeF sai. Không thay bằng `adj_factor != 1`.
+        base_close = _dec(row.get('raw_close')) if source == 'cafef' else None
         adj_close = _dec(row.get('adj_close'))
         factor = _dec(row.get('adj_factor'))
         has_adj = adj_close is not None
