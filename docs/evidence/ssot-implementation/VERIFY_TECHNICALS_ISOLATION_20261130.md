@@ -16,11 +16,18 @@ Audit độc lập: `docs/AUDIT_TECHNICALS_BULK_TEST_ISOLATION_20261130.md` (tr�
 - Thêm `assertIsNotNone(payload['technicals'][0]['rsi_14'])` ở test thứ 2 (tránh `None == None` false confidence).
 - **Không đổi** `thread_sensitive`, cache v3, `_compute_rsi14`, `_display_adj_close`.
 
-## 3. Gate
+## 3. Gate & kết quả cuối
 
-- `pre-push-gate`: 2 FAIL do **môi trường** — shared junction `packages/web/node_modules` rỗng ⇒ không tìm thấy `typescript/bin/tsc` và i18next-scanner. Không chạy `npm install` khi chưa có phép. Các gate còn lại 34 PASS.
-- Pytest/BE DB-test trên staging với `--keepdb`: sẽ cập nhật sau khi deploy.
-- Không tự báo PASS cho gate chưa chạy.
+- Deploy `PR #674` (patch test 1) → DB-test `--keepdb` vẫn 1 fail: `test_core_v1_market_data_technicals_bulk_route_returns_native_contract` — **cùng cơ chế**, đúng dự báo audit H.4.
+- Deploy `PR #675` (patch test 2) → `manage.py test ... --noinput --keepdb` trên staging (DB riêng `vninvest_core_keytest`): **Ran 103 tests — OK (103/103)**.
+- `pre-push-gate`: 2 FAIL do **môi trường** — shared junction `packages/web/node_modules` rỗng ⇒ không tìm thấy `typescript/bin/tsc` và i18next-scanner. Không chạy `npm install` khi chưa có phép; 34 gate còn lại PASS. Không báo PASS cho 2 gate chưa chạy được.
+- Cache v3, `_compute_rsi14`, `_display_adj_close` và production `thread_sensitive=False` **giữ nguyên**.
+
+## 3b. Dọn tài liệu phụ (PR #676)
+
+- Ledger: Entry 733 (drop-close) → **735**, Entry 732 (fixture expectation) → **736**, Entry 731 ghi chú trùng nội dung; `check-ledger-entry` PASS.
+- `docs/CLAIMS.md:2071-2072`: control char `\b`/`\f` thay bằng backtick; `git diff --numstat` = 2/2 dòng.
+- Claim `technicals-isolation-v2` → `done`.
 
 ## 4. Phát hiện phụ (tách ticket riêng)
 

@@ -29,6 +29,11 @@
 - Ledger: them LF giua Entry 721 va 720 (gate quet ^## Entry).
 - Khong code, khong build impact. Gate 36 PASS.
 
+## Entry 737: Evidence cuối — 103/103 DB-test OK (2026-11-30)
+
+- Sau PR #674 (patch test 1) vẫn 1 fail ở test bulk thứ 2 — cùng root cause (audit H.4 dự báo). PR #675 patch test thứ 2 → `manage.py test ... --noinput --keepdb` trên staging: **Ran 103 tests — OK**.
+- `pre-push-gate` 34 PASS / 2 FAIL do `node_modules` junction rỗng (môi trường, không phải diff); không `npm install` khi chưa được phép.
+- Dọn phụ PR #676: Entry 733→735, 732→736, CLAIMS control char→backtick. Evidence `VERIFY_TECHNICALS_ISOLATION_20261130.md`.
 ## Entry 734: Đóng test technicals/bulk — root cause test isolation (2026-11-30)
 
 - Audit doc lap `docs/AUDIT_TECHNICALS_BULK_TEST_ISOLATION_20261130.md`: khong phai payload/adj_close/cache.
