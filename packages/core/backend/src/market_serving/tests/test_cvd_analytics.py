@@ -93,6 +93,29 @@ class CvdAnalyticsTests(TestCase):
         user = get_user_model().objects.create_user(
             username='anchor-ci', email='anchor-ci@test.local', password='pass123'
         )
+        from datetime import date as _date, datetime as _dt, time as _time, timezone as _utc
+        from decimal import Decimal
+
+        from market_serving.models import SessionFacts, SessionFactsBucket
+
+        day = timezone.localdate()
+        facts = SessionFacts.objects.create(
+            symbol='VIC', session_date=day,
+            cvd_normalized=50.0, buy_strength=50.0, institutional_strength=50.0,
+            whale_net_flow=0, dark_flow_score=0.0,
+            total_buy_volume=1000, total_sell_volume=0,
+            source=SessionFacts.SourceChoices.COMPUTED, stale=False,
+        )
+        SessionFactsBucket.objects.create(
+            session_facts=facts, symbol='VIC', session_date=day,
+            window='1h', bucket_minutes=60,
+            bucket_ts=timezone.make_aware(_dt.combine(day, _time(10, 0)), _utc.utc),
+            cumulative_cvd=0, buy_strength=50.0, institutional_strength=50.0,
+            buy_volume=1000, sell_volume=0, market_buy_value=1000,
+            market_sell_value=0, market_buy_shares=10, market_sell_shares=0,
+            market_delta_high=0, market_delta_low=0, has_intrabar_excursion=False,
+            auction_value=0, trade_count=1, cvd_source='full_tick', coverage_ratio=0.95,
+        )
         client = APIClient()
         client.force_authenticate(user=user)
         with patch('market_serving.views.cache.set') as mock_set:
