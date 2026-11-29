@@ -149,7 +149,7 @@ def run_screener_scan_task(
                     _rows.append(
                         {
                             'symbol': r.get('symbol'),
-                            'close': r.get('close'),
+                            'adj_close': r.get('adj_close'),
                             'action': _adv.get('strategy_action'),
                             'score': _adv.get('ai_score_0_100'),
                         }

@@ -81,7 +81,7 @@ class ScreenerScanParamsTestCase(TestCase):
         self.assertEqual(data["pages"], 2)
         self.assertEqual(data["sort"], "close")
         self.assertEqual(data["order"], "asc")
-        closes = [r["close"] for r in data["matched"]]
+        closes = [r["adj_close"] for r in data["matched"]]
         self.assertEqual(len(closes), 10)
         self.assertEqual(closes, sorted(closes))
         self.assertEqual(data["matched"][0]["symbol"], "P00")
@@ -122,7 +122,7 @@ class ScreenerScanParamsTestCase(TestCase):
         data = unwrapped_json(resp)
         for k in ("page", "limit", "pages", "sort", "order"):
             self.assertNotIn(k, data)
-        closes = [r["close"] for r in data["matched"]]
+        closes = [r["adj_close"] for r in data["matched"]]
         self.assertEqual(len(closes), 12)
         self.assertEqual(closes, sorted(closes, reverse=True))
         # P0 keys still present

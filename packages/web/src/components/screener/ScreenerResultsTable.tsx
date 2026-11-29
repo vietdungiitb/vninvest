@@ -31,7 +31,7 @@ interface ColumnDef {
 
 const COLUMNS: ColumnDef[] = [
   { key: "symbol", labelKey: "screener.columns.symbol", format: "string", group: "price", visibleByDefault: true },
-  { key: "close", labelKey: "screener.columns.price", format: "number", group: "price", visibleByDefault: true },
+  { key: "adj_close", labelKey: "screener.columns.price", format: "number", group: "price", visibleByDefault: true },
   { key: "date", labelKey: "screener.columns.date", format: "date", group: "price", visibleByDefault: true },
   { key: "rsi_14", labelKey: "screener.columns.rsi14", format: "number", group: "technical_momentum", visibleByDefault: true },
   { key: "momentum_20d_pct", labelKey: "screener.columns.momentum20d", format: "pct", group: "technical_momentum", visibleByDefault: true },
@@ -119,7 +119,10 @@ interface ScreenerResultsTableProps {
 
 /** Table column key -> server sort param (P1.1 _SORTABLE_FIELDS). */
 export function toServerSortKey(key: keyof ScreenerRow): string {
-  return key === "ai_advisory" ? "ai_score" : String(key);
+  if (key === "ai_advisory") return "ai_score";
+  // Payload đổi key thành adj_close, nhưng server sort param giữ `close`.
+  if (key === "adj_close") return "close";
+  return String(key);
 }
 
 export function ScreenerResultsTable({
@@ -507,7 +510,7 @@ export function ScreenerResultsTable({
                         {
                           type: "button",
                           title: t("screener.rowActions.createAlert"),
-                          onClick: () => setAlertForm({ symbol: row.symbol, condition: "ABOVE", price: row.close != null ? String(row.close) : "" }),
+                          onClick: () => setAlertForm({ symbol: row.symbol, condition: "ABOVE", price: row.adj_close != null ? String(row.adj_close) : "" }),
                           style: { fontSize: "12px", color: "#fbbf24", background: "none", border: "1px solid rgba(251,191,36,0.3)", borderRadius: "6px", padding: "2px 8px", cursor: "pointer" },
                         },
                         "+ Alert"

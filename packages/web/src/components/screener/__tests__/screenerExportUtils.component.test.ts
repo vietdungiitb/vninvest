@@ -10,7 +10,7 @@ import {
 
 const COLUMNS: ExportColumn[] = [
   { key: "symbol", labelKey: "screener.columns.symbol" },
-  { key: "close", labelKey: "screener.columns.price" },
+  { key: "adj_close", labelKey: "screener.columns.price" },
   { key: "note", labelKey: "screener.columns.date" },
 ];
 
@@ -19,8 +19,8 @@ const t = (labelKey: string) =>
   labelKey;
 
 const ROWS = [
-  { symbol: "HPG", close: 28500.456, note: 'a"b,c' },
-  { symbol: "VIC", close: null, note: null },
+  { symbol: "HPG", adj_close: 28500.456, note: 'a"b,c' },
+  { symbol: "VIC", adj_close: null, note: null },
 ];
 
 describe("buildCSV (P0.2 R2.1/R2.2)", () => {

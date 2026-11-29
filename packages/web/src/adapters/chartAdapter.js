@@ -41,11 +41,11 @@ function extractPoints(payload) {
 
 function mapToBar(p, i, adjusted = false, intraday = false) {
   const date = new Date(p.timestamp ?? p.time ?? p.date);
-  // Option 2 (Entry 706): daily CHỈ dùng adj_close. Intraday không có metadata
-  // adjusted → vẫn dùng close của payload (cùng basis O/H/L/close).
-  const close = Number(intraday ? p.close : p.adj_close);
+  // Payload giá CHỈ có key `adj_close` (daily = giá hiệu dụng, intraday = bar.close).
+  // Không còn key `close` ở cả 2 nhánh — intraday đọc cùng p.adj_close.
+  const close = Number(p.adj_close);
   if (!Number.isFinite(close) || close <= 0) return null;
-  // Factor từ adj_factor hoặc raw_close — KHÔNG suy từ p.close.
+  // Factor từ adj_factor hoặc raw_close — KHÔNG suy từ key `close` (đã bỏ).
   const stated = Number(p.adj_factor);
   const raw = Number(p.raw_close);
   const base = Number.isFinite(raw) && raw > 0 ? raw : NaN;

@@ -18,7 +18,7 @@ interface ScreenerExportProps {
 
 const DEFAULT_COLUMNS: ExportColumn[] = [
   { key: "symbol", labelKey: "screener.columns.symbol" },
-  { key: "close", labelKey: "screener.columns.price" },
+  { key: "adj_close", labelKey: "screener.columns.price" },
   { key: "rsi_14", labelKey: "screener.columns.rsi14" },
   { key: "sma20", labelKey: "screener.columns.sma20" },
   { key: "sma50", labelKey: "screener.columns.sma50" },

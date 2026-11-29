@@ -130,7 +130,7 @@ export type ScreenerRule = {
 
 export type ScreenerRow = {
   symbol: string;
-  close: number | null;
+  adj_close: number | null;
   rsi_14: number | null;
   sma20: number | null;
   sma50: number | null;

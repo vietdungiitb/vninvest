@@ -29,7 +29,7 @@ class CvdAnalyticsTests(TestCase):
         self.assertEqual(running_by_anchor(days, [100, 200, -50], 'none'), [100, 300, 250])
 
     def test_low_coverage_bar_is_skipped(self) -> None:
-        bars = [{'open': 100, 'high': 102, 'low': 99, 'close': 101} for _ in range(25)]
+        bars = [{'open': 100, 'high': 102, 'low': 99, 'adj_close': 101} for _ in range(25)]
         result = compute_cvd_analytics(
             continuous_cvd=[float(i) for i in range(25)],
             deltas=[1.0] * 25, bars=bars,
@@ -40,7 +40,7 @@ class CvdAnalyticsTests(TestCase):
         self.assertIsNone(result[-1]['divergence_signal'])
 
     def test_per_bar_coverage_gate(self) -> None:
-        bars = [{'open': 100 + i, 'high': 102 + i, 'low': 99 + i, 'close': 101 + i}
+        bars = [{'open': 100 + i, 'high': 102 + i, 'low': 99 + i, 'adj_close': 101 + i}
                 for i in range(25)]
         result = compute_cvd_analytics(
             continuous_cvd=[float(i) for i in range(25)],
@@ -54,7 +54,7 @@ class CvdAnalyticsTests(TestCase):
         self.assertIsNone(result[24]['absorption_signal'])
 
     def test_unsupported_window(self) -> None:
-        bars = [{'open': 100, 'high': 102, 'low': 99, 'close': 101} for _ in range(25)]
+        bars = [{'open': 100, 'high': 102, 'low': 99, 'adj_close': 101} for _ in range(25)]
         result = compute_cvd_analytics(
             continuous_cvd=[float(i) for i in range(25)],
             deltas=[1.0] * 25, bars=bars,
@@ -66,8 +66,8 @@ class CvdAnalyticsTests(TestCase):
         # 20 phien nen on dinh + phien cuoi delta=-3*median, range=0.3*median, close>open.
         bars = []
         for i in range(24):
-            bars.append({'open': 100 + i, 'high': 102 + i, 'low': 99 + i, 'close': 101 + i})
-        bars.append({'open': 130, 'high': 130.3, 'low': 129.7, 'close': 130.2})
+            bars.append({'open': 100 + i, 'high': 102 + i, 'low': 99 + i, 'adj_close': 101 + i})
+        bars.append({'open': 130, 'high': 130.3, 'low': 129.7, 'adj_close': 130.2})
         result = compute_cvd_analytics(
             continuous_cvd=[float(i) for i in range(25)],
             deltas=[1.0] * 24 + [-3.0], bars=bars,
@@ -77,7 +77,7 @@ class CvdAnalyticsTests(TestCase):
 
     def test_no_false_divergence_through_anchor(self) -> None:
         # Gia va CVD cung tang deu qua ranh giới thang — khong bao divergence.
-        bars = [{'open': 100 + i, 'high': 102 + i, 'low': 99 + i, 'close': 101 + i}
+        bars = [{'open': 100 + i, 'high': 102 + i, 'low': 99 + i, 'adj_close': 101 + i}
                 for i in range(25)]
         result = compute_cvd_analytics(
             continuous_cvd=[float(i) for i in range(25)],
@@ -89,9 +89,9 @@ class CvdAnalyticsTests(TestCase):
 
     def test_bullish_divergence_positive_control(self) -> None:
         # 20 phien nen tang, sau do gia tao Lower Low trong while CVD tao Higher Low.
-        bars = [{'open': 100 + i, 'high': 102 + i, 'low': 99 + i, 'close': 101 + i}
+        bars = [{'open': 100 + i, 'high': 102 + i, 'low': 99 + i, 'adj_close': 101 + i}
                 for i in range(24)]
-        bars.append({'open': 122, 'high': 123, 'low': 90, 'close': 122})
+        bars.append({'open': 122, 'high': 123, 'low': 90, 'adj_close': 122})
         cvd = [float(i) for i in range(24)] + [30.0]
         result = compute_cvd_analytics(
             continuous_cvd=cvd, deltas=[1.0] * 24 + [7.0], bars=bars,

@@ -177,7 +177,7 @@ def _analytics_for_rows(symbol: str, window: str, rows: list[dict], metric: str 
             if ohlc is None or any(x is None for x in ohlc):
                 return None
             return {'open': float(ohlc[0]), 'high': float(ohlc[1]),
-                    'low': float(ohlc[2]), 'close': float(ohlc[3])}
+                    'low': float(ohlc[2]), 'adj_close': float(ohlc[3])}
         hour = local.replace(minute=0, second=0, microsecond=0)
         ib = IntradayBar.objects.filter(symbol=symbol, timeframe='1H', datetime=hour).first()
         if ib is None:
@@ -192,10 +192,10 @@ def _analytics_for_rows(symbol: str, window: str, rows: list[dict], metric: str 
                 'open': float(minutes[0].open or 0),
                 'high': max(float(m.high or 0) for m in minutes),
                 'low': min(float(m.low or 0) for m in minutes),
-                'close': float(minutes[-1].close or 0),
+                'adj_close': float(minutes[-1].close or 0),
             }
         return {'open': float(ib.open or 0), 'high': float(ib.high or 0),
-                'low': float(ib.low or 0), 'close': float(ib.close or 0)}
+                'low': float(ib.low or 0), 'adj_close': float(ib.close or 0)}
 
     # Warm-up: 20 bucket truoc do (PLAN §121), lay delta that de median co y ngha.
     first_ts = rows[0]['bucket_ts']

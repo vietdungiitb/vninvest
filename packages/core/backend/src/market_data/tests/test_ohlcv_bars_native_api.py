@@ -485,7 +485,7 @@ class OHLCVBarsCorporateActionsTestCase(TestCase):
         adjusted_bars = [bar for bar in data['bars'] if bar.get('adj_close') is not None]
         self.assertTrue(adjusted_bars)
         self.assertEqual(adjusted_bars[0]['adj_close'], 97550.0)
-        self.assertEqual(adjusted_bars[0]['close'], 97550.0)  # adj_close là giá hệ thống
+        self.assertEqual(adjusted_bars[0]['adj_close'], 97550.0)  # adj_close là giá hệ thống
 
     @patch.dict('os.environ', {'CORPORATE_ACTIONS_ENABLED': 'true'})
     def test_unparsed_keeps_false(self):
@@ -540,7 +540,7 @@ class OHLCVBarsWeeklyAdjustedTestCase(TestCase):
         bars = unwrapped_json(resp)['bars']
         self.assertEqual(len(bars), 1)
         self.assertEqual(bars[0]['adj_close'], 66.0)
-        self.assertEqual(bars[0]['close'], 66.0)  # giá hệ thống = adj_close phiên cuối
+        self.assertEqual(bars[0]['adj_close'], 66.0)  # giá hệ thống = adj_close phiên cuối
 
     @patch.dict('os.environ', {'CORPORATE_ACTIONS_ENABLED': 'false'})
     def test_weekly_bar_exposes_adj_when_rows_have_adjustment(self):

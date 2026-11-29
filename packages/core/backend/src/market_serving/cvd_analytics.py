@@ -108,7 +108,7 @@ def compute_cvd_analytics(
     deltas_f = [float(x) for x in deltas][-n:]
     ranges = []
     for bar in bars:
-        close = max(float(bar.get('close') or 0), _EPS)
+        close = max(float(bar.get('adj_close') or 0), _EPS)
         ranges.append((float(bar.get('high') or 0) - float(bar.get('low') or 0)) / close)
 
     for i in range(n):
@@ -125,9 +125,9 @@ def compute_cvd_analytics(
 
         if i >= _WARMUP and median_abs_delta > 0 and median_range > 0:
             narrow = ranges[i] <= 0.7 * median_range
-            if delta <= -1.5 * median_abs_delta and narrow and float(bar['close']) >= float(bar['open']):
+            if delta <= -1.5 * median_abs_delta and narrow and float(bar['adj_close']) >= float(bar['open']):
                 item['absorption_signal'] = 'bullish_absorption'
-            elif delta >= 1.5 * median_abs_delta and narrow and float(bar['close']) <= float(bar['open']):
+            elif delta >= 1.5 * median_abs_delta and narrow and float(bar['adj_close']) <= float(bar['open']):
                 item['absorption_signal'] = 'bearish_absorption'
 
         if i >= _LOOKBACK:
@@ -136,8 +136,8 @@ def compute_cvd_analytics(
             price_high_slice = [float(b['high']) for b in bars[i - _LOOKBACK:i]]
             z_cvd = _zscore(_slope(series[:i + 1], _LOOKBACK),
                             [_slope(series[:j + 1], _LOOKBACK) for j in range(max(1, i - _WARMUP), i)])
-            z_price = _zscore(_slope([float(b['close']) for b in bars[:i + 1]], _LOOKBACK),
-                              [_slope([float(b['close']) for b in bars[:j + 1]], _LOOKBACK)
+            z_price = _zscore(_slope([float(b['adj_close']) for b in bars[:i + 1]], _LOOKBACK),
+                              [_slope([float(b['adj_close']) for b in bars[:j + 1]], _LOOKBACK)
                                for j in range(max(1, i - _WARMUP), i)])
             score = z_cvd - z_price
             item['divergence_score'] = round(score, 4)

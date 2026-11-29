@@ -3483,6 +3483,9 @@ def _scan_sort_value(item, sort):
         return adv.get('ai_score_0_100')
     if sort == 'symbol':
         return str(item.get('symbol') or '')
+    # Tên sort `close` là contract cũ; key payload giá giờ là `adj_close`.
+    if sort == 'close':
+        return item.get('adj_close')
     return item.get(sort)
 
 
@@ -3564,6 +3567,7 @@ def _compute_scan(conditions, session_date, include_ai):
         _compute_fundamental_metrics,
         _lookback_calendar_days,
         _required_lookback_days,
+        _rule_field_value,
         _screener_build_technical,
     )
 
@@ -3691,11 +3695,11 @@ def _compute_scan(conditions, session_date, include_ai):
         if conditions:
             # First condition always applies (no logic operator)
             first_cond = conditions[0]
-            result = _apply_screener_condition(row.get(first_cond['field']), first_cond['op'], first_cond['value'])
+            result = _apply_screener_condition(_rule_field_value(row, first_cond['field']), first_cond['op'], first_cond['value'])
 
             # Process remaining conditions with their logic operators
             for cond in conditions[1:]:
-                cond_result = _apply_screener_condition(row.get(cond['field']), cond['op'], cond['value'])
+                cond_result = _apply_screener_condition(_rule_field_value(row, cond['field']), cond['op'], cond['value'])
                 logic = cond.get('logic', 'AND')
                 if logic == 'AND':
                     result = result and cond_result
@@ -3922,9 +3926,9 @@ class PortfolioScreenerRuleRunView(APIView):
         else:
             # Legacy path (no params): close desc, full list. None (thiếu giá)
             # luôn xếp cuối, KHÔNG ép 0.
-            valued = [r for r in matched if r.get('close') is not None]
-            missing = [r for r in matched if r.get('close') is None]
-            valued.sort(key=lambda item: item['close'], reverse=True)
+            valued = [r for r in matched if r.get('adj_close') is not None]
+            missing = [r for r in matched if r.get('adj_close') is None]
+            valued.sort(key=lambda item: item['adj_close'], reverse=True)
             matched = valued + missing
 
         payload = {
@@ -3967,7 +3971,7 @@ class PortfolioScreenerRuleRunView(APIView):
                 history_rows.append(
                     {
                         'symbol': r.get('symbol'),
-                        'close': r.get('close'),
+                        'adj_close': r.get('adj_close'),
                         'action': adv.get('strategy_action'),
                         'score': adv.get('ai_score_0_100'),
                     }
@@ -4582,7 +4586,7 @@ class ScreenerHistoryBacktestView(APIView):
         # Build trades like screenerHistoryStore.buildTrades but server-side from DailyPrice
         matched = h.matched or []
         # Only BUY/SELL with close
-        candidates = [r for r in matched if r.get('action') in ('BUY', 'SELL') and r.get('close') is not None and r.get('symbol')]
+        candidates = [r for r in matched if r.get('action') in ('BUY', 'SELL') and r.get('adj_close') is not None and r.get('symbol')]
         if not candidates:
             return envelope({'winRate': 0, 'wins': 0, 'losses': 0, 'evaluated': 0, 'trades': [], 'horizon': horizon})
         # For each candidate, find exit price after horizon trading days from run_at date
@@ -4592,7 +4596,7 @@ class ScreenerHistoryBacktestView(APIView):
         wins = 0
         for row in candidates:
             sym = row['symbol']
-            entry = float(row['close'])
+            entry = float(row['adj_close'])
             action = row['action']
             # Find exit: DailyPrice for symbol where date > run_date, limit horizon, take last
             qs = DailyPrice.objects.filter(symbol=sym)

@@ -426,7 +426,7 @@ export function PortfolioHeatmap({
         days: 1,
       });
       const data = result?.data || result?.results || [];
-      const prices = data.map((p) => p.close).filter(Boolean);
+      const prices = data.map((p) => p.adj_close).filter(Boolean);
       setTrendPoints(prices);
     } catch {
       setTrendPoints([]);

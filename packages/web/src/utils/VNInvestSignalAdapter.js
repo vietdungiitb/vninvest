@@ -14,17 +14,18 @@ export function mapToOHLCVBars(points) {
   if (!points || !Array.isArray(points)) return [];
   
   return points
-    .filter((d) => d.date && d.close != null)
+    .filter((d) => d.date && d.adj_close != null)
     .map((d, index) => {
       const parsedDate = new Date(d.date);
       return {
         ...d,
         date: parsedDate,
         timestamp: parsedDate.getTime(),
-        open: d.open != null ? Number(d.open) : Number(d.close),
-        high: d.high != null ? Number(d.high) : Number(d.close),
-        low: d.low != null ? Number(d.low) : Number(d.close),
-        close: Number(d.close),
+        open: d.open != null ? Number(d.open) : Number(d.adj_close),
+        high: d.high != null ? Number(d.high) : Number(d.adj_close),
+        low: d.low != null ? Number(d.low) : Number(d.adj_close),
+        // Output của engine là OHLCVBar nội bộ — vẫn dùng key `close`.
+        close: Number(d.adj_close),
         volume: d.volume != null ? Number(d.volume) : 0,
         index,
         dataIndex: index,
