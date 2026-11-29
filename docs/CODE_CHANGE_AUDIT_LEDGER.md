@@ -22,6 +22,10 @@
 - Materialize lai 46 ngay / 3609 cap (symbol,date) / 240 ma: thuc te tat ca ok (bộ đếm fail=35 la loi grep, da chan doan 2026-10-05 va 2026-11-23 deu errors=0). Fallback 100% o mot so ngay la hop le vi IntradayTick chi giu 7 ngay.
 - Coverage khong doi (11-46%) vi tinh theo tick shares; muon full_tick can backfill IntradayTick — ticket rieng. Khong tu backfill.
 
+## Entry 727: Nới `_display_adj_close` — không yêu cầu adj_factor (2026-11-29)
+
+- Re-run 103 DB-test staging (DB riêng `vninvest_core_keytest`) vẫn 5 fail: `_display_adj_close` dùng `_has_adjustment` nên yêu cầu `adj_factor`, trong khi fixture/core rows chỉ có `adj_close`.
+- Sửa: chỉ chặn `vnbroker_legacy` KHÔNG có `adj_basis` (adj_close stale); mọi nguồn khác có adj_close là giá hệ thống dù thiếu factor. 20 unit local xanh. CHƯA CHẠY: re-run 103 DB-test sau deploy.
 ## Entry 726: Sửa 5 expectation DB-test sau bỏ key close (2026-11-29)
 
 - Chạy 103 DB-test trên staging với DB riêng `vninvest_core_keytest` (tránh `test_vninvest_core` bị agent khác giữ): **5 failures**, đều là expectation cũ:
