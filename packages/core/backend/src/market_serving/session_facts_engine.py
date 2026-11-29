@@ -45,6 +45,7 @@ import logging
 import math
 import statistics
 from datetime import date, datetime, time, timedelta, timezone
+from django.utils import timezone as dj_timezone
 
 logger = logging.getLogger(__name__)
 
@@ -354,7 +355,7 @@ def _load_intraday_tick_values(symbol: str, session_date: date) -> list[dict]:
     from market_data.models import IntradayTick
 
     # SR-02: naive combine() sai khi TIME_ZONE='Asia/Ho_Chi_Minh', USE_TZ=True.
-    start = timezone.make_aware(datetime.combine(session_date, time.min))
+    start = dj_timezone.make_aware(datetime.combine(session_date, time.min))
     end = start + timedelta(days=1)
     return list(
         IntradayTick.objects.filter(
