@@ -5,6 +5,8 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from django.test import TestCase
+from django.utils import timezone
+
 
 from market_serving.cvd_analytics import (
     anchor_key,
