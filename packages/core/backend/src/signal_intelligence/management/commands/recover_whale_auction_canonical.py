@@ -5,29 +5,32 @@ bị ghi thành `side='sell'`; `backfill_session_facts_buckets` sau đó đọc 
 row này → lệch ~94.5% sell khung 14:00. Code hiện đã đúng (guard ở tasks.py:281-282),
 chỉ còn dữ liệu lịch sử cần dọn.
 
-An toàn:
-  - Mac dinh `--dry-run` trong tua doc; lenh that CHI chay khi truyen `--execute`.
-    (Owner Q2: KHONG ghi/xoa staging cho toi khi duyet dry-run + snapshot 4 bang.)
-  - Predicate: session_date < 2026-11-24, side in (buy, sell),
+An toàn (cập nhật sau audit độc lập 2026-11-29):
+  - Mac dinh `--dry-run` trong tu doc; lenh that CHI chay khi truyen `--execute`.
+  - Predicate: session_date < cutoff, side in (buy, sell),
     alert__source_ref__startswith='whale_tick:', va executed_at trong khung
-    14:30:01–14:59:59 ICT (UTC 07:30:01–07:59:59). Khong dung field
+    14:30:01–14:59:59.999999 ICT (UTC 07:30:01–07:59:59.999999). Khong dung field
     `session_phase`/`match_type` (khong ton tai tren WhaleAlertCanonical).
-  - Xoa ca UnifiedAlert cha de khong de alert orphan (source_ref unique).
+  - KHONG xoa `UnifiedAlert` cha: chi danh dau metadata `recovered_atc=True` va
+    xoa `source_ref` de tranh CASCADE `UserAlertDelivery` (audit A1, P0). Delivery
+    history cua user duoc giu nguyen.
+  - `--chain` KHONG xoa tick tu dong (audit D-1): chi dispatch backfill. Xoa tick
+    chi khi truyen them `--purge-ticks --confirm-purge` (audit A2).
+  - `--expect-count` de khoa dry-run → execute: abort neu so row khac (audit D-6).
   - Idempotent: chay lan 2 thay 0 row.
   - Co `--symbol` de chay canary VIC/FPT/VNM truoc khi mo rong.
 """
 from __future__ import annotations
 
 from datetime import date, datetime, time
-
 import pytz
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 _VN = pytz.timezone('Asia/Ho_Chi_Minh')
 _CUTOFF = date(2026, 11, 24)
 _ATC_START_ICT = time(14, 30, 1)
-_ATC_END_ICT = time(14, 59, 59)
+_ATC_UPPER_ICT = time(15, 0, 0)  # exclusive: 14:59:59.999999
 
 
 class Command(BaseCommand):
@@ -39,7 +42,13 @@ class Command(BaseCommand):
         parser.add_argument('--symbol', type=str, default='', help='Chi xu ly 1 ma (canary)')
         parser.add_argument('--cutoff', type=str, default=_CUTOFF.isoformat(), help='Ngay gioi han (YYYY-MM-DD)')
         parser.add_argument('--chain', action='store_true',
-                            help='Sau cleanup: dispatch backfill_intraday_tick_system cho cac symbol da don (can Owner gate)')
+                            help='Deprecated: chi dispatch backfill; KHONG xoa tick (audit D-1)')
+        parser.add_argument('--purge-ticks', action='store_true',
+                            help='Xoa IntradayTick cu theo (symbol,date) — can --confirm-purge')
+        parser.add_argument('--confirm-purge', action='store_true',
+                            help='Xac nhan xoa tick (bat buoc voi --purge-ticks)')
+        parser.add_argument('--expect-count', type=int, default=None,
+                            help='Khoa dry-run→execute: abort neu so row khac')
 
     def handle(self, *args, **options):
         from signal_intelligence.models import WhaleAlertCanonical
@@ -47,7 +56,7 @@ class Command(BaseCommand):
         cutoff = date.fromisoformat(options['cutoff'])
         execute = bool(options['execute']) and not options['dry_run']
         symbol = str(options['symbol'] or '').strip().upper()
-        # Chan khung gio bang cach so sanh gio ICT cua executed_at (an toàn cho moi ngay).
+
         candidates = WhaleAlertCanonical.objects.filter(
             session_date__lt=cutoff,
             side__in=('buy', 'sell'),
@@ -55,10 +64,16 @@ class Command(BaseCommand):
         )
         if symbol:
             candidates = candidates.filter(symbol=symbol)
-        # pgbouncer (transaction pooling) khong giu duoc server-side cursor cua
-        # QuerySet.iterator() -> psycopg2.errors.InvalidCursorName khi chay that
-        # tren staging. Dung list() (client-side) — tap canary nho, an toan.
-        matched = [row for row in list(candidates) if _atc_window(row.executed_at)]
+        # pgbouncer-safe: khong .iterator() (server-side cursor). Chi lay field can.
+        rows = list(candidates.values_list('alert_id', 'executed_at', 'symbol', 'session_date'))
+        matched = [r for r in rows if _atc_window(r[1])]
+
+        if options['expect_count'] is not None and len(matched) != options['expect_count']:
+            self.stderr.write(
+                f'ABORT: expect-count={options["expect_count"]} but matched={len(matched)} '
+                f'(symbol={symbol or "ALL"}). Khong ghi DB.'
+            )
+            return
 
         if options['dry_run'] or not execute:
             self.stdout.write(
@@ -67,33 +82,52 @@ class Command(BaseCommand):
             )
             return
 
-        alert_ids = [row.alert_id for row in matched]
+        alert_ids = [r[0] for r in matched]
         with transaction.atomic():
             WhaleAlertCanonical.objects.filter(alert_id__in=alert_ids).delete()
-            from signal_intelligence.models import UnifiedAlert
-            UnifiedAlert.objects.filter(pk__in=alert_ids, source_ref__startswith='whale_tick:').delete()
+            # A1 (P0): khong xoa UnifiedAlert cha de tranh CASCADE UserAlertDelivery.
+            # Danh dau metadata + xoa source_ref (unique constraint cho phep rong).
+            if alert_ids:
+                # A1 (P0): khong xoa UnifiedAlert cha (tranhn CASCADE UserAlertDelivery).
+                # Danh dau metadata + xoa source_ref de tranhn re-process; giu delivery history.
+                from signal_intelligence.models import UnifiedAlert
+                for alert in UnifiedAlert.objects.filter(pk__in=alert_ids).iterator():
+                    md = dict(alert.metadata or {})
+                    md['recovered_atc'] = True
+                    alert.metadata = md
+                    alert.source_ref = ''
+                    alert.save(update_fields=['metadata', 'source_ref'])
         self.stdout.write(f'RECOVER: da xoa {len(matched)} row (symbol={symbol or "ALL"}).')
-        if options['chain'] and matched:
-            from data_ingest.tasks import backfill_intraday_tick_system
-            from market_data.models import IntradayTick
 
-            # R1: xoa tick cu theo (symbol, date) truoc dispatch — neu khong,
-            # presence-check trong backfill tra 'skipped' va khong chay enrichment.
-            pairs = sorted({(row.symbol, row.session_date) for row in matched})
-            for sym, session_date in pairs:
-                IntradayTick.objects.filter(
-                    symbol=sym, timestamp__date=session_date
-                ).delete()
-            for sym, session_date in pairs:
-                backfill_intraday_tick_system.apply_async(
-                    kwargs={'symbol': sym, 'trade_date': session_date.isoformat()},
-                )
-            self.stdout.write(f'CHAIN: da xoa tick cu va dispatch backfill cho {len(pairs)} (symbol,date).')
+        if options['purge_ticks']:
+            if not options['confirm_purge']:
+                self.stderr.write('ABORT: --purge-ticks can --confirm-purge. Khong xoa tick.')
+            else:
+                from market_data.models import IntradayTick
+                pairs = sorted({(r[2], r[3]) for r in matched})
+                with transaction.atomic():
+                    for sym, session_date in pairs:
+                        IntradayTick.objects.filter(symbol=sym, timestamp__date=session_date).delete()
+                self.stdout.write(f'PURGE-TICKS: da xoa tick cu cho {len(pairs)} (symbol,date).')
+
+        if options['chain']:
+            self.stderr.write(
+                'WARN: --chain khong xoa tick tu dong (audit D-1). '
+                'Dung --purge-ticks --confirm-purge neu can. Dispatch backfill...'
+            )
+            if matched:
+                from data_ingest.tasks import backfill_intraday_tick_system
+                pairs = sorted({(r[2], r[3]) for r in matched})
+                for sym, session_date in pairs:
+                    backfill_intraday_tick_system.apply_async(
+                        kwargs={'symbol': sym, 'trade_date': session_date.isoformat()},
+                    )
+                self.stdout.write(f'CHAIN: da dispatch backfill cho {len(pairs)} (symbol,date).')
 
 
 def _atc_window(executed_at: datetime) -> bool:
-    """True neu executed_at nam trong 14:30:01-14:59:59 ICT."""
+    """True neu executed_at nam trong 14:30:01–14:59:59.999999 ICT."""
     if executed_at.tzinfo is None:
         executed_at = _VN.localize(executed_at)
     wall = executed_at.astimezone(_VN).timetz().replace(tzinfo=None)
-    return _ATC_START_ICT <= wall <= _ATC_END_ICT
+    return _ATC_START_ICT <= wall < _ATC_UPPER_ICT

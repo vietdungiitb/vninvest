@@ -1,3 +1,10 @@
+## Entry 729: S4 recovery command safety - D-1/D-2/D-6/A8/A9 (2026-11-29)
+
+- Agent s4-recovery-safety - Audit D-1, D-2, D-6, A8, A9.
+- recover_whale_auction_canonical: khong xoa UnifiedAlert cha (tranhn CASCADE UserAlertDelivery) - danh dau metadata recovered_atc + xoa source_ref; --expect-count lock dry-run->execute; --purge-ticks tach rieng, bat buoc --confirm-purge; --chain khong xoa tick tu dong (chi dispatch) + canh bao deprecation; boundary A9 doi thanh < 15:00 (bao gom 14:59:59.x); memory dung .values_list (pgbouncer-safe).
+- Tests: 9/9 xanh tren Postgres (VPS, DB tam): 5 cu + 4 moi (preserves delivery, expect-count abort, microsecond boundary, purge-ticks confirm). Fail-before da thiet ke: cac test moi fail tren code cu.
+- CHUA lam trong slice nay: D-3 (co over_coverage_detected, migration bucket), D-4 (SQL doi chung), D-5 (chung minh retention), D-7 (cap nhat AGENTS/CLAIMS/ledger - da lam theo PR nay), D-8 (Owner), D-9 (DB-test that). Khong chay staging, khong backfill tick.
+
 ## Entry 725: Audit doc lap Master Plan/Q2/drop-close-key — 10 quyet dinh chi dao (2026-11-29)
 
 - Agent `independent-audit` · Owner uy quyen audit/phan bien · 2 subagent doc-lap song song + tu kiem chung.

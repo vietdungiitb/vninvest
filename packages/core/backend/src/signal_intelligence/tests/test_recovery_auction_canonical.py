@@ -75,8 +75,8 @@ class RecoverWhaleAuctionCanonicalTests(TestCase):
         call_command('recover_whale_auction_canonical', execute=True, chain=True, stdout=StringIO())
         self.assertEqual(mock_apply.call_count, 1)
         self.assertEqual(mock_apply.call_args.kwargs['kwargs']['symbol'], 'VIC')
-        # R1: tick cu phai bi xoa neu khong presence-check se skip backfill.
-        self.assertFalse(IntradayTick.objects.filter(pk=old_tick.pk).exists())
+        # Audit D-1: --chain KHONG xoa tick tu dong (tranhn xoa ca ngay).
+        self.assertTrue(IntradayTick.objects.filter(pk=old_tick.pk).exists())
 
     def test_dry_run_works_without_server_side_cursor(self) -> None:
         """pgbouncer khong giu server-side cursor — .,iterator() se loi InvalidCursorName."""
@@ -93,3 +93,47 @@ class RecoverWhaleAuctionCanonicalTests(TestCase):
         call_command('recover_whale_auction_canonical', symbol='FPT', execute=True, stdout=StringIO())
         self.assertTrue(WhaleAlertCanonical.objects.filter(pk=self.bad.pk).exists())
         self.assertEqual(WhaleAlertCanonical.objects.filter(symbol='FPT').count(), 0)
+    def test_execute_preserves_unified_alert_and_deliveries(self) -> None:
+        """Audit A1/D-2: xoa canonical KHONG duoc xoa UnifiedAlert cha (CASCADE UserAlertDelivery)."""
+        from django.contrib.auth import get_user_model
+
+        from signal_intelligence.models import UserAlertDelivery
+
+        user = get_user_model().objects.create_user(username='delivery-user', password='pass')
+        delivery = UserAlertDelivery.objects.create(user=user, alert=self.bad.alert)
+        self.assertEqual(UserAlertDelivery.objects.count(), 1)
+
+        call_command('recover_whale_auction_canonical', execute=True, stdout=StringIO())
+
+        self.assertFalse(WhaleAlertCanonical.objects.filter(pk=self.bad.pk).exists())
+        self.assertTrue(UnifiedAlert.objects.filter(pk=self.bad.alert_id).exists())
+        self.assertEqual(UserAlertDelivery.objects.count(), 1)
+        self.assertTrue(UserAlertDelivery.objects.filter(pk=delivery.pk).exists())
+
+    def test_expect_count_aborts_on_mismatch(self) -> None:
+        """Audit D-6: --expect-count khac so row -> abort, khong ghi DB."""
+        call_command(
+            'recover_whale_auction_canonical', execute=True, expect_count=999, stdout=StringIO(),
+        )
+        self.assertEqual(WhaleAlertCanonical.objects.count(), 4)
+
+    def test_boundary_microsecond_included(self) -> None:
+        """Audit A9: 14:59:59.5 ICT phai bi xoa (bien tren exclusive 15:00)."""
+        ts = _ict(date(2026, 9, 18), 14, 59, 59) + timedelta(microseconds=500000)
+        _seed('VIC', date(2026, 9, 18), ts, source_ref='whale_tick:VIC:boundary')
+        row = WhaleAlertCanonical.objects.get(executed_at=ts)
+        call_command('recover_whale_auction_canonical', execute=True, stdout=StringIO())
+        self.assertFalse(WhaleAlertCanonical.objects.filter(pk=row.pk).exists())
+
+    def test_purge_ticks_requires_confirm(self) -> None:
+        """Audit D-1: --purge-ticks khong --confirm-purge -> khong xoa tick."""
+        from market_data.models import IntradayTick
+
+        tick = IntradayTick.objects.create(
+            symbol='VIC', timestamp=_ict(date(2026, 9, 18), 14, 45),
+            price=Decimal('100000'), volume=100, side='BUY', match_type='ATC',
+        )
+        call_command(
+            'recover_whale_auction_canonical', execute=True, purge_ticks=True, stdout=StringIO(),
+        )
+        self.assertTrue(IntradayTick.objects.filter(pk=tick.pk).exists())
