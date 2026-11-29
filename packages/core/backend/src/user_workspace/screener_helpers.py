@@ -18,7 +18,7 @@ def _scan_row_rank_key(row):
     except Exception:
         score = None
     try:
-        close = float(row.get('close') or 0)
+        close = float(row.get('adj_close') or 0)
     except Exception:
         close = 0
     has_score = 1 if isinstance(score, (int, float)) else 0
@@ -113,6 +113,17 @@ def _validate_screener_rules(rules_json):
         if not isinstance(value, (int, float)):
             return False, f'Value của condition #{i} phải là số.'
     return True, ''
+
+def _rule_field_value(row, field):
+    """Đọc giá trị rule từ row payload.
+
+    Tên field `close` là contract rule/user (giữ nguyên, không đổi), nhưng key
+    payload giá giờ là `adj_close` — ánh xạ tại điểm đọc để rule cũ không chết.
+    """
+    if field == 'close':
+        return row.get('adj_close')
+    return row.get(field)
+
 
 def _apply_screener_condition(field_val, op, target_val):
     if field_val is None:
@@ -470,7 +481,7 @@ def _screener_build_technical(symbol, close, volume, history_list, financials=No
         debt_to_equity = fund['debt_to_equity']
 
     return {
-        'close': float(close) if close is not None else None,
+        'adj_close': float(close) if close is not None else None,
         'volume': float(volume) if volume is not None else None,
         'rsi_14': rsi_14,
         'sma20': _safe_round(sma20),
@@ -526,7 +537,7 @@ _REQUIRED_LOOKBACK_DAYS = {
     'atr_14': 20,
     'adx_14': 20,
     'volume_rvol': 20,
-    'close': 20,
+    'adj_close': 20,
     'volume': 20,
 }
 _HISTORY_FREE_FIELDS = frozenset({
@@ -559,6 +570,9 @@ def _required_lookback_days(conditions):
         if not isinstance(cond, dict):
             continue
         field = cond.get('field')
+        # Rule field `close` (contract cũ) = payload key `adj_close`.
+        if field == 'close':
+            field = 'adj_close'
         if field in _REQUIRED_LOOKBACK_DAYS:
             need = max(need, _REQUIRED_LOOKBACK_DAYS[field])
         elif field in _HISTORY_FREE_FIELDS:

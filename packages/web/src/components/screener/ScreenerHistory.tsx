@@ -21,7 +21,7 @@ interface ServerHistoryItem {
   run_at: string | null;
   matched_count: number;
   total_scanned: number;
-  matched: Array<{ symbol: string; close: number | null; action: HistoryAction; score: number | null }>;
+  matched: Array<{ symbol: string; adj_close: number | null; action: HistoryAction; score: number | null }>;
 }
 
 function toEntry(h: ServerHistoryItem): ScreenerRunEntry {
@@ -87,7 +87,7 @@ export function ScreenerHistory({ runs: fallbackRuns }: ScreenerHistoryProps) {
     const set = new Set<string>();
     runs.forEach((r) =>
       r.rows.forEach((row) => {
-        if ((row.action === "BUY" || row.action === "SELL") && row.close != null) set.add(row.symbol);
+        if ((row.action === "BUY" || row.action === "SELL") && row.adj_close != null) set.add(row.symbol);
       })
     );
     return [...set];
@@ -106,12 +106,12 @@ export function ScreenerHistory({ runs: fallbackRuns }: ScreenerHistoryProps) {
       distinctSymbols.map(async (sym) => {
         try {
           const res = (await coreApiAdapter.getDailyPrices(sym, { limit: 5 })) as {
-            results?: { date?: string; close: number }[];
+            results?: { date?: string; adj_close: number }[];
           };
           const results = res?.results || [];
           if (results.length) {
             const sorted = [...results].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
-            map[sym] = sorted[sorted.length - 1].close;
+            map[sym] = sorted[sorted.length - 1].adj_close;
           }
         } catch {
           /* ignore individual failures */

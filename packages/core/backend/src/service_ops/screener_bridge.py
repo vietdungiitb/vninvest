@@ -45,15 +45,15 @@ def extract_rule_conditions(rule: dict):
 
 def _eval_conditions(row: dict, conditions: list) -> bool:
     """Left-assoc AND/OR/NOT evaluation (mirrors _compute_scan)."""
-    from user_workspace.screener_helpers import _apply_screener_condition
+    from user_workspace.screener_helpers import _apply_screener_condition, _rule_field_value
 
     first = conditions[0]
     result = _apply_screener_condition(
-        row.get(first.get('field')), first.get('op'), first.get('value')
+        _rule_field_value(row, first.get('field')), first.get('op'), first.get('value')
     )
     for cond in conditions[1:]:
         current = _apply_screener_condition(
-            row.get(cond.get('field')), cond.get('op'), cond.get('value')
+            _rule_field_value(row, cond.get('field')), cond.get('op'), cond.get('value')
         )
         logic = (cond.get('logic') or 'AND').upper()
         if logic == 'OR':
@@ -128,7 +128,7 @@ def evaluate_global_screener(symbols, rules) -> dict:
                     'symbol': sym,
                     'rule_id': rule_id,
                     'rule_name': rule_name,
-                    'close': row.get('close'),
+                    'adj_close': row.get('adj_close'),
                 })
 
     missing = [s for s in requested if s not in by_symbol]

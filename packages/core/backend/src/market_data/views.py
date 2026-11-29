@@ -247,7 +247,7 @@ class StockChartView(APIView):
                 'open': float(row.open_price) if row.open_price is not None else None,
                 'high': float(row.high_price) if row.high_price is not None else None,
                 'low': float(row.low_price) if row.low_price is not None else None,
-                'close': float(row.close_price) if row.close_price is not None else None,
+                'adj_close': float(row.close_price) if row.close_price is not None else None,
                 'volume': int(row.volume) if row.volume is not None else None,
             })
         
@@ -263,8 +263,8 @@ class StockChartView(APIView):
         }
         
         if points:
-            first_close = points[0].get('close')
-            last_close = points[-1].get('close')
+            first_close = points[0].get('adj_close')
+            last_close = points[-1].get('adj_close')
             if first_close and last_close:
                 technical['change_percent'] = round(
                     ((last_close - first_close) / first_close) * 100, 2
@@ -402,7 +402,8 @@ class IntradayPricesView(APIView):
                     'open': float(bar.open),
                     'high': float(bar.high),
                     'low': float(bar.low),
-                    'close': float(bar.close),
+                    # IntradayBar chỉ có `close` — giá giữ nguyên, chỉ đổi tên key.
+                    'adj_close': float(bar.close),
                     'volume': bar.volume,
                 }
                 for bar in bars

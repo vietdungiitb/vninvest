@@ -592,8 +592,8 @@ class ScreenerResultsView(SOCBaseView):
                 'symbol': m.get('symbol'),
                 'rule': m.get('rule_name') or 'rule',
                 'rule_name': m.get('rule_name') or 'rule',
-                'value': m.get('close'),
-                'message': f"{m.get('rule_name') or 'rule'}: {m.get('close')}",
+                'value': m.get('adj_close'),
+                'message': f"{m.get('rule_name') or 'rule'}: {m.get('adj_close')}",
                 'timestamp': session_date,
             }
             for index, m in enumerate(sample[:20])

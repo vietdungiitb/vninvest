@@ -11,6 +11,7 @@ Graceful stubs return empty/null for features not yet fully native.
 import math
 import os
 from collections import defaultdict
+from collections.abc import Mapping
 from copy import deepcopy
 from datetime import datetime, time, timedelta
 from datetime import timezone as dt_timezone
@@ -851,7 +852,7 @@ def _compute_rsi14(closes):
 
 def _compute_chart_technical_payload(points):
     payload = _default_chart_technical_payload()
-    closes = [_to_float(point.get('close')) for point in points if _to_float(point.get('close')) is not None]
+    closes = [_to_float(point.get('adj_close')) for point in points if _to_float(point.get('adj_close')) is not None]
     volumes = [_to_float(point.get('volume')) for point in points if _to_float(point.get('volume')) is not None]
     if not closes:
         return payload
@@ -989,18 +990,29 @@ def _interval_for_timeframe(timeframe):
     }[timeframe]
 
 
+def _adj_close_of(row):
+    """SSOT `adj_close` cho cả model instance lẫn dict `.values()` — KHÔNG fallback raw."""
+    if isinstance(row, Mapping):
+        return row.get('adj_close')
+    return getattr(row, 'adj_close', None)
+
+
 def _serialize_price_point(point_dt, open_price, high_price, low_price, close_price, volume,
                            adj_close=None, adj_factor=None, price_source=None, raw_close=None):
+    # Payload giá chỉ có DUY NHẤT 1 key giá: `adj_close`.
+    # - Daily: close_price = row.adj_close (SSOT). Thiếu adj thì payload None,
+    #   FE bỏ nến — KHÔNG gắn giá raw vào key adj_close (Option 2, Entry 706).
+    # - Intraday: close_price = bar.close (IntradayBar KHÔNG có cột adj_close).
+    # Tham số `adj_close` giữ lại để tương thích chữ ký cũ; KHÔNG ghi đè giá.
     point = {
         'date': point_dt.isoformat(),
         'open': _to_float(open_price),
         'high': _to_float(high_price),
         'low': _to_float(low_price),
-        'close': _to_float(close_price),
+        'adj_close': _to_float(close_price),
         'volume': _to_float(volume),
         # M5a: field điều chỉnh để FE scale O/H/L/C theo adj_factor.
         # Intraday không có các field này ⇒ None (FE fallback hành vi cũ).
-        'adj_close': _to_float(adj_close) if adj_close is not None else None,
         'adj_factor': _to_float(adj_factor) if adj_factor is not None else None,
         'raw_close': _to_float(raw_close) if raw_close is not None else None,
         'price_source': price_source,
@@ -1012,8 +1024,9 @@ def _aggregate_daily_rows(rows, timeframe):
     if timeframe == 'D':
         return [
             _serialize_price_point(
-                datetime.combine(row.date, time.min), row.open, row.high, row.low, effective_close(row), row.volume,
-                adj_close=getattr(row, 'adj_close', None),
+                datetime.combine(row.date, time.min), row.open, row.high, row.low,
+                _adj_close_of(row), row.volume,
+                adj_close=_adj_close_of(row),
                 adj_factor=getattr(row, 'adj_factor', None),
                 price_source=getattr(row, 'price_source', None),
                 raw_close=getattr(row, 'raw_close', None),
@@ -1038,10 +1051,10 @@ def _aggregate_daily_rows(rows, timeframe):
                 'open': row.open,
                 'high': row.high,
                 'low': row.low,
-                'close': effective_close(row),
+                'price': _adj_close_of(row),
                 'volume': _to_int(row.volume) or 0,
                 # Reservation 5: mang field điều chỉnh từ phiên cuối bucket.
-                'adj_close': getattr(row, 'adj_close', None),
+                'adj_close': _adj_close_of(row),
                 'adj_factor': getattr(row, 'adj_factor', None),
                 'raw_close': getattr(row, 'raw_close', None),
                 'price_source': getattr(row, 'price_source', None),
@@ -1052,10 +1065,10 @@ def _aggregate_daily_rows(rows, timeframe):
         current_bucket['date'] = row.date
         current_bucket['high'] = max(current_bucket['high'], row.high)
         current_bucket['low'] = min(current_bucket['low'], row.low)
-        current_bucket['close'] = effective_close(row)
+        current_bucket['price'] = _adj_close_of(row)
         current_bucket['volume'] += _to_int(row.volume) or 0
         # Mỗi phiên mới là phiên cuối hiện tại ⇒ cập nhật field điều chỉnh.
-        current_bucket['adj_close'] = getattr(row, 'adj_close', None)
+        current_bucket['adj_close'] = _adj_close_of(row)
         current_bucket['adj_factor'] = getattr(row, 'adj_factor', None)
         current_bucket['raw_close'] = getattr(row, 'raw_close', None)
         current_bucket['price_source'] = getattr(row, 'price_source', None)
@@ -1066,7 +1079,7 @@ def _aggregate_daily_rows(rows, timeframe):
             bucket['open'],
             bucket['high'],
             bucket['low'],
-            bucket['close'],
+            bucket['price'],
             bucket['volume'],
             adj_close=bucket['adj_close'],
             adj_factor=bucket['adj_factor'],
@@ -1279,7 +1292,7 @@ def _compute_simple_moving_average(candles, window):
     key = f'ma{window}'
     result = []
     # Không ép None→0: bỏ nến thiếu giá để MA không bị nhiễu 0 giả.
-    valid = [(c.get('time'), float(c['close'])) for c in candles if c.get('close') is not None]
+    valid = [(c.get('time'), float(c['adj_close'])) for c in candles if c.get('adj_close') is not None]
     times = [t for t, _ in valid]
     closes = [c for _, c in valid]
     for idx in range(len(closes)):
@@ -1680,7 +1693,7 @@ class StockManagementTechnicalsView(APIView):
                     'open': row.get('open'),
                     'high': row.get('high'),
                     'low': row.get('low'),
-                    'close': effective_close(row),
+                    'adj_close': _adj_close_of(row),
                     'volume': row.get('volume'),
                 }
                 for row in reversed(symbol_history_desc[:60])
@@ -2157,7 +2170,9 @@ class StockManagementDarkMoneyHistoryView(APIView):
                     'open': _to_float(bar.open) or 0,
                     'high': _to_float(bar.high) or 0,
                     'low': _to_float(bar.low) or 0,
-                    'close': _to_float(bar.close) or 0,
+                    # IntradayBar chỉ có cột `close` — GIÁ TRỊ vẫn lấy bar.close,
+                    # chỉ đổi TÊN KEY thành adj_close cho đồng nhất contract payload.
+                    'adj_close': _to_float(bar.close) or 0,
                     'volume': _to_int(bar.volume) or 0,
                 }
                 for bar in bars
@@ -2175,11 +2190,11 @@ class StockManagementDarkMoneyHistoryView(APIView):
                     'open': _to_float(point.get('open')) or 0,
                     'high': _to_float(point.get('high')) or 0,
                     'low': _to_float(point.get('low')) or 0,
-                    'close': _to_float(point.get('close')),
+                    'adj_close': _to_float(point.get('adj_close')),
                     'volume': _to_int(point.get('volume')) or 0,
                 }
                 for point in points
-                if point.get('close') is not None
+                if point.get('adj_close') is not None
             ]
 
         alerts = list(
@@ -2300,9 +2315,9 @@ class StockManagementDarkMoneyHistoryView(APIView):
         recent_dark_flow = dark_flow_series[-20:]
         net_whale_value = sum((item.get('whale_buy_value') or 0) - (item.get('whale_sell_value') or 0) for item in recent_dark_flow)
         reference_turnover = sum(
-            item['close'] * item['volume']
+            item['adj_close'] * item['volume']
             for item in candles[-20:]
-            if item.get('close') is not None and item.get('volume') is not None
+            if item.get('adj_close') is not None and item.get('volume') is not None
         )
         smfi = round((net_whale_value / reference_turnover) * 100, 2) if reference_turnover > 0 else 0.0
 
@@ -4219,7 +4234,8 @@ def _ohlcv_bar_from_intraday(bar):
         'open': _to_float(bar.open),
         'high': _to_float(bar.high),
         'low': _to_float(bar.low),
-        'close': _to_float(bar.close),
+        # Intraday: giá vẫn lấy bar.close, chỉ đổi tên key.
+        'adj_close': _to_float(bar.close),
         'volume': _to_int(bar.volume) or 0,
     }
 
@@ -4239,7 +4255,7 @@ def _has_adjustment(row) -> bool:
     basis = getattr(row, 'adj_basis', '') or ''
     return (
         getattr(row, 'adj_factor', None) is not None
-        and getattr(row, 'adj_close', None) is not None
+        and _adj_close_of(row) is not None
         # legacy KHÔNG có basis mới bị chặn (adj_close stale của engine cũ).
         # T+0 self_computed có basis rõ thì được phép.
         and not (source == 'vnbroker_legacy' and not basis)
@@ -4289,12 +4305,12 @@ def _ohlcv_bar_from_daily(row):
         'open': _to_float(row.open),
         'high': _to_float(row.high),
         'low': _to_float(row.low),
-        'close': _to_float(effective_close(row)),
+        'adj_close': _to_float(_adj_close_of(row)),
         'volume': _to_int(row.volume) or 0,
     }
     bar['price_source'] = getattr(row, 'price_source', None)
     if _has_adjustment(row):
-        bar['adj_close'] = _to_float(row.adj_close)
+        # `adj_close` ở trên là SSOT (không fallback raw) — KHÔNG ghi đè.
         bar['adj_factor'] = _to_float(row.adj_factor)
     return bar
 
@@ -4310,12 +4326,18 @@ def _aggregate_daily_to_ohlcv_bars(rows, timeframe, adjusted=False):
     buckets = []
     current = None
     for row in rows:
-        # O/H/L và close phải CÙNG basis — effective_ohlc là SSOT duy nhất.
-        eff = effective_ohlc(row, enabled=adjusted)
-        if eff is None or any(v is None for v in eff):
-            # Không ép None→0: bỏ phiên thiếu cả adj_close lẫn close.
+        # Option 2: close của payload là adj_close SSOT, KHÔNG fallback raw.
+        # O/H/L vẫn scale theo adj_factor qua effective_ohlc để cùng basis.
+        adj = _adj_close_of(row)
+        if adj is None:
             continue
-        o, h, l, c = (_to_float(v) for v in eff)
+        eff = effective_ohlc(row, enabled=adjusted)
+        if eff is None:
+            continue
+        o, h, l, _ = (_to_float(v) for v in eff)
+        c = _to_float(adj)
+        if any(v is None for v in (o, h, l, c)):
+            continue
         key = row.date.isocalendar()[:2] if timeframe == 'W' else (row.date.year, row.date.month)
         if current is None or current['key'] != key:
             current = {
@@ -4324,14 +4346,14 @@ def _aggregate_daily_to_ohlcv_bars(rows, timeframe, adjusted=False):
                 'open': o,
                 'high': h,
                 'low': l,
-                'close': c,
+                'price': c,
                 'volume': _to_int(row.volume) or 0,
             }
             buckets.append(current)
         else:
             current['high'] = max(current['high'], h)
             current['low'] = min(current['low'], l)
-            current['close'] = c
+            current['price'] = c
             current['volume'] += _to_int(row.volume) or 0
         # Metadata follows the source, not the display flag; a later legacy row
         # clears it so a mixed bucket never advertises a partial adjustment.
@@ -4347,12 +4369,13 @@ def _aggregate_daily_to_ohlcv_bars(rows, timeframe, adjusted=False):
             'open': _to_float(b['open']),
             'high': _to_float(b['high']),
             'low': _to_float(b['low']),
-            'close': _to_float(b['close']),
+            'adj_close': _to_float(b['price']),
             'volume': b['volume'],
         }
         bar['price_source'] = b['price_source']
         if b['adj_close'] is not None and b['adj_factor'] is not None:
-            bar['adj_close'] = _to_float(b['adj_close'])
+            # b['adj_close'] là metadata nguồn; giá payload đã lấy từ b['price']
+            # (= effective_ohlc) — không ghi đè.
             bar['adj_factor'] = _to_float(b['adj_factor'])
         result.append(bar)
     return result

@@ -104,7 +104,7 @@ class ScreenerScheduleTestCase(TestCase):
         ScreenerRunHistory.objects.create(
             user=self.user, tenant=self.tenant, rule=self.rule, rule_name=self.rule.name,
             matched_count=1, total_scanned=3, window_days=35, session_date=session_date,
-            matched=[{"symbol": "AAA", "close": 20, "action": None, "score": None}], params={},
+            matched=[{"symbol": "AAA", "adj_close": 20, "action": None, "score": None}], params={},
         )
         sched = ScreenerSchedule.objects.create(
             user=self.user, tenant=self.tenant, name="Mail", rule_ids=[self.rule.id],

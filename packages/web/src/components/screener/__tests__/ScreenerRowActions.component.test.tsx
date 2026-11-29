@@ -25,9 +25,9 @@ vi.mock("../../../adapters/coreApiAdapter.js", () => ({
   },
 }));
 
-function row(symbol: string, close: number): ScreenerRow {
+function row(symbol: string, adj_close: number): ScreenerRow {
   return {
-    symbol, close, rsi_14: 50, sma20: null, sma50: null,
+    symbol, adj_close, rsi_14: 50, sma20: null, sma50: null,
     price_vs_sma20_pct: null, price_vs_sma50_pct: null, sma20_vs_sma50_pct: null,
     macd_hist: null, volume_rvol: null, momentum_20d_pct: null, range_position_pct: null,
     avg_volume_20: null, stochastic_k: null, stochastic_d: null, atr_14: null,

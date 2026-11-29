@@ -1,0 +1,339 @@
+# Payload `close` key inventory — regex: 'close'\s*:|"close"\s*:|\.close\b|close=
+KWARG	packages/core/backend/src/data_ingest/tests/test_intraday_bar_no_partial_overwrite.py:67	close=Decimal('100000'),
+KWARG	packages/core/backend/src/data_ingest/tests/test_intraday_bar_no_partial_overwrite.py:79	close=Decimal('99000'),
+PAYLOAD_KEY	packages/core/backend/src/data_ingest/tests/test_price_source_guard.py:15	'low': 0.5, 'close': 1.5, 'volume': 10, 'source': 'vci',
+PAYLOAD_KEY	packages/core/backend/src/data_ingest/tests/test_price_source_guard.py:22	'low': Decimal('41300'), 'close': Decimal('42750'), 'volume': 11034900,
+DOT_READ	packages/core/backend/src/data_ingest/tests/test_price_source_guard.py:70	self.assertEqual(row.close, Decimal('1.5'))
+DOT_READ	packages/core/backend/src/data_ingest/tests/test_price_source_guard.py:71	self.assertEqual(row.adj_close, row.close)
+PAYLOAD_KEY	packages/core/backend/src/data_ingest/tests/test_tasks.py:44	'close': 12.3,
+DOT_READ	packages/core/backend/src/data_ingest/tests/test_tasks.py:57	self.assertEqual(str(row.close), '12.30')
+PAYLOAD_KEY	packages/core/backend/src/data_ingest/tests/test_tasks.py:74	'close': 12.3,
+KWARG	packages/core/backend/src/data_ingest/tests/test_tasks.py:96	close=12.3,
+KWARG	packages/core/backend/src/data_ingest/tests/test_tasks.py:106	close=12.4,
+PAYLOAD_KEY	packages/core/backend/src/data_ingest/tests/test_tasks.py:117	'close': 12.3,
+PAYLOAD_KEY	packages/core/backend/src/data_ingest/tests/test_tasks.py:127	'close': 12.6,
+PAYLOAD_KEY	packages/core/backend/src/data_ingest/tests/test_tasks.py:137	'close': 12.7,
+DOT_READ	packages/core/backend/src/data_ingest/tests/test_tasks.py:172	self.assertEqual(str(updated_row.close), '12.60')
+DOT_READ	packages/core/backend/src/data_ingest/tests/test_tasks.py:173	self.assertEqual(str(inserted_row.close), '12.70')
+PAYLOAD_KEY	packages/core/backend/src/data_ingest/tests/test_tasks.py:231	'close': 12.3 if symbol == 'ACB' else 110.5,
+PAYLOAD_KEY	packages/core/backend/src/data_ingest/tests/test_tasks.py:279	'close': 12.3,
+PAYLOAD_KEY	packages/core/backend/src/data_ingest/tests/test_tasks.py:332	'close': 12.3,
+PAYLOAD_KEY	packages/core/backend/src/data_ingest/tests/test_tasks.py:393	'close': Decimal('12.50'),
+DOT_READ	packages/core/backend/src/data_ingest/tests/test_tasks.py:683	self.assertEqual(str(one_hour_bar.close), '10.50')
+PAYLOAD_KEY	packages/core/backend/src/data_ingest/intraday_bar_recompute.py:67	'close': price,
+PAYLOAD_KEY	packages/core/backend/src/data_ingest/tasks.py:397	'close': trade_price,
+PAYLOAD_KEY	packages/core/backend/src/data_ingest/tasks.py:3800	'close': [float(c) for _, c in priced],
+PAYLOAD_KEY	packages/core/backend/src/market_data/cafef/diff.py:31	'close': (old.get('close'), new.get('close_raw')),
+PAYLOAD_KEY	packages/core/backend/src/market_data/cafef/fallback.py:40	rows.append({'date': day, 'close': Decimal(str(record['close']))})
+KWARG	packages/core/backend/src/market_data/cafef/persist.py:23	close = _to_decimal(new['close_raw'])
+KWARG	packages/core/backend/src/market_data/cafef/persist.py:53	close = _to_decimal(new['close_raw'])
+PAYLOAD_KEY	packages/core/backend/src/market_data/cafef/rebase.py:78	'close': Decimal(str(raw if raw is not None else row.adj_close)),
+DOT_READ	packages/core/backend/src/market_data/management/commands/backup_close_before_drop.py:38	help = 'Backup/DROP cột DailyPrice.close có checksum + ACCESS EXCLUSIVE lock.'
+DOT_READ	packages/core/backend/src/market_data/management/commands/backup_close_before_drop.py:59	f'UPDATE {SOURCE_TABLE} d SET close=b.close '
+PAYLOAD_KEY	packages/core/backend/src/market_data/management/commands/price_migration_diff.py:71	old_map = {'close': old[0], 'adj_close': old[1], 'open': None,
+KWARG	packages/core/backend/src/market_data/tests/test_anchor_a_relabel.py:15	id=i, close=Decimal(str(close)), adj_close=None if adj is None else Decimal(str(adj)),
+DOT_READ	packages/core/backend/src/market_data/tests/test_anchor_a_relabel.py:91	assert out[0].close == Decimal('100')  # vintage KHÔNG đổi giá
+DOT_READ	packages/core/backend/src/market_data/tests/test_anchor_a_relabel.py:93	assert out[1].close == Decimal('50')
+DOT_READ	packages/core/backend/src/market_data/tests/test_anchor_a_relabel.py:166	assert updates[0].close == Decimal('17.5')
+KWARG	packages/core/backend/src/market_data/tests/test_backfill_adj_close_legacy.py:20	def row(adj_close=None, close=Decimal('100'), adj_version=3):
+KWARG	packages/core/backend/src/market_data/tests/test_backfill_adj_close_legacy.py:23	close=close, adj_close=adj_close, adj_factor=None,
+DOT_READ	packages/core/backend/src/market_data/tests/test_backfill_adj_close_legacy.py:44	self.assertEqual(updates[0].close, Decimal('100'))
+KWARG	packages/core/backend/src/market_data/tests/test_backfill_adj_close_legacy.py:48	updates, skips = build_backfill_plan([row(close=None)], datetime.now(timezone.utc))
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_backfill_adj_close_legacy.py:85	'price_source': 'vnbroker_legacy', 'close': Decimal('100'),
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_backfill_adj_close_legacy.py:95	base = {'symbol': 'AST', 'adj_factor': Decimal('1'), 'close': Decimal('100')}
+KWARG	packages/core/backend/src/market_data/tests/test_backfill_adj_close_legacy.py:121	qs.__getitem__.return_value = [row(close=Decimal('100'))]
+KWARG	packages/core/backend/src/market_data/tests/test_bulk_technicals_cache.py:37	close=close_price,
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_cafef_diff.py:13	'close': Decimal('16783.00'), 'adj_close': Decimal('5159.60'),
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_cafef_diff.py:32	old = {'close': Decimal('100'), 'adj_close': None, 'open': Decimal('100'),
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_cafef_diff.py:42	old = {'close': Decimal('100'), 'adj_close': None, 'open': Decimal('100'),
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_cafef_fallback.py:16	'close': [13934.04, 14311.77], 'volume': [1, 2],
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_cafef_fallback.py:42	new = [{'date': date(2026, 1, 5), 'close': 1}, {'date': date(2026, 1, 6), 'close': 2}]
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_cafef_fallback.py:48	new = [{'date': date(2026, 1, 5), 'close': 1}]
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_cafef_fallback.py:55	new = [{'date': date(2026, 1, 5), 'close': Decimal('13934.04')}]
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_cafef_fallback.py:61	new = [{'date': date(2026, 1, 1), 'close': 1}]
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_cafef_importer_normalize.py:12	'close': 16.6, 'put_through_volume': 260519,
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_cafef_persist.py:12	old = {'close': Decimal('16783'), 'adj_close': Decimal('5159.60'),
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_cafef_persist.py:29	old = {'close': Decimal('100'), 'adj_close': Decimal('30'),
+KWARG	packages/core/backend/src/market_data/tests/test_corporate_action_adjustment.py:24	symbol=symbol, date=day, open=close, high=close, low=close, close=close, volume=1000,
+KWARG	packages/core/backend/src/market_data/tests/test_corporate_action_models.py:49	close=Decimal('100000.00'),
+KWARG	packages/core/backend/src/market_data/tests/test_corporate_action_sync_task.py:63	close=Decimal('10'), volume=100,
+KWARG	packages/core/backend/src/market_data/tests/test_drop_close_contract.py:1	"""Slice D contract — xoá close nhưng giữ payload key close = adj_close."""
+KWARG	packages/core/backend/src/market_data/tests/test_drop_close_contract.py:30	close=None, raw_close=Decimal('42750'),
+KWARG	packages/core/backend/src/market_data/tests/test_drop_close_contract.py:40	# ~20 file test DB vẫn tạo DailyPrice(close=...) — property giữ chúng chạy
+KWARG	packages/core/backend/src/market_data/tests/test_drop_close_contract.py:42	obj = DailyPrice(symbol='X', date=date(2024, 1, 1), close=Decimal('100'), volume=1)
+DOT_READ	packages/core/backend/src/market_data/tests/test_drop_close_contract.py:44	self.assertEqual(obj.close, Decimal('100'))
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_fallback_scope.py:51	provider_rows = [{'date': date(2026, 1, 5), 'close': Decimal('3500')}]
+KWARG	packages/core/backend/src/market_data/tests/test_global_symbol_coverage.py:45	close=Decimal('120.50'),
+KWARG	packages/core/backend/src/market_data/tests/test_global_symbol_coverage.py:54	close=Decimal('122.50'),
+KWARG	packages/core/backend/src/market_data/tests/test_global_symbol_coverage.py:64	close=Decimal('122.50'),
+KWARG	packages/core/backend/src/market_data/tests/test_global_symbol_coverage.py:125	close=Decimal('25.20'),
+KWARG	packages/core/backend/src/market_data/tests/test_global_symbol_coverage.py:135	close=Decimal('25.10'),
+KWARG	packages/core/backend/src/market_data/tests/test_global_symbol_coverage.py:182	close=Decimal('122.50'),
+KWARG	packages/core/backend/src/market_data/tests/test_global_symbol_coverage.py:204	close=Decimal('122.50'),
+KWARG	packages/core/backend/src/market_data/tests/test_global_symbol_coverage.py:220	close=Decimal('25.20'),
+KWARG	packages/core/backend/src/market_data/tests/test_global_symbol_coverage.py:251	close=Decimal('122.50'),
+KWARG	packages/core/backend/src/market_data/tests/test_global_symbol_coverage.py:265	close=Decimal('25.20'),
+KWARG	packages/core/backend/src/market_data/tests/test_global_symbol_coverage.py:309	close=Decimal('31.20'),
+KWARG	packages/core/backend/src/market_data/tests/test_global_symbol_coverage.py:350	close=Decimal('88.80'),
+KWARG	packages/core/backend/src/market_data/tests/test_global_symbol_coverage.py:499	close=Decimal('20.10'),
+KWARG	packages/core/backend/src/market_data/tests/test_global_symbol_coverage.py:563	low=Decimal('119.00'), close=Decimal('120.50'), volume=1000,
+KWARG	packages/core/backend/src/market_data/tests/test_global_symbol_coverage.py:568	low=Decimal('120.50'), close=Decimal('122.50'), volume=500,
+KWARG	packages/core/backend/src/market_data/tests/test_global_symbol_coverage.py:647	low=Decimal('24.70'), close=Decimal('25.20'), volume=1000,
+KWARG	packages/core/backend/src/market_data/tests/test_intraday_prices_api.py:39	close='117.8',
+KWARG	packages/core/backend/src/market_data/tests/test_intraday_prices_api.py:50	close='118.5',
+KWARG	packages/core/backend/src/market_data/tests/test_intraday_prices_api.py:61	close='118.9',
+KWARG	packages/core/backend/src/market_data/tests/test_intraday_prices_api.py:72	close='118.6',
+KWARG	packages/core/backend/src/market_data/tests/test_m5_chart_points.py:16	def _row(day, close='42750', adj_close='17940', factor='0.4199', source='cafef'):
+KWARG	packages/core/backend/src/market_data/tests/test_m5_chart_points.py:19	open='43000', high='43500', low='42000', close=close, volume='1000',
+KWARG	packages/core/backend/src/market_data/tests/test_m5_chart_points.py:45	_row('2022-06-13', close='42750', adj_close='17940', factor='0.4199'),
+KWARG	packages/core/backend/src/market_data/tests/test_m5_chart_points.py:46	_row('2022-06-17', close='43100', adj_close='18080', factor='0.4195'),
+KWARG	packages/core/backend/src/market_data/tests/test_m5_chart_points.py:65	_row('2022-06-13', close='42750', adj_close='17940', factor='0.4199'),
+KWARG	packages/core/backend/src/market_data/tests/test_m5_chart_points.py:66	_row('2022-06-17', close='43100', adj_close='18080', factor='0.4195'),
+KWARG	packages/core/backend/src/market_data/tests/test_m6b_pricing_skip.py:15	low=Decimal('42000'), close=Decimal('42750'), raw_close=None,
+DOT_READ	packages/core/backend/src/market_data/tests/test_m6b_pricing_skip.py:57	r.close = None
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_m6b_pricing_skip.py:63	'high': Decimal('12'), 'low': Decimal('9'), 'close': Decimal('11'),
+KWARG	packages/core/backend/src/market_data/tests/test_ohlcv_bars_native_api.py:31	close=c,
+KWARG	packages/core/backend/src/market_data/tests/test_ohlcv_bars_native_api.py:43	close=c,
+KWARG	packages/core/backend/src/market_data/tests/test_ohlcv_bars_native_api.py:469	low=Decimal('100000'), close=Decimal('100000'), volume=1000,
+KWARG	packages/core/backend/src/market_data/tests/test_ohlcv_bars_native_api.py:525	low=Decimal('69.00'), close=Decimal(str(70 + i)),
+KWARG	packages/core/backend/src/market_data/tests/test_price_basis_s6.py:16	date=day, open=close, high=close, low=close, close=close,
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_price_basis_s6.py:41	{'price_source': 'vnbroker_legacy', 'close': 105.0},
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_raw_close_contract.py:18	'close': Decimal('5995.23'),
+KWARG	packages/core/backend/src/market_data/tests/test_rebase_bulkfetch_s4.py:33	date=date(2022, 1, 4), close=Decimal('42750'),
+KWARG	packages/core/backend/src/market_data/tests/test_rebase_bulkfetch_s4.py:38	date=date(2022, 1, 5), close=Decimal('42000'),
+KWARG	packages/core/backend/src/market_data/tests/test_rebase_s4.py:10	def _series(factor_before, factor_after, ex=date(2024, 6, 1), close=Decimal('100')):
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_rebase_s4.py:16	'close': close,
+KWARG	packages/core/backend/src/market_data/tests/test_rebase_s4.py:35	new[first] = dict(new[first], close=Decimal('50'))
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:139	close=10.2,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:162	close=17.90,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:172	close=18.25,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:202	close=18.0,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:212	close=18.3,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:245	close=18.20,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:256	close=18.40,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:278	close=18.05,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:297	close=Decimal('18200'), volume=1000, source='core',
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:316	close=18.20,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:359	close=18.0,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:369	close=18.3,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:391	close=43.9,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:426	close=17.90,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:436	close=18.25,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:458	close=18.0,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:468	close=18.3,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:491	close=18.20,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:598	close=close_price,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:640	close=close_price,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:1279	close=17.90,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:1289	close=18.25,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:1369	close=17.90,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:1379	close=18.25,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:1509	close=17.90,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:1519	close=18.25,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:1598	close=17.90,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:1608	close=18.25,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:1662	close=43.9,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:1689	close=100000,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:1699	close=101000,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:1767	close=100000,
+KWARG	packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:1777	close=101000,
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_vnbroker_daily_history_guard.py:47	'close': 12.3,
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_vnbroker_realtime_latest.py:13	'time': t, 'open': 1.0, 'high': 2.0, 'low': 0.5, 'close': c, 'volume': 10,
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_vnbroker_realtime_latest.py:27	frame = pd.DataFrame([{'close': 1.0}, {'close': 2.0}])
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_vnbroker_realtime_latest.py:31	frame = pd.DataFrame([{'time': 'n/a', 'close': 7.0}])
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_vnbroker_realtime_latest.py:37	{'time': datetime.datetime(2026, 9, 21, 9, 0), 'close': 1.0},
+PAYLOAD_KEY	packages/core/backend/src/market_data/tests/test_vnbroker_realtime_latest.py:38	{'time': datetime.datetime(2026, 9, 23, 9, 0), 'close': 3.0},
+KWARG	packages/core/backend/src/market_data/tests/test_whale_cvd_full_tf.py:19	open=Decimal('18000'), high=Decimal('18500'), low=Decimal('17800'), close=Decimal('18200'),
+KWARG	packages/core/backend/src/market_data/tests/test_whale_cvd_full_tf.py:78	open=Decimal('17000'), high=Decimal('17500'), low=Decimal('16900'), close=Decimal('17400'),
+KWARG	packages/core/backend/src/market_data/models.py:123	Slice D xoá cột `close`; property này chỉ để `DailyPrice(close=...)`
+KWARG	packages/core/backend/src/market_data/models.py:134	return f'{self.symbol} {self.date} close={self.raw_close or self.adj_close}'
+KWARG	packages/core/backend/src/market_data/models.py:169	return f'Cafef {self.symbol} {self.date} close={self.close_raw}'
+KWARG	packages/core/backend/src/market_data/models.py:314	close = models.DecimalField(max_digits=18, decimal_places=2, verbose_name='Giá đóng')
+DOT_READ	packages/core/backend/src/market_data/models.py:331	return f'{self.symbol} {self.timeframe} {self.datetime} {self.close}'
+KWARG	packages/core/backend/src/market_data/pricing.py:87	adjusted: close = `adj_close`, O/H/L = raw × adj_factor. Factor lấy từ
+KWARG	packages/core/backend/src/market_data/serializers.py:22	close = serializers.SerializerMethodField()
+PAYLOAD_KEY	packages/core/backend/src/market_data/stock_mgmt_native_views.py:999	'close': _to_float(close_price),
+PAYLOAD_KEY	packages/core/backend/src/market_data/stock_mgmt_native_views.py:1041	'close': effective_close(row),
+PAYLOAD_KEY	packages/core/backend/src/market_data/stock_mgmt_native_views.py:1683	'close': effective_close(row),
+DOT_READ	packages/core/backend/src/market_data/stock_mgmt_native_views.py:2061	_serialize_price_point(bar.datetime, bar.open, bar.high, bar.low, bar.close, bar.volume)
+PAYLOAD_KEY	packages/core/backend/src/market_data/stock_mgmt_native_views.py:2160	'close': _to_float(bar.close) or 0,
+PAYLOAD_KEY	packages/core/backend/src/market_data/stock_mgmt_native_views.py:2178	'close': _to_float(point.get('close')),
+PAYLOAD_KEY	packages/core/backend/src/market_data/stock_mgmt_native_views.py:4222	'close': _to_float(bar.close),
+PAYLOAD_KEY	packages/core/backend/src/market_data/stock_mgmt_native_views.py:4292	'close': _to_float(effective_close(row)),
+PAYLOAD_KEY	packages/core/backend/src/market_data/stock_mgmt_native_views.py:4327	'close': c,
+PAYLOAD_KEY	packages/core/backend/src/market_data/stock_mgmt_native_views.py:4350	'close': _to_float(b['close']),
+PAYLOAD_KEY	packages/core/backend/src/market_data/views.py:250	'close': float(row.close_price) if row.close_price is not None else None,
+PAYLOAD_KEY	packages/core/backend/src/market_data/views.py:405	'close': float(bar.close),
+PAYLOAD_KEY	packages/core/backend/src/market_data/vnbroker_adapter.py:514	'close': float(row['close']),
+PAYLOAD_KEY	packages/core/backend/src/market_data/vnbroker_adapter.py:565	'close': 74000.0,
+PAYLOAD_KEY	packages/core/backend/src/market_data/vnbroker_adapter.py:633	'close': float(row['close']),
+PAYLOAD_KEY	packages/core/backend/src/market_data/vnbroker_adapter.py:761	'close': float(row['close']),
+PAYLOAD_KEY	packages/core/backend/src/market_data/vnbroker_adapter.py:958	'close': float(bar.close),
+DOT_READ	packages/core/backend/src/market_data/vnbroker_adapter.py:1651	khong ghi DB, khong doi DailyPrice.close.
+DOT_READ	packages/core/backend/src/market_serving/migrations/0003_add_snapshot_quote_columns_and_backfill.py:37	reference_price = previous_daily.close
+KWARG	packages/core/backend/src/market_serving/tests/test_c1_api.py:35	symbol=symbol, date=day, open=1000, high=1000, low=1000, close=1000, volume=volume,
+PAYLOAD_KEY	packages/core/backend/src/market_serving/tests/test_cvd_analytics.py:32	bars = [{'open': 100, 'high': 102, 'low': 99, 'close': 101} for _ in range(25)]
+PAYLOAD_KEY	packages/core/backend/src/market_serving/tests/test_cvd_analytics.py:43	bars = [{'open': 100 + i, 'high': 102 + i, 'low': 99 + i, 'close': 101 + i}
+PAYLOAD_KEY	packages/core/backend/src/market_serving/tests/test_cvd_analytics.py:57	bars = [{'open': 100, 'high': 102, 'low': 99, 'close': 101} for _ in range(25)]
+PAYLOAD_KEY	packages/core/backend/src/market_serving/tests/test_cvd_analytics.py:69	bars.append({'open': 100 + i, 'high': 102 + i, 'low': 99 + i, 'close': 101 + i})
+PAYLOAD_KEY	packages/core/backend/src/market_serving/tests/test_cvd_analytics.py:70	bars.append({'open': 130, 'high': 130.3, 'low': 129.7, 'close': 130.2})
+PAYLOAD_KEY	packages/core/backend/src/market_serving/tests/test_cvd_analytics.py:80	bars = [{'open': 100 + i, 'high': 102 + i, 'low': 99 + i, 'close': 101 + i}
+PAYLOAD_KEY	packages/core/backend/src/market_serving/tests/test_cvd_analytics.py:92	bars = [{'open': 100 + i, 'high': 102 + i, 'low': 99 + i, 'close': 101 + i}
+PAYLOAD_KEY	packages/core/backend/src/market_serving/tests/test_cvd_analytics.py:94	bars.append({'open': 122, 'high': 123, 'low': 90, 'close': 122})
+KWARG	packages/core/backend/src/market_serving/tests/test_dot2_honest_contract.py:101	open=o, high=h, low=lo, close=c,
+KWARG	packages/core/backend/src/market_serving/tests/test_market_cvd_ssot.py:36	close=100000, volume=350,
+PAYLOAD_KEY	packages/core/backend/src/market_serving/tests/test_queue_recovery_snapshot_bulk.py:23	s: {'close': price, 'volume': 1000, 'open': price, 'high': price, 'low': price}
+KWARG	packages/core/backend/src/market_serving/tests/test_queue_recovery_snapshot_bulk.py:35	high=Decimal('19.50'), low=Decimal('18.50'), close=Decimal('19.00'),
+PAYLOAD_KEY	packages/core/backend/src/market_serving/tests/test_realtime_prefetch.py:284	return {'symbol': symbol, 'close': 10.0}
+KWARG	packages/core/backend/src/market_serving/tests/test_session_facts_api.py:91	low=100000, close=100000, volume=1000,
+KWARG	packages/core/backend/src/market_serving/tests/test_true_coverage.py:70	symbol='PENNY', date=self.day, open=500, high=500, low=500, close=500, volume=1000,
+DOT_READ	packages/core/backend/src/market_serving/tests/test_true_coverage.py:72	# Gia 300 (<1000) nhung bang ~60% DailyPrice.close -> hop le, khong bao loi.
+PAYLOAD_KEY	packages/core/backend/src/market_serving/tests/test_vnbroker_materializer_reference.py:10	live = {'close': 100, 'volume': 10, 'fetched_at': 'now'}
+KWARG	packages/core/backend/src/market_serving/tests/test_vnbroker_materializer_reference.py:13	row = SimpleNamespace(close=Decimal('95'))
+KWARG	packages/core/backend/src/market_serving/cvd_analytics.py:111	close = max(float(bar.get('close') or 0), _EPS)
+KWARG	packages/core/backend/src/market_serving/realtime_prefetch.py:562	close = ticker.get('close')
+PAYLOAD_KEY	packages/core/backend/src/market_serving/views.py:180	'low': float(ohlc[2]), 'close': float(ohlc[3])}
+PAYLOAD_KEY	packages/core/backend/src/market_serving/views.py:195	'close': float(minutes[-1].close or 0),
+PAYLOAD_KEY	packages/core/backend/src/market_serving/views.py:198	'low': float(ib.low or 0), 'close': float(ib.close or 0)}
+KWARG	packages/core/backend/src/market_serving/vnbroker_materializer.py:97	close = Decimal(str(live['close']))
+PAYLOAD_KEY	packages/core/backend/src/market_serving/vnbroker_materializer.py:215	'close': Decimal(str(live['close'])),
+KWARG	packages/core/backend/src/service_ops/tests/test_dataops_inventory_db_groups.py:43	open=Decimal('10'), high=Decimal('11'), low=Decimal('9'), close=Decimal('10.5'),
+KWARG	packages/core/backend/src/service_ops/tests/test_soc_api_domain.py:580	close = 10.0 + i * 0.25
+KWARG	packages/core/backend/src/service_ops/tests/test_soc_api_domain.py:584	close=close, volume=100000,
+KWARG	packages/core/backend/src/service_ops/tests/test_soc_api_domain.py:633	close = 10.0 + i * 0.25
+KWARG	packages/core/backend/src/service_ops/tests/test_soc_api_domain.py:640	close=close,
+PAYLOAD_KEY	packages/core/backend/src/service_ops/tests/test_soc_tasks.py:1147	{'close': 12.3, 'open': 12.0, 'high': 12.5, 'low': 11.9, 'volume': 4567}
+PAYLOAD_KEY	packages/core/backend/src/service_ops/tests/test_soc_tasks.py:1165	'close': 12.3,
+PAYLOAD_KEY	packages/core/backend/src/service_ops/tests/test_soc_tasks.py:1219	{'time': '2026-05-14', 'open': 12.0, 'high': 12.5, 'low': 11.8, 'close': 12.3, 'volume': 4567}
+PAYLOAD_KEY	packages/core/backend/src/service_ops/tests/test_vnbroker_console.py:258	[{'time': '2026-10-19', 'open': 1, 'high': 2, 'low': 0.5, 'close': 1.5, 'volume': 10}]
+KWARG	packages/core/backend/src/service_ops/views/base.py:88	close = getattr(it, 'close', None)
+PAYLOAD_KEY	packages/core/backend/src/service_ops/screener_bridge.py:131	'close': row.get('close'),
+DOT_READ	packages/core/backend/src/signal_intelligence/consumers.py:49	await self.close(code=4400)
+DOT_READ	packages/core/backend/src/signal_intelligence/consumers.py:64	await self.close(code=4401)
+DOT_READ	packages/core/backend/src/signal_intelligence/consumers.py:135	await self.close(code=4401)
+KWARG	packages/core/backend/src/signal_intelligence/sse.py:70	close = getattr(it, 'close', None)
+DOT_READ	packages/core/backend/src/user_workspace/broker/adapters.py:215	self.close()  # credential đổi ⇒ giải phóng session cũ trước
+DOT_READ	packages/core/backend/src/user_workspace/broker/adapters.py:293	self.close()
+DOT_READ	packages/core/backend/src/user_workspace/management/commands/seed_qa_user_dataset.py:5	da co, uu tien ma VN30/VN100. Gia giao dich neo theo DailyPrice.close
+PAYLOAD_KEY	packages/core/backend/src/user_workspace/management/commands/seed_qa_user_dataset.py:387	"evidence": {"source": MARKER, "close": float(px)},
+PAYLOAD_KEY	packages/core/backend/src/user_workspace/management/commands/seed_qa_user_dataset.py:419	"context_snapshot": {"close": prices[sym0], "universe": "VN30/VN100"},
+PAYLOAD_KEY	packages/core/backend/src/user_workspace/management/commands/seed_qa_user_dataset.py:426	"context_snapshot": {"close": prices[sym0]}},
+KWARG	packages/core/backend/src/user_workspace/tests/test_m5b_consumers.py:13	def _row(day, close='42750', adj_close='17940', factor='0.4196491228', source='cafef'):
+KWARG	packages/core/backend/src/user_workspace/tests/test_m5b_consumers.py:15	date=day, open='43000', high='43500', low='42000', close=close,
+KWARG	packages/core/backend/src/user_workspace/tests/test_m5b_consumers.py:43	return [_row(d0 + timedelta(days=i), close='100', adj_close='50', factor='0.5') for i in range(n)]
+KWARG	packages/core/backend/src/user_workspace/tests/test_m5b_nav_adjusted.py:18	close=Decimal('42750'), volume=1000,
+KWARG	packages/core/backend/src/user_workspace/tests/test_m5b_nav_adjusted.py:49	close=Decimal('42750'), volume=1000,
+KWARG	packages/core/backend/src/user_workspace/tests/test_m6b_r3_quantity.py:23	close=Decimal(close), volume=0,
+KWARG	packages/core/backend/src/user_workspace/tests/test_nav_basis_s6.py:14	date=day, symbol='X', close=Decimal(close), adj_close=Decimal(adj_close),
+KWARG	packages/core/backend/src/user_workspace/tests/test_portfolio_metrics.py:115	DailyPrice.objects.create(symbol='VNM', date=d0, close=Decimal('70'),
+KWARG	packages/core/backend/src/user_workspace/tests/test_portfolio_metrics.py:117	DailyPrice.objects.create(symbol='VNM', date=d1, close=Decimal('75'),
+PAYLOAD_KEY	packages/core/backend/src/user_workspace/portfolio_analytics_views.py:3970	'close': r.get('close'),
+KWARG	packages/core/backend/src/user_workspace/screener_helpers.py:21	close = float(row.get('close') or 0)
+KWARG	packages/core/backend/src/user_workspace/screener_helpers.py:23	close = 0
+KWARG	packages/core/backend/src/user_workspace/screener_helpers.py:312	def _compute_fundamental_metrics(financials, close=None, outstanding_shares=None):
+KWARG	packages/core/backend/src/user_workspace/screener_helpers.py:412	close = current
+PAYLOAD_KEY	packages/core/backend/src/user_workspace/screener_helpers.py:473	'close': float(close) if close is not None else None,
+PAYLOAD_KEY	packages/core/backend/src/user_workspace/screener_helpers.py:529	'close': 20,
+PAYLOAD_KEY	packages/core/backend/src/user_workspace/screener_tasks.py:152	'close': r.get('close'),
+DOT_READ	packages/core/backend/src/user_workspace/test_broker_adapter_lifecycle.py:171	a1.close()
+DOT_READ	packages/core/backend/src/user_workspace/test_broker_adapter_lifecycle.py:202	adapter.close()
+DOT_READ	packages/core/backend/src/user_workspace/test_broker_adapter_lifecycle.py:213	adapter.close()
+DOT_READ	packages/core/backend/src/user_workspace/test_broker_adapter_lifecycle.py:214	adapter.close()  # không raise
+DOT_READ	packages/core/backend/src/user_workspace/test_broker_adapter_lifecycle.py:219	get_broker_adapter('ssi', api_key='K', api_secret='S').close()
+DOT_READ	packages/core/backend/src/user_workspace/test_broker_adapter_lifecycle.py:231	adapter.close()  # lỗi bị nuốt + log, không propagate
+DOT_READ	packages/core/backend/src/user_workspace/test_broker_adapter_lifecycle.py:360	adapter.close()
+KWARG	packages/core/backend/src/user_workspace/test_portfolio_whale_analytics_compat.py:42	close=18.0,
+KWARG	packages/core/backend/src/user_workspace/test_portfolio_whale_analytics_compat.py:52	close=18.45,
+KWARG	packages/core/backend/src/user_workspace/test_portfolio_whale_analytics_native.py:51	close=18.0,
+KWARG	packages/core/backend/src/user_workspace/test_portfolio_whale_analytics_native.py:61	close=18.45,
+KWARG	packages/core/backend/src/user_workspace/test_portfolio_whale_analytics_native.py:180	close=18.0,
+KWARG	packages/core/backend/src/user_workspace/test_portfolio_whale_analytics_native.py:190	close=18.45,
+KWARG	packages/core/backend/src/user_workspace/test_screener_async_run.py:48	close = 10.0 + d * 0.5
+KWARG	packages/core/backend/src/user_workspace/test_screener_async_run.py:55	close=close,
+KWARG	packages/core/backend/src/user_workspace/test_screener_history.py:36	DailyPrice.objects.create(symbol=sym, date=day, open=10, high=11, low=9, close=10 + d * 0.2, volume=100000)
+KWARG	packages/core/backend/src/user_workspace/test_screener_history.py:95	DailyPrice.objects.create(symbol=sym, date=tomorrow, open=10, high=12, low=9, close=12, volume=100000)
+KWARG	packages/core/backend/src/user_workspace/test_screener_lookback.py:83	close = 10.0 + d * 0.4
+KWARG	packages/core/backend/src/user_workspace/test_screener_lookback.py:90	close=close,
+KWARG	packages/core/backend/src/user_workspace/test_screener_rule_run.py:32	close = base + i * step
+KWARG	packages/core/backend/src/user_workspace/test_screener_rule_run.py:39	close=close,
+KWARG	packages/core/backend/src/user_workspace/test_screener_scan_cache.py:49	close = 10.0 + d * 0.5
+KWARG	packages/core/backend/src/user_workspace/test_screener_scan_cache.py:56	close=close,
+PAYLOAD_KEY	packages/core/backend/src/user_workspace/test_screener_scan_cache.py:167	rows = [{"symbol": "AAA", "close": 20.0, "ai_advisory": {"ai_score_0_100": 80}}]
+PAYLOAD_KEY	packages/core/backend/src/user_workspace/test_screener_scan_cache.py:177	"close": float(i),
+KWARG	packages/core/backend/src/user_workspace/test_screener_scan_params.py:50	close = price - 5.0 + d * step * 0.2
+KWARG	packages/core/backend/src/user_workspace/test_screener_scan_params.py:57	close=close,
+KWARG	packages/core/backend/src/user_workspace/test_screener_schedule.py:99	DailyPrice.objects.create(symbol=sym, date=day, open=10, high=11, low=9, close=10 + d * 0.2, volume=100000)
+PAYLOAD_KEY	packages/core/backend/src/user_workspace/test_screener_schedule.py:107	matched=[{"symbol": "AAA", "close": 20, "action": None, "score": None}], params={},
+DOT_READ	packages/web/src/adapters/__tests__/chartAdapter.adjusted.component.test.ts:28	expect(bars[0].close).toBe(17940);
+DOT_READ	packages/web/src/adapters/__tests__/chartAdapter.adjusted.component.test.ts:31	expect(bars[1].close).toBe(17630);
+DOT_READ	packages/web/src/adapters/__tests__/chartAdapter.adjusted.component.test.ts:39	expect(bars[0].close).toBeCloseTo(17940, 2);
+DOT_READ	packages/web/src/adapters/__tests__/chartAdapter.adjusted.component.test.ts:43	expect(bars[1].close).toBeCloseTo(17630, 2);
+DOT_READ	packages/web/src/adapters/__tests__/chartAdapter.adjusted.component.test.ts:58	it('thiếu adj_factor và raw_close → factor=1, KHÔNG suy từ p.close', () => {
+DOT_READ	packages/web/src/adapters/__tests__/chartAdapter.adjusted.component.test.ts:68	expect(bars[0].close).toBe(50);
+DOT_READ	packages/web/src/adapters/__tests__/chartAdapter.adjusted.component.test.ts:74	it('Option 2: daily có raw_close nhưng thiếu adj_close → vẫn bỏ nến, không fallback p.close', () => {
+DOT_READ	packages/web/src/adapters/__tests__/chartAdapter.adjusted.component.test.ts:88	it('factor suy từ raw_close khi có, KHÔNG suy từ p.close', () => {
+DOT_READ	packages/web/src/adapters/__tests__/chartAdapter.adjusted.component.test.ts:99	expect(bars[0].close).toBe(5595.35);
+DOT_READ	packages/web/src/adapters/__tests__/chartAdapter.adjusted.component.test.ts:113	expect(bars[0].close).toBe(12);
+DOT_READ	packages/web/src/adapters/chartAdapter.js:46	const close = Number(intraday ? p.close : p.adj_close);
+DOT_READ	packages/web/src/adapters/chartAdapter.js:48	// Factor từ adj_factor hoặc raw_close — KHÔNG suy từ p.close.
+KWARG	packages/web/src/components/__tests__/soc-overview-stream.component.test.tsx:44	close = vi.fn();
+DOT_READ	packages/web/src/components/__tests__/soc-overview-stream.component.test.tsx:56	close: this.close,
+KWARG	packages/web/src/components/__tests__/soc-signals-stream.component.test.tsx:135	close = vi.fn();
+DOT_READ	packages/web/src/components/__tests__/soc-signals-stream.component.test.tsx:147	close: this.close,
+DOT_READ	packages/web/src/components/alert-center/DetailDrawer.tsx:93	aria-label={t("alertCenter.close")}
+DOT_READ	packages/web/src/components/dashboard/PortfolioHeatmap.js:429	const prices = data.map((p) => p.close).filter(Boolean);
+DOT_READ	packages/web/src/components/dashboard/PortfolioHeatmap.js:685	}, t("heatmap.dialog.close"))
+KWARG	packages/web/src/components/screener/__tests__/ScreenerResultsTable.component.test.tsx:83	expect(ascLinks[0].textContent).toBe("S06"); // close=1 is smallest
+KWARG	packages/web/src/components/screener/__tests__/ScreenerResultsTable.component.test.tsx:87	expect(descLinks[0].textContent).toBe("S05"); // close=30 is largest
+DOT_READ	packages/web/src/components/screener/ScreenerHistory.tsx:90	if ((row.action === "BUY" || row.action === "SELL") && row.close != null) set.add(row.symbol);
+DOT_READ	packages/web/src/components/screener/ScreenerHistory.tsx:114	map[sym] = sorted[sorted.length - 1].close;
+DOT_READ	packages/web/src/components/screener/screenerHistoryStore.ts:61	if (row.close == null) return;
+DOT_READ	packages/web/src/components/screener/screenerHistoryStore.ts:63	bySymbol.get(row.symbol)!.push({ ts: run.timestamp, close: row.close });
+DOT_READ	packages/web/src/components/screener/screenerHistoryStore.ts:71	if (row.close == null) return;
+DOT_READ	packages/web/src/components/screener/screenerHistoryStore.ts:72	const entry = row.close;
+DOT_READ	packages/web/src/components/screener/screenerHistoryStore.ts:77	exit = later ? later.close : null;
+DOT_READ	packages/web/src/components/screener/ScreenerResultsTable.tsx:510	onClick: () => setAlertForm({ symbol: row.symbol, condition: "ABOVE", price: row.close != null ? String(row.close) : "" }),
+DOT_READ	packages/web/src/components/soc/SocConfigPreviewModal.tsx:100	"aria-label": t("soc.actions.close"),
+DOT_READ	packages/web/src/components/soc/SocConfigPreviewModal.tsx:101	title: t("soc.actions.close"),
+DOT_READ	packages/web/src/components/soc/SocSchedulerBoard.tsx:366	createElement(Button, { type: "button", variant: "ghost", size: "icon", onClick: onClose, className: styles.schedulerDrawerClose, "aria-label": t("common.close", { defaultValue: "Close" }) }, "\u2715")
+KWARG	packages/web/src/components/soc/SocSignalsPanel.tsx:1933	const close = () => {
+KWARG	packages/web/src/components/soc/SocSignalsPanel.tsx:2206	const close = () => {
+DOT_READ	packages/web/src/components/ui/dialog.tsx:8	const DialogClose = DialogPrimitive.Close;
+DOT_READ	packages/web/src/components/ui/dialog.tsx:40	<DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-slate-900 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary-400 focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-slate-800 data-[state=open]:text-slate-100">
+DOT_READ	packages/web/src/components/ui/dialog.tsx:45	</DialogPrimitive.Close>
+DOT_READ	packages/web/src/components/ui/drawer.tsx:8	const DrawerClose = DialogPrimitive.Close;
+DOT_READ	packages/web/src/components/ui/drawer.tsx:48	<DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-slate-900 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary-400 focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-slate-800 data-[state=open]:text-slate-100">
+DOT_READ	packages/web/src/components/ui/drawer.tsx:53	</DialogPrimitive.Close>
+DOT_READ	packages/web/src/components/AIAdvisoryPromptConfigDrawer.js:354	t("promptConfig.close")
+DOT_READ	packages/web/src/components/AISliceE.i18n.component.test.js:66	"promptConfig.close": "Close",
+DOT_READ	packages/web/src/components/ShellToast.tsx:83	const closeBtnProps = { variant: "ghost", size: "icon", "aria-label": t("common.close", { defaultValue: "Close" }) } as const;
+DOT_READ	packages/web/src/components/VNStockChartPanel.js:377	const price = s.matched_value ?? s.value ?? s.price ?? s.close ?? null;
+KWARG	packages/web/src/hooks/sseTicket.component.test.tsx:24	close = vi.fn();
+KWARG	packages/web/src/hooks/useAlertCenterStream.component.test.tsx:26	close = vi.fn();
+DOT_READ	packages/web/src/hooks/useDataOpsStream.ts:75	if (esRef.current) { try { esRef.current.close(); } catch {} esRef.current = null; }
+DOT_READ	packages/web/src/hooks/useDataOpsStream.ts:91	if (esRef.current) { try { esRef.current.close(); } catch {} esRef.current = null; }
+DOT_READ	packages/web/src/hooks/useDataOpsStream.ts:149	if (esRef.current) { try { esRef.current.close(); } catch {} esRef.current = null; }
+DOT_READ	packages/web/src/hooks/useOverviewStream.ts:85	try { esRef.current.close(); } catch {}
+DOT_READ	packages/web/src/hooks/useOverviewStream.ts:110	try { esRef.current.close(); } catch {}
+DOT_READ	packages/web/src/hooks/useOverviewStream.ts:193	try { esRef.current.close(); } catch {}
+DOT_READ	packages/web/src/hooks/useRealtimeFeedCore.js:949	if (ws.readyState === WebSocket.OPEN) ws.close(1000);
+DOT_READ	packages/web/src/hooks/useRealtimeFeedCore.js:1036	nextWs.close(1000);
+DOT_READ	packages/web/src/hooks/useRealtimeFeedCore.js:1071	ws.close(4000, 'heartbeat_timeout');
+KWARG	packages/web/src/hooks/useSignalStream.component.test.tsx:34	close = vi.fn();
+DOT_READ	packages/web/src/hooks/useSignalStream.component.test.tsx:47	close: this.close,
+DOT_READ	packages/web/src/hooks/useSignalStream.ts:108	try { esRef.current.close(); } catch {}
+DOT_READ	packages/web/src/hooks/useSignalStream.ts:133	try { esRef.current.close(); } catch {}
+DOT_READ	packages/web/src/hooks/useSignalStream.ts:242	try { esRef.current.close(); } catch {}
+DOT_READ	packages/web/src/pages/admin/ShellMailConfigPage.tsx:425	"aria-label": t("common.close"),
+DOT_READ	packages/web/src/pages/portfolio/manage/PortfolioManageDrawer.tsx:260	<button type="button" onClick={onClose} ref={closeRef} aria-label={t("common.close", { defaultValue: "Đóng" })}>
+DOT_READ	packages/web/src/pages/portfolio/manage/PortfolioManageDrawer.tsx:541	{t("portfoliosManage.drawer.close", { defaultValue: "Đóng" })}
+DOT_READ	packages/web/src/pages/tenant-admin/TenantAdminBillingPage.tsx:201	printWindow.document.close();
+DOT_READ	packages/web/src/pages/watchlist/components/WatchlistContext.tsx:195	ch.close();
+DOT_READ	packages/web/src/pages/watchlist/components/WatchlistContext.tsx:208	return () => { try { ch?.close(); } catch {} };
+DOT_READ	packages/web/src/pages/watchlist/components/WatchlistDetailPanel.tsx:264	{ className: "watchlistPage__slideOverClose", onClick: handleClose, "aria-label": t("common.close", { defaultValue: "Đóng" }) },
+DOT_READ	packages/web/src/pages/ScreenerPage.tsx:247	close: r.close,
+DOT_READ	packages/web/src/utils/VNInvestSignalAdapter.js:17	.filter((d) => d.date && d.close != null)
+DOT_READ	packages/web/src/utils/VNInvestSignalAdapter.js:24	open: d.open != null ? Number(d.open) : Number(d.close),
+DOT_READ	packages/web/src/utils/VNInvestSignalAdapter.js:25	high: d.high != null ? Number(d.high) : Number(d.close),
+DOT_READ	packages/web/src/utils/VNInvestSignalAdapter.js:26	low: d.low != null ? Number(d.low) : Number(d.close),
+DOT_READ	packages/web/src/utils/VNInvestSignalAdapter.js:27	close: Number(d.close),

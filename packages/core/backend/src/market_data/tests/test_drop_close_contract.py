@@ -1,4 +1,4 @@
-"""Slice D contract — xoá close nhưng giữ payload key close = adj_close."""
+"""Slice D contract — xoá cột DB close; payload chỉ còn key adj_close."""
 import importlib
 import os
 from datetime import date
@@ -23,7 +23,7 @@ class DropCloseContractTests(SimpleTestCase):
         self.assertIn('raw_close', names)
         self.assertIn('adj_close', names)
 
-    def test_serializer_keeps_close_key_from_adj_close(self):
+    def test_serializer_exposes_only_adj_close(self):
         obj = SimpleNamespace(
             symbol='TPB', date=date(2022, 1, 4),
             open=Decimal('43000'), high=Decimal('43500'), low=Decimal('42000'),
@@ -33,8 +33,8 @@ class DropCloseContractTests(SimpleTestCase):
             is_adjusted=True, price_source='cafef', adj_basis='anchor_provider',
         )
         data = DailyPriceSerializer(obj).data
-        self.assertIn('close', data)
-        self.assertEqual(Decimal(str(data['close'])), Decimal('17940'))
+        self.assertNotIn('close', data)
+        self.assertEqual(Decimal(str(data['adj_close'])), Decimal('17940'))
 
     def test_legacy_close_kwarg_maps_to_raw_close(self):
         # ~20 file test DB vẫn tạo DailyPrice(close=...) — property giữ chúng chạy

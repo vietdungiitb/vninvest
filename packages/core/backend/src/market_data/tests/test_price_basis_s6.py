@@ -57,4 +57,4 @@ class BarsBasisContract(TestCase):
         self.assertEqual(bars[0]['open'], 50.0)
         self.assertEqual(bars[0]['high'], 60.0)
         self.assertEqual(bars[0]['low'], 50.0)
-        self.assertEqual(bars[0]['close'], 60.0)
+        self.assertEqual(bars[0]['adj_close'], 60.0)

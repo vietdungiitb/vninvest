@@ -164,7 +164,7 @@ class ScanCacheGuardTestCase(TestCase):
     """F-BE-06: oversized scan payloads truncate to top-N with explicit flags."""
 
     def test_small_result_not_truncated(self):
-        rows = [{"symbol": "AAA", "close": 20.0, "ai_advisory": {"ai_score_0_100": 80}}]
+        rows = [{"symbol": "AAA", "adj_close": 20.0, "ai_advisory": {"ai_score_0_100": 80}}]
         value = build_scan_cache_value(rows, 1, {})
         self.assertFalse(value["truncated"])
         self.assertNotIn("total_matched", value)
@@ -174,7 +174,7 @@ class ScanCacheGuardTestCase(TestCase):
         rows = [
             {
                 "symbol": f"S{i:04d}",
-                "close": float(i),
+                "adj_close": float(i),
                 "note": "x" * 2000,  # inflate payload past the byte cap
                 "ai_advisory": {"ai_score_0_100": i},
             }
