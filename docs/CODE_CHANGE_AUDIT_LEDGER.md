@@ -1,3 +1,10 @@
+## Entry 732: D-8 basis label theo du lieu (khong phu thuoc flag) (2026-11-29)
+
+- Agent chart-basis-label - Audit D-8 (b).
+- chartAdapter.parseBars: basis theo hasAdjMetadata (adjusted khi co metadata; mixed note khi withFactor < sorted), khong gate boi flag adjusted_display. Flag chi con tac dung loc unmapped CafeF. payload.price_basis (BE SSOT) van override.
+- Test line 24-33: priceBasis 'raw' -> 'adjusted' (gia van adj_close). 9/9 vitest xanh.
+- Quyet dinh (b): gia adjusted luon hien, nhan theo du lieu. Khong doi O/H/L scaling. Khong chay staging.
+
 ## Entry 731: D-4/D-5 verification - I-3 doc lap xac nhan, retention claim sai (2026-11-29)
 
 - Agent d4-d5-verify - read-only VPS, khong ghi.

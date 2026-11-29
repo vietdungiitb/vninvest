@@ -29,7 +29,7 @@ describe('chartAdapter — adj_close là giá hệ thống', () => {
     // close lấy từ adj_close ⇒ O/H/L phải cùng factor, kể cả flag off
     expect(bars[0].open).toBe(18044.9122804);
     expect(bars[1].close).toBe(17630);
-    expect(state.priceBasis).toBe('raw'); // nhãn vẫn do BE khai
+    expect(state.priceBasis).toBe('adjusted'); // D-8: giá lấy adj_close ⇒ nhãn adjusted dù flag off
   });
 
   it('flag on: scale O/H/L theo adj_factor, bỏ dòng thiếu adj_close', () => {

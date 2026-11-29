@@ -86,21 +86,19 @@ export function parseBars(payload, state) {
     new Date(a.timestamp ?? a.time ?? a.date).getTime()
     - new Date(b.timestamp ?? b.time ?? b.date).getTime());
 
-  // S6: never render one chart with mixed adjustment bases. If the series has
-  // any CafeF row, keep only the consistent adjusted subset; a 100% legacy
-  // series stays visible but is labelled as provider-adjusted fallback.
+  // D-8 (audit): giá luôn lấy adj_close ⇒ basis theo DỮ LIỆU, không phụ thuộc
+  // flag adjusted_display. Flag chỉ còn tác dụng lọc unmapped CafeF (dòng 79-84).
+  // Nhãn 'raw' chỉ khi không có metadata adjusted nào.
   let basis = 'raw';
   let note;
   const visible = sorted;
-  if (adjusted) {
+  if (hasAdjMetadata && sorted.length > 0) {
     const withFactor = sorted.filter(
       (p) => p.adj_factor != null && Number(p.adj_factor) > 0,
     );
-    if (sorted.length > 0) {
-      basis = 'adjusted';
-      if (withFactor.length < sorted.length) {
-        note = 'mixed_sources_partial_adjustment_basis';
-      }
+    basis = 'adjusted';
+    if (withFactor.length < sorted.length) {
+      note = 'mixed_sources_partial_adjustment_basis';
     }
   }
   // Basis do BE khai báo (SSOT) — FE không tự suy từ price_source nữa.
