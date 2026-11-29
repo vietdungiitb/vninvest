@@ -1,3 +1,11 @@
+## Entry 725: Audit doc lap Master Plan/Q2/drop-close-key — 10 quyet dinh chi dao (2026-11-29)
+
+- Agent `independent-audit` · Owner uy quyen audit/phan bien · 2 subagent doc-lap song song + tu kiem chung.
+- P0: xoa UnifiedAlert cha CASCADE UserAlertDelivery (models.py:276) ngoai snapshot 4 bang; --chain xoa ca ngay tick ngoai atomic (recover...py:76-91); warning coverage >1.05 bi clamp 1.0 (session_facts_engine.py:512-514,383-387) — chap nhan full_tick gia.
+- P1: kiem chung I-3 tu quy chieu (khong luu SQL), retention 7 ngay chi la suy luan, claim trung + sai Entry 720/721, AGENTS.md widget npm ^1.2.5 + .d.ts khong ton tai (thuc te package.json:107 tarball 0.4.7-ent).
+- Bac 2 nghi ngờ: VNStockChartPanel.js:377 la whale signal, residual close deu provider/model/alias/UI — khong consumer payload nao doc close.
+- Quyet dinh D-1..D-10 trong docs/AUDIT_INDEPENDENT_20261129.md: dung --chain, snapshot delivery, co over_coverage_detected, SQL doi chung, chung minh data gap, khoa dry-run/execute, cap nhat SSOT, A7 cho Owner, DB-test that. Khong mo PR code Master Plan trong dot nay.
+
 ## Entry 724: Handoff deploy staging + Q2 recovery toan san (DOC-ONLY, 2026-11-29)
 
 - Agent `staging-q2-handoff` · Owner uy quyen toan quyen ky thuat · dev @ 168bb9d0e.
