@@ -1,3 +1,12 @@
+## Entry 708: C3 P1/P2 — Anchor Reset & CVD Absorption/Divergence (Phase 2)
+
+- Ngày 2026-11-29 · Agent `c3-anchor-analytics` · Branch `feat/c3-anchor-analytics` (base `origin/dev 20360287a`).
+- `cvd_analytics.py` (mới): `anchor_key`/`running_by_anchor` (none|1D|1W|1M) + `compute_cvd_analytics` — luôn dùng `continuous_cvd` (anchor=none) chống false divergence, gate **per-bar** `full_tick`/coverage>=0.80, absorption & divergence theo PLAN §122-126.
+- `views.py`: validate anchor → 400 `UNSUPPORTED_ANCHOR`, cache v6/v4 đều có anchor; OHLC 1D qua **`market_data.pricing.effective_ohlc` (adj_close SSOT — Owner chốt mọi nguồn giá dùng adj_close)**; fallback 1m rollup đúng; warm-up 20 bucket + delta theo metric.
+- Fail-before `ModuleNotFoundError` → pass-after **32/32** VPS DB tạm. Re-audit 3 vòng: v1 NEED_REVISION (analytics dead-code) → v2 NEED_REVISION (N-F1..F4) → v3 **AGREE**, 0 P0/P1.
+- Reservation: khung `1h` dùng raw `IntradayBar` (model không có `adj_close` — Entry 705), N+1 query OHLC, staging probe 4 CSV TV **CHƯA CHẠY** (Q8). Không ghi staging (Q2).
+- Gates: `check-multi-agent` 0; `pre-push-gate` 36 PASS.
+
 ## Entry 707: C2 P1 — True CVD Candles & Dual-Unit (Phase 2, PR #635)
 
 - Ngày 2026-11-29 · Agent `c2-cvd-candles` · Branch `feat/c2-cvd-candles`.
