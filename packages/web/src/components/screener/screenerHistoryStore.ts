@@ -25,7 +25,24 @@ export function loadScreenerRuns(): ScreenerRunEntry[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed as ScreenerRunEntry[];
+    // One-time migration: bản history cũ lưu key `close`; contract mới chỉ
+    // dùng `adj_close`. Đọc key cũ để không mất lịch sử người dùng.
+    const migrated = (parsed as ScreenerRunEntry[]).map((run) => ({
+      ...run,
+      rows: Array.isArray(run.rows)
+        ? run.rows.map((row) => {
+          const legacy = (row as unknown as { close?: number | null }).close;
+          if (row.adj_close == null && legacy != null) {
+            return { ...row, adj_close: legacy };
+          }
+          return row;
+        })
+        : [],
+    }));
+    if (JSON.stringify(migrated) !== JSON.stringify(parsed)) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+    }
+    return migrated;
   } catch {
     return [];
   }

@@ -1,5 +1,31 @@
 import { describe, it, expect } from "vitest";
-import { buildTrades, type ScreenerRunEntry } from "../screenerHistoryStore.js";
+import { buildTrades, loadScreenerRuns, type ScreenerRunEntry } from "../screenerHistoryStore.js";
+
+describe("loadScreenerRuns migration", () => {
+  it("maps legacy `close` key to `adj_close` without losing history", () => {
+    const store = new Map<string, string>();
+    (globalThis as unknown as { localStorage: Storage }).localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+      clear: () => store.clear(),
+      key: () => null,
+      length: 0,
+    } as Storage;
+    store.set(
+      "vninvest_screener_history_v1",
+      JSON.stringify([{
+        id: "old", ruleId: 1, ruleName: "r", timestamp: 1000,
+        rows: [{ symbol: "HPG", close: 25, action: "HOLD", score: 40 }],
+      }]),
+    );
+    const runs = loadScreenerRuns();
+    expect(runs).toHaveLength(1);
+    expect(runs[0].rows[0].adj_close).toBe(25);
+    const persisted = JSON.parse(store.get("vninvest_screener_history_v1")!);
+    expect(persisted[0].rows[0].adj_close).toBe(25);
+  });
+});
 
 function entry(id: string, ts: number, rows: ScreenerRunEntry["rows"]): ScreenerRunEntry {
   return { id, ruleId: 1, ruleName: "r", timestamp: ts, rows };
