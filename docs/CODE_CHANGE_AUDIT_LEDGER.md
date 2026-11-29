@@ -1,3 +1,8 @@
+## Entry 722: Deploy + probe payload thực — key close biến mất (2026-11-29)
+
+- Deploy `PR #650` xanh. Probe với 3 dòng DailyPrice TPB thật qua `_aggregate_daily_rows`: `POINTS 3`, keys = `adj_close/adj_factor/date/high/low/open/price_source/raw_close/volume`, `HAS_CLOSE False`, `ADJ=12100.0` — AC5 đạt.
+- BE DB-test staging **CHƯA CHẠY**: `test_vninvest_core` bị giữ bởi 2 session; đã thử terminate + `DROP DATABASE ... WITH (FORCE)` nhưng vẫn lặp — lỗi môi trường, không phải assertion. 21 unit + 9 vitest + 126 FE xanh.
+- Slice hoàn tất ở lớp contract/payload; endpoint HTTP trực tiếp vẫn CHƯA CHẠY do cần tenant/PAT scope.
 ## Entry 721: Bỏ triệt để key close khỏi payload giá — B8 PASS (2026-11-29)
 
 - BE: mọi payload giá (chart/bars daily+W/M, intraday/ticker, screener, technicals, serializer) chỉ trả key `adj_close`; daily lấy đúng trường SSOT qua helper `_adj_close_of` (xử lý dict `.values()`), **không fallback `raw_close`** — Option 2 giữ nguyên; intraday lấy `bar.close` nhưng đổi tên key.

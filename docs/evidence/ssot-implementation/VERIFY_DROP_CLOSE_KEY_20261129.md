@@ -56,6 +56,23 @@ Các `DOT_READ` còn lại trong scope đều là **provider dict nội bộ** (
 
 Sau sửa: **21 unit BE passed**, 9 vitest, 126 FE component, `tsc` sạch, `pre-push-gate` 36 PASS. Auditor tự chạy lại 21 unit → PASS.
 
+## 4c. Probe staging sau deploy PR #650
+
+```
+docker exec -i -e DJANGO_DEBUG=1 -w /app/src vninvest-core-api python manage.py shell < /tmp/probepayload.py
+rows = DailyPrice.objects.filter(symbol='TPB').order_by('-date')[:3]
+points = _aggregate_daily_rows(rows, 'D')
+```
+```
+POINTS 3
+KEYS ['adj_close', 'adj_factor', 'date', 'high', 'low', 'open', 'price_source', 'raw_close', 'volume']
+HAS_CLOSE False
+ADJ 12100.0
+```
+⇒ AC5 đạt: payload daily thực có `adj_close`, **không có key `close`**.
+
+BE DB-test trên staging (`manage.py test ... --noinput`) **CHƯA CHẠY**: `test_vninvest_core` bị giữ bởi 2 session (`OperationalError: database is being accessed by other users`), đã thử `pg_terminate_backend` + `DROP DATABASE ... WITH (FORCE)` nhưng vẫn tái diễn — lỗi môi trường test DB, không phải assertion. 21 unit no-DB + 9 vitest + 126 FE vẫn xanh.
+
 ## 4. Rủi ro / cần owner lưu ý
 
 1. **Option 2 được giữ nguyên**: daily lấy đúng trường `adj_close`; dòng thiếu adj (kể cả có `raw_close`) vẫn trả `adj_close=None` → FE bỏ nến. Coordinator đã sửa tay sau B8 objection để không gắn giá raw vào key `adj_close`. Intraday là trường hợp riêng: `IntradayBar` chỉ có `close`, giá vẫn lấy `bar.close` nhưng đổi tên key.
