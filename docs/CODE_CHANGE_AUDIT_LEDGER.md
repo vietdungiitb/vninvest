@@ -1,3 +1,12 @@
+## Entry 702: C1 P1 — True CVD coverage, SR-01..SR-04 (Phase 2 doc #629)
+
+- Ngày 2026-11-29 · Agent `c1-true-coverage` · Branch `feat/c1-true-coverage` (rebase `origin/dev 6ba8f34cd`).
+- Owner Q-C1..Q-C5 chốt theo khuyến nghị (`CONSENSUS_CVD_PHASE2_20261128.md`).
+- `compute_coverage_ratio`/`classify_cvd_source`/`is_unit_mismatch` + `ref_close` normalization (100×) trong `session_facts_engine.py`; `_load_intraday_tick_values` dùng Django `make_aware`; API top-level history trung bình trên `tick_days`, single-session lấy bucket đầu, `trade_count` sum, `data_quality` map 3 trạng thái.
+- Fail-before `ImportError` → pass-after **17/17** VPS DB tạm (4 file test). Regression `market_serving` 66 test: 1 fail pre-existing (`200 != 400`) đã tái hiện trên base.
+- Re-audit 2 vòng: v1 NEED_REVISION (4 P1: SR-04 dead code, history min, quality hardcode, missing-volume fallback) → v2 **AGREE**.
+- Gates: `check-multi-agent` 0; `pre-push-gate` 36 PASS. Không migration, không ghi staging. CHƯA CHẠY: deploy/probe coverage thật trên staging.
+
 ## Entry 701: Phân tích CVD TradingView, đối chiếu staging & kế hoạch CVD Phase 2 (doc-only S0)
 
 - Ngày 2026-11-28 · Agent `cvd-tv-analysis-plan` · Branch `docs/cvd-tv-analysis-plan`.
