@@ -998,8 +998,21 @@ def _adj_close_of(row):
 
 
 def _display_adj_close(row):
-    """Giá SSOT cho payload daily — bỏ adj_close stale của legacy không có basis."""
-    return _adj_close_of(row) if _has_adjustment(row) else None
+    """Giá SSOT cho payload daily.
+
+    Chỉ chặn `adj_close` stale của dòng `vnbroker_legacy` KHÔNG có basis —
+    mọi nguồn khác có adj_close là giá hệ thống, kể cả khi chưa có adj_factor
+    (T+0 self_computed, fixture/core rows). Không fallback sang raw_close.
+    """
+    if isinstance(row, Mapping):
+        source = row.get('price_source')
+        basis = row.get('adj_basis') or ''
+    else:
+        source = getattr(row, 'price_source', None)
+        basis = getattr(row, 'adj_basis', '') or ''
+    if source == 'vnbroker_legacy' and not basis:
+        return None
+    return _adj_close_of(row)
 
 
 def _serialize_price_point(point_dt, open_price, high_price, low_price, close_price, volume,
