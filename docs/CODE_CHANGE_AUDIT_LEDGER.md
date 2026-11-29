@@ -1,3 +1,11 @@
+## Entry 720: Q2 canary recovery tren staging — 73/63/57 row ATC cu duoc don (DOC-ONLY, 2026-11-29)
+
+- Agent `q2-canary-evidence` · Branch `docs/q2-canary-evidence-1129` · Owner uy quyen quyet dinh ky thuat.
+- Snapshot 4 bang truoc ghi/xoa (bk_q2_20261129). Hotfix PR #648 bo .iterator() (pgbouncer InvalidCursorName).
+- Dry-run: VIC 73, FPT 63, VNM 57 row ATC truoc 2026-11-24. Execute canary: xoa dung so, lan 2 xoa 0 (idempotent). Khong backfill DNSE.
+- Kiểm chứng: I-3 sach (chi 1 row bien 14:30:00 thuoc CONTINUOUS theo spec), skew 14h VIC 0.4409 / FPT 0.5676 / VNM 0.5962 (<0.85, truoc do 93-95%). Coverage khong doi (0.4633/0.1153/0.2965) vi tinh theo tick shares.
+- Khong tu mo rong toan san; rollback san sang tu 4 bang snapshot. Backfill tick de nang coverage >=0.8 la ticket rieng.
+
 ## Entry 719: Baseline full BE suite — 3865 test / 60 fail / 234 err (DOC-ONLY, 2026-11-29)
 
 - Agent `fullbe-baseline-evidence` · Branch `docs/fullbe-baseline-evidence-1129` · Code `origin/dev f5b466ac1` · DB tam VPS.
