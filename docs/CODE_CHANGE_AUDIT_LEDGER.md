@@ -55,6 +55,12 @@
 - **Migration**: them `0017_merge_20261128_2159.py` do `makemigrations --merge` sinh de giai 2 leaf (0015/0016 tu agent khac); doc system-design regen 154 migration.
 - **Ledger**: don 3 conflict marker tu cac merge truoc + doi duplicate Entry 683 thanh 695.
 - **Reservation**: intraday `IntradayBar` khong co adj_close (can slice rieng); NAV value-preserving da test; khong deploy staging trong slice nay.
+## Entry 704: Mo lai slice xoa close — inventory 322 hit, plan A (raw_close) AGREE (2026-11-29)
+
+- Inventory tao bang lenh co tai hien: `CLOSE_USAGE_INVENTORY_20261129.txt`, 322 hit. PR #625 da dua duong hien thi sang adj_close, NHUNG con runtime doc `close` tai `admin.py:53`, `models.py:115`, `serializers.py:23`, `seed_qa_user_dataset.py:161` + writer/ops — khong drop big-bang.
+- Con 64.251 dong / 53 ma `adj_close=NULL` sau Entry 703. Do raw coverage: sample 2000 dong chi 297 co `CafefDailyPrice.close_raw` (~15%) ⇒ la quyet dinh basis can Owner, khong tu sửa.
+- Plan `PLAN_DROP_CLOSE_INVENTORY_20261129.md`: slice A them `raw_close` nullable + doi reader/writer/FE, **giu cot close de rollback**; B backfill raw; C Owner chot 53 ma; D moi drop. Khong lam B/C/D trong slice A.
+- B3 audit 3 vong: v1 NEED_REVISION (4 objection), v2 NEED_REVISION (1), v3 **PASS**. Chi la plan/consensus, **chua doi schema/code**.
 ## Entry 703: Apply backfill adj_close tren staging - 787.904 dong, khong violation moi (2026-11-29)
 
 - Sau PR #628 merge/deploy: `--verify-sample` PASS (`matched=30/30 within=29/30 skipped=1/10 SMA`), `--backup rows=852155`, rollback SQL in ra.
