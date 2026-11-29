@@ -143,7 +143,7 @@ def _c1_data_quality(metric: str, cvd_source: str) -> str:
     }.get(cvd_source, 'degraded')
 
 
-def _analytics_for_rows(symbol: str, window: str, rows: list[dict]) -> list[dict]:
+def _analytics_for_rows(symbol: str, window: str, rows: list[dict], metric: str = 'whale') -> list[dict]:
     """F-01: chay engine that voi OHLC tu DailyPrice/IntradayBar + warm-up 20 bucket."""
     from .cvd_analytics import compute_cvd_analytics, running_by_anchor
     from market_data.models import DailyPrice, IntradayBar
@@ -167,18 +167,35 @@ def _analytics_for_rows(symbol: str, window: str, rows: list[dict]) -> list[dict
     def _bar(ts):
         local = dj_timezone.localtime(ts)
         if window == '1D':
+            from market_data.pricing import effective_ohlc
+
             dp = DailyPrice.objects.filter(symbol=symbol, date=local.date()).first()
-            return {'open': float(dp.open or 0), 'high': float(dp.high or 0),
-                    'low': float(dp.low or 0), 'close': float(dp.close or 0)} if dp else None
+            if dp is None:
+                return None
+            # Owner chot: moi consumer phai dung adj_close SSOT qua effective_ohlc().
+            ohlc = effective_ohlc(dp)
+            if ohlc is None or any(x is None for x in ohlc):
+                return None
+            return {'open': float(ohlc[0]), 'high': float(ohlc[1]),
+                    'low': float(ohlc[2]), 'close': float(ohlc[3])}
         hour = local.replace(minute=0, second=0, microsecond=0)
         ib = IntradayBar.objects.filter(symbol=symbol, timeframe='1H', datetime=hour).first()
         if ib is None:
-            ib = IntradayBar.objects.filter(
+            # N-F3: rollup that cac bar 1m trong gio — khong lay .first().
+            minutes = list(IntradayBar.objects.filter(
                 symbol=symbol, timeframe='1m',
                 datetime__gte=hour, datetime__lt=hour + timedelta(hours=1),
-            ).order_by('datetime').first()
+            ).order_by('datetime'))
+            if not minutes:
+                return None
+            return {
+                'open': float(minutes[0].open or 0),
+                'high': max(float(m.high or 0) for m in minutes),
+                'low': min(float(m.low or 0) for m in minutes),
+                'close': float(minutes[-1].close or 0),
+            }
         return {'open': float(ib.open or 0), 'high': float(ib.high or 0),
-                'low': float(ib.low or 0), 'close': float(ib.close or 0)} if ib else None
+                'low': float(ib.low or 0), 'close': float(ib.close or 0)}
 
     # Warm-up: 20 bucket truoc do (PLAN §121), lay delta that de median co y ngha.
     first_ts = rows[0]['bucket_ts']
@@ -187,14 +204,18 @@ def _analytics_for_rows(symbol: str, window: str, rows: list[dict]) -> list[dict
     ).order_by('-bucket_ts')[:20]
     warm_rows = list(reversed(list(warm_qs.values(
         'bucket_ts', 'market_buy_value', 'market_sell_value',
-        'cvd_source', 'coverage_ratio',
+        'buy_volume', 'sell_volume', 'cvd_source', 'coverage_ratio',
     ))))
     all_rows = warm_rows + rows
-    deltas = [
-        float(r.get('delta') if 'delta' in r else
-              int(r.get('market_buy_value') or 0) - int(r.get('market_sell_value') or 0))
-        for r in all_rows
-    ]
+
+    def _delta_of(r):
+        if 'delta' in r:
+            return float(r['delta'])
+        if metric == 'market':
+            return float(int(r.get('market_buy_value') or 0) - int(r.get('market_sell_value') or 0))
+        return float(int(r.get('buy_volume') or 0) - int(r.get('sell_volume') or 0))
+
+    deltas = [_delta_of(r) for r in all_rows]
     continuous = [float(x) for x in running_by_anchor(
         [r['bucket_ts'] for r in all_rows], deltas, 'none'
     )]
@@ -204,7 +225,10 @@ def _analytics_for_rows(symbol: str, window: str, rows: list[dict]) -> list[dict
         if bar is None:
             return [{**stub, 'analytics_status': 'skipped_low_coverage'} for _ in rows]
         bars.append(bar)
-    result = compute_cvd_analytics(continuous, deltas, bars, source, coverage, window)
+    # N-F1: truyen source/coverage CUA TUNG BAR (sau warm-up) de gate dung cho moi ngay.
+    sources = [str(r.get('cvd_source') or 'whale_fallback_only') for r in all_rows]
+    coverages = [float(r.get('coverage_ratio') or 0.0) for r in all_rows]
+    result = compute_cvd_analytics(continuous, deltas, bars, sources, coverages, window)
     return result[-n:]
 
 
@@ -663,7 +687,7 @@ class SessionFactsCvdView(APIView):
             'cvd_source': b.get('cvd_source', 'whale_fallback_only'),
             'coverage_ratio': b.get('coverage_ratio', 0.0),
         } for b in buckets]
-        _analytics = _analytics_for_rows(symbol, window, _analytics_rows)
+        _analytics = _analytics_for_rows(symbol, window, _analytics_rows, metric=self._metric)
 
         latest_facts = (
             SessionFacts.objects
@@ -890,7 +914,7 @@ class SessionFactsCvdView(APIView):
         _analytics = _analytics_for_rows(symbol, window, [{
             'bucket_ts': r['_raw_ts'], 'delta': r['_delta'],
             'cvd_source': r['cvd_source'], 'coverage_ratio': r['coverage_ratio'],
-        } for r in _series])
+        } for r in _series], metric=self._metric)
         for item, analytics in zip(_series, _analytics):
             item.pop('_raw_ts', None)
             item.pop('_delta', None)

@@ -39,6 +39,20 @@ class CvdAnalyticsTests(TestCase):
         self.assertIsNone(result[-1]['absorption_signal'])
         self.assertIsNone(result[-1]['divergence_signal'])
 
+    def test_per_bar_coverage_gate(self) -> None:
+        bars = [{'open': 100 + i, 'high': 102 + i, 'low': 99 + i, 'close': 101 + i}
+                for i in range(25)]
+        result = compute_cvd_analytics(
+            continuous_cvd=[float(i) for i in range(25)],
+            deltas=[1.0] * 25, bars=bars,
+            cvd_source=['full_tick'] * 24 + ['partial_tick'],
+            coverage_ratio=[0.99] * 24 + [0.45],
+            window='1D',
+        )
+        self.assertEqual(result[23]['analytics_status'], 'active')
+        self.assertEqual(result[24]['analytics_status'], 'skipped_low_coverage')
+        self.assertIsNone(result[24]['absorption_signal'])
+
     def test_unsupported_window(self) -> None:
         bars = [{'open': 100, 'high': 102, 'low': 99, 'close': 101} for _ in range(25)]
         result = compute_cvd_analytics(
@@ -126,7 +140,7 @@ class CvdAnalyticsTests(TestCase):
         self.assertEqual(r1.status_code, r2.status_code)
         keys = [str(call[0][0]) for call in mock_set.call_args_list if 'cvd_series' in str(call[0][0])]
         self.assertTrue(keys)
-        self.assertTrue(any(':1M:' in k for k in keys))
+        self.assertTrue(all(':1M:' in k for k in keys), keys)
 
     def test_api_rejects_bad_anchor(self) -> None:
         from django.contrib.auth import get_user_model
