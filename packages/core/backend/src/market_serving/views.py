@@ -104,6 +104,44 @@ def _reconciliation_quality(symbol: str, fallback: str) -> str:
     return fallback
 
 
+def _c1_tick_days(buckets: list[dict]) -> list[dict]:
+    """PLAN §66: chi ngay CO tick duoc tinh vao top-level history."""
+    return [
+        b for b in buckets
+        if (int(b.get('trade_count') or 0) > 0
+            or int(b.get('market_buy_value') or 0) > 0
+            or int(b.get('market_sell_value') or 0) > 0
+            or int(b.get('auction_value') or 0) > 0)
+    ]
+
+
+def _c1_history_source(buckets: list[dict]) -> str:
+    days = _c1_tick_days(buckets)
+    if not days:
+        return 'whale_fallback_only'
+    return 'full_tick' if all(
+        b.get('cvd_source', 'whale_fallback_only') == 'full_tick' for b in days
+    ) else 'partial_tick'
+
+
+def _c1_history_coverage(buckets: list[dict]) -> float:
+    days = _c1_tick_days(buckets)
+    if not days:
+        return 0.0
+    return round(sum(float(b.get('coverage_ratio') or 0.0) for b in days) / len(days), 4)
+
+
+def _c1_data_quality(metric: str, cvd_source: str) -> str:
+    """PLAN §57-61: 3 trang thai API, tuong thich S6 (verified/degraded)."""
+    if metric == 'whale':
+        return 'derived_from_whale_alerts'
+    return {
+        'full_tick': 'verified',
+        'partial_tick': 'partial_tick',
+        'whale_fallback_only': 'degraded',
+    }.get(cvd_source, 'degraded')
+
+
 def _get_materialized_session_fact_buckets(facts: SessionFacts, window: str) -> list[dict]:
     return list(
         SessionFactsBucket.objects
@@ -553,17 +591,14 @@ class SessionFactsCvdView(APIView):
             'unit': 'vnd',
             'metric': self._metric,
             'source': 'market_tick_aggregate' if self._metric == 'market' else 'whale_aggregate',
-            'data_quality': _reconciliation_quality(
-                symbol, 'verified' if self._metric == 'market' else 'derived_from_whale_alerts'
-            ),
-            'cvd_source': (
-                buckets[0].get('cvd_source', 'whale_fallback_only') if buckets
-                else 'whale_fallback_only'
-            ),
-            'coverage_ratio': buckets[0].get('coverage_ratio', 0.0) if buckets else 0.0,
+            # PLAN §64-68: history tinh TRUNG BINH tren cac ngay CO TICK, khong ke
+            # ngay whale_fallback_only do chinh ta fill tu DailyPrice.
+            'data_quality': _c1_data_quality(self._metric, _c1_history_source(buckets)),
+            'cvd_source': _c1_history_source(buckets),
+            'coverage_ratio': _c1_history_coverage(buckets),
             'revision': revision,
             'updated_at': dj_timezone.localtime(revision_dt).isoformat() if revision_dt is not None else None,
-            'trade_count': (buckets[0].get('trade_count') or None) if buckets else None,
+            'trade_count': sum(int(b.get('trade_count') or 0) for b in buckets) or None,
             'coverage_from': coverage_from.isoformat(),
             'cvd_series': [
                 {
@@ -697,14 +732,16 @@ class SessionFactsCvdView(APIView):
             'unit': 'vnd',
             'metric': self._metric,
             'source': 'market_tick_aggregate' if self._metric == 'market' else 'whale_aggregate',
-            'data_quality': _reconciliation_quality(
-                symbol, 'verified' if self._metric == 'market' else 'derived_from_whale_alerts'
-            ),
-            'coverage_ratio': bucket_rows[0].get('coverage_ratio', 0.0) if bucket_rows else 0.0,
+            # PLAN §69: single-session — moi bucket cung 1 phien chia se source/coverage.
             'cvd_source': bucket_rows[0].get('cvd_source', 'whale_fallback_only') if bucket_rows else 'whale_fallback_only',
+            'coverage_ratio': float(bucket_rows[0].get('coverage_ratio') or 0.0) if bucket_rows else 0.0,
+            'data_quality': _c1_data_quality(
+                self._metric,
+                bucket_rows[0].get('cvd_source', 'whale_fallback_only') if bucket_rows else 'whale_fallback_only',
+            ),
             'revision': revision,
             'updated_at': dj_timezone.localtime(facts.computed_at).isoformat(),
-            'trade_count': bucket_rows[0].get('trade_count') if bucket_rows else None,
+            'trade_count': sum(int(b.get('trade_count') or 0) for b in bucket_rows) or None,
             'cvd_series': [
                 {
                     'bucket_ts': dj_timezone.localtime(bucket_row['bucket_ts']).isoformat(),
