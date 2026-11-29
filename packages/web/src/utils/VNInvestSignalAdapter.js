@@ -72,10 +72,23 @@ export function mapToCvdSeries(cvdSeries) {
     .filter((pt) => pt.bucket_ts != null)
     .map((pt) => ({
       bucket_ts: String(pt.bucket_ts),
-      buy_value: Number(pt.buy_value || 0),
-      sell_value: Number(pt.sell_value || 0),
-      cvd: Number(pt.cvd || 0),
-      cumulative_cvd: Number(pt.cumulative_cvd || pt.cvd || 0),
+      buy_value: Number(pt.buy_value ?? pt.buy_volume ?? 0),
+      sell_value: Number(pt.sell_value ?? pt.sell_volume ?? 0),
+      cvd: Number(pt.cvd ?? pt.delta ?? 0),
+      delta: Number(pt.delta ?? 0),
+      cumulative_cvd: Number(pt.cumulative_cvd ?? pt.cvd ?? 0),
+      buy_shares: pt.buy_shares == null ? null : Number(pt.buy_shares),
+      sell_shares: pt.sell_shares == null ? null : Number(pt.sell_shares),
+      cvd_open: pt.cvd_open == null ? null : Number(pt.cvd_open),
+      cvd_high: pt.cvd_high == null ? null : Number(pt.cvd_high),
+      cvd_low: pt.cvd_low == null ? null : Number(pt.cvd_low),
+      cvd_close: pt.cvd_close == null ? null : Number(pt.cvd_close),
+      cvd_ohlc_exact: Boolean(pt.cvd_ohlc_exact),
+      cvd_source: pt.cvd_source ?? null,
+      coverage_ratio: pt.coverage_ratio == null ? null : Number(pt.coverage_ratio),
+      trade_count: pt.trade_count == null ? null : Number(pt.trade_count),
+      absorption_signal: pt.absorption_signal ?? null,
+      divergence_signal: pt.divergence_signal ?? null,
     }));
 }
 

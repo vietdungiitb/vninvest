@@ -6,6 +6,8 @@ import { useParams } from "react-router-dom";
 import { useStockDetailPageModel } from "../features/stock-detail/hooks/useStockDetailPageModel.js";
 import { createCoreApiAdapter } from "../adapters/coreApiAdapter.js";
 import { useI18n } from "../context/LangContext.js";
+import { formatCvdTrustBadge } from "../utils/cvdTrustBadge.js";
+import { resolveChartOrderFlowData } from "../utils/cvdChartData.js";
 
 // T2.1: singleton adapter (F-15)
 let _pageCachedAdapter: any = null;
@@ -121,6 +123,11 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
     whaleFeed,
     whaleFeedMeta,
     darkMoneyData,
+    cvdMetric,
+    setCvdMetric,
+    cvdAnchor,
+    setCvdAnchor,
+    marketCvdDaily,
     loadMoreWhaleFeed,
     news,
     financials,
@@ -160,10 +167,13 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
   }, [isDailyOrWeeklyChart, darkMoneyData, whaleFeed]);
 
   const chartOrderFlowData = useMemo(() => {
-    if (!isDailyOrWeeklyChart || !darkMoneyData?.cvd_series) return orderFlowData;
-    const base = orderFlowData ? { ...orderFlowData } : {};
-    base.cvd_series = darkMoneyData.cvd_series;
-    base._cvd_source = "dark-money-daily";
+    const resolved = resolveChartOrderFlowData({
+      isDailyOrWeeklyChart, cvdMetric, activeTimeframe,
+      marketCvdDaily, darkMoneyData, orderFlowData,
+    });
+    const base = resolved.data ? { ...resolved.data } : {};
+    // R2: giu nguyen hanh vi intraday — khong them dark_flow* tu darkMoneyData.
+    if (resolved.source === "market" || resolved.source === "intraday") return base;
     const latestDarkFlow = Array.isArray(darkMoneyData?.dark_flow_series)
       ? darkMoneyData.dark_flow_series[darkMoneyData.dark_flow_series.length - 1]
       : null;
@@ -181,7 +191,7 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
       base.dark_flow_strength = df.strength;
     }
     return base;
-  }, [isDailyOrWeeklyChart, darkMoneyData, orderFlowData]);
+  }, [isDailyOrWeeklyChart, darkMoneyData, orderFlowData, cvdMetric, marketCvdDaily, activeTimeframe]);
 
   // S6: Load watchlists, resolve default, sync isWatched state.
   useEffect(() => {
@@ -335,6 +345,20 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
         onVisibleRangeChange: handleVisibleRangeChange,
         onSessionChange: handleSessionChange,
         orderFlowData: chartOrderFlowData,
+        cvdMetric,
+        cvdAnchor,
+        onCvdMetricChange: setCvdMetric,
+        onCvdAnchorChange: setCvdAnchor,
+        cvdTrustBadge: (() => {
+          const tf = String(activeTimeframe || "").toLowerCase();
+          if ((tf === "w" || tf === "1w") && cvdMetric === "market") {
+            return t("stockDetail.cvdWeeklyUnsupported");
+          }
+          if (cvdMetric !== "market") return t("stockDetail.cvdWhale");
+          const source = chartOrderFlowData?._cvd_source;
+          if (!source || source === "dark-money-daily") return t("stockDetail.cvdWhale");
+          return formatCvdTrustBadge(source, chartOrderFlowData?._cvd_coverage, t);
+        })(),
         whaleSignals: chartWhaleSignals,
         workspaceId: `stock-${symbol}`,
         // P34.4-staging: license offline (vni1.*) do Owner cap theo tenant qua
