@@ -138,7 +138,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=9.9,
             close=10.2,
             volume=42000,
-            source='core',
+            source='core', price_source='core',
         )
 
         response = self.client.get('/core/v1/stock-management/stocks/ZZZ/overview/')
@@ -161,7 +161,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.40,
             close=17.90,
             volume=11111,
-            source='core',
+            source='core', price_source='core',
         )
         DailyPrice.objects.create(
             symbol='TPB',
@@ -171,7 +171,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.95,
             close=18.25,
             volume=123456,
-            source='core',
+            source='core', price_source='core',
         )
 
         response = self.client.get('/core/v1/stock-management/stocks/TPB/overview/')
@@ -202,7 +202,7 @@ class StockManagementNativeApiTestCase(TestCase):
             close=18.0,
             adj_close=18.0,
             volume=9500,
-            source='core',
+            source='core', price_source='core',
         )
         DailyPrice.objects.create(
             symbol='TPB',
@@ -213,7 +213,7 @@ class StockManagementNativeApiTestCase(TestCase):
             close=18.3,
             adj_close=18.3,
             volume=11000,
-            source='core',
+            source='core', price_source='core',
         )
 
         response = self.client.get('/core/v1/stock-management/stocks/TPB/overview/')
@@ -246,7 +246,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.95,
             close=18.20,
             volume=10000,
-            source='core',
+            source='core', price_source='core',
         )
         IntradayBar.objects.create(
             symbol='TPB',
@@ -257,7 +257,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=18.10,
             close=18.40,
             volume=12000,
-            source='core',
+            source='core', price_source='core',
         )
 
         response = self.client.get('/core/v1/stock-management/stocks/TPB/chart/?timeframe=1H&days=5')
@@ -279,7 +279,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.95,
             close=18.05,
             volume=5000,
-            source='core',
+            source='core', price_source='core',
         )
 
         response = self.client.get('/core/v1/stock-management/stocks/TPB/chart/?timeframe=30m&days=2')
@@ -296,7 +296,7 @@ class StockManagementNativeApiTestCase(TestCase):
         DailyPrice.objects.create(
             symbol='TPB', date=timezone.localdate(),
             open=Decimal('18000'), high=Decimal('18300'), low=Decimal('17800'),
-            close=Decimal('18200'), adj_close=Decimal('18200'), volume=1000, source='core',
+            close=Decimal('18200'), adj_close=Decimal('18200'), volume=1000, source='core', price_source='core',
         )
         response = self.client.get(
             '/core/v1/stock-management/stocks/TPB/dark-money-history/'
@@ -317,7 +317,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.90,
             close=18.20,
             volume=15000,
-            source='core',
+            source='core', price_source='core',
         )
         UnifiedAlert.objects.create(
             alert_type=UnifiedAlert.AlertTypeChoices.DARK_FLOW,
@@ -361,7 +361,7 @@ class StockManagementNativeApiTestCase(TestCase):
             close=18.0,
             adj_close=18.0,
             volume=9500,
-            source='core',
+            source='core', price_source='core',
         )
         DailyPrice.objects.create(
             symbol='TPB',
@@ -372,7 +372,7 @@ class StockManagementNativeApiTestCase(TestCase):
             close=18.3,
             adj_close=18.3,
             volume=11000,
-            source='core',
+            source='core', price_source='core',
         )
 
         response = self.client.get('/core/v1/stock-management/stocks/TPB/chart/?timeframe=D&days=30')
@@ -395,7 +395,7 @@ class StockManagementNativeApiTestCase(TestCase):
             close=43.9,
             adj_close=43.9,
             volume=9000,
-            source='core',
+            source='core', price_source='core',
         )
 
         response = self.client.get('/core/v1/stock-management/stocks/VGC/chart/?timeframe=D&days=30')
@@ -430,7 +430,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.40,
             close=17.90,
             volume=11111,
-            source='core',
+            source='core', price_source='core',
         )
         DailyPrice.objects.create(
             symbol='TPB',
@@ -440,7 +440,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.95,
             close=18.25,
             volume=123456,
-            source='core',
+            source='core', price_source='core',
         )
 
         native_response = self.client.get('/core/v1/stock-management/stocks/TPB/overview/')
@@ -463,7 +463,7 @@ class StockManagementNativeApiTestCase(TestCase):
             close=18.0,
             adj_close=18.0,
             volume=9500,
-            source='core',
+            source='core', price_source='core',
         )
         DailyPrice.objects.create(
             symbol='TPB',
@@ -474,7 +474,7 @@ class StockManagementNativeApiTestCase(TestCase):
             close=18.3,
             adj_close=18.3,
             volume=11000,
-            source='core',
+            source='core', price_source='core',
         )
 
         native_response = self.client.get('/core/v1/stock-management/stocks/TPB/chart/?timeframe=D&days=30')
@@ -497,7 +497,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.90,
             close=18.20,
             volume=15000,
-            source='core',
+            source='core', price_source='core',
         )
         UnifiedAlert.objects.create(
             alert_type=UnifiedAlert.AlertTypeChoices.DARK_FLOW,
@@ -546,7 +546,7 @@ class StockManagementNativeApiTestCase(TestCase):
             price=18.2,
             volume=100,
             side=IntradayTick.SideChoices.BUY,
-            source='core',
+            source='core', price_source='core',
         )
 
         native_response = self.client.get('/core/v1/stock-management/stocks/TPB/order-flow/?window=30m&limit=10')
@@ -604,7 +604,7 @@ class StockManagementNativeApiTestCase(TestCase):
                 low=close_price - 0.25,
                 close=close_price, adj_close=close_price,
                 volume=10000 + (offset * 150),
-                source='core',
+                source='core', price_source='core',
             )
 
         response = self.client.get('/core/v1/stock-management/technicals/bulk/?symbols=TPB,FPT')
@@ -646,7 +646,7 @@ class StockManagementNativeApiTestCase(TestCase):
                 low=close_price - 0.25,
                 close=close_price, adj_close=close_price,
                 volume=10000 + (offset * 150),
-                source='core',
+                source='core', price_source='core',
             )
 
         response = self.client.get('/core/v1/market-data/technicals/bulk/?symbols=TPB')
@@ -701,7 +701,7 @@ class StockManagementNativeApiTestCase(TestCase):
             price=18.2,
             volume=100,
             side=IntradayTick.SideChoices.BUY,
-            source='core',
+            source='core', price_source='core',
         )
         IntradayTick.objects.create(
             symbol='TPB',
@@ -709,7 +709,7 @@ class StockManagementNativeApiTestCase(TestCase):
             price=18.21,
             volume=1200,
             side=IntradayTick.SideChoices.SELL,
-            source='core',
+            source='core', price_source='core',
         )
         IntradayTick.objects.create(
             symbol='TPB',
@@ -717,7 +717,7 @@ class StockManagementNativeApiTestCase(TestCase):
             price=18.22,
             volume=5200,
             side=IntradayTick.SideChoices.BUY,
-            source='core',
+            source='core', price_source='core',
         )
 
         response = self.client.get('/core/v1/stock-management/stocks/TPB/order-flow/?window=30m&limit=10')
@@ -1285,7 +1285,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.40,
             close=17.90,
             volume=11111,
-            source='core',
+            source='core', price_source='core',
         )
         DailyPrice.objects.create(
             symbol='TPB',
@@ -1295,7 +1295,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.95,
             close=18.25,
             volume=123456,
-            source='core',
+            source='core', price_source='core',
         )
 
         create_response = self.client.post(
@@ -1375,7 +1375,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.40,
             close=17.90,
             volume=11111,
-            source='core',
+            source='core', price_source='core',
         )
         DailyPrice.objects.create(
             symbol='TPB',
@@ -1385,7 +1385,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.95,
             close=18.25,
             volume=123456,
-            source='core',
+            source='core', price_source='core',
         )
 
         native_response = self.client.get('/core/v1/stock-management/tracked-symbols/')
@@ -1515,7 +1515,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.40,
             close=17.90,
             volume=11111,
-            source='core',
+            source='core', price_source='core',
         )
         DailyPrice.objects.create(
             symbol='TPB',
@@ -1525,7 +1525,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.95,
             close=18.25,
             volume=123456,
-            source='core',
+            source='core', price_source='core',
         )
 
         native_response = self.client.get('/core/v1/stock-management/groups/')
@@ -1604,7 +1604,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.40,
             close=17.90,
             volume=11111,
-            source='core',
+            source='core', price_source='core',
         )
         DailyPrice.objects.create(
             symbol='TPB',
@@ -1614,7 +1614,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.95,
             close=18.25,
             volume=123456,
-            source='core',
+            source='core', price_source='core',
         )
 
         create_response = self.client.post(
@@ -1669,7 +1669,7 @@ class StockManagementNativeApiTestCase(TestCase):
             close=43.9,
             adj_close=43.9,
             volume=9000,
-            source='core',
+            source='core', price_source='core',
         )
 
         response = self.client.post(
@@ -1696,7 +1696,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=99500,
             close=100000,
             volume=8800,
-            source='core',
+            source='core', price_source='core',
         )
         DailyPrice.objects.create(
             symbol='FPT',
@@ -1706,7 +1706,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=99800,
             close=101000,
             volume=9600,
-            source='core',
+            source='core', price_source='core',
         )
 
         create_response = self.client.post(
@@ -1774,7 +1774,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=99500,
             close=100000,
             volume=8800,
-            source='core',
+            source='core', price_source='core',
         )
         DailyPrice.objects.create(
             symbol='FPT',
@@ -1784,7 +1784,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=99800,
             close=101000,
             volume=9600,
-            source='core',
+            source='core', price_source='core',
         )
 
         create_response = self.client.post(

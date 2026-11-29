@@ -43,7 +43,7 @@ def _make_daily_row(symbol, d, o=10.0, h=10.5, lo=9.9, c=10.2, vol=1000):
         close=c,
         adj_close=c,
         volume=vol,
-        source='core',
+        source='core', price_source='core',
     )
 
 
