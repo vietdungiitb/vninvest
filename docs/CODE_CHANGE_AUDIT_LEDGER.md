@@ -47,6 +47,14 @@
 - **Migration**: them `0017_merge_20261128_2159.py` do `makemigrations --merge` sinh de giai 2 leaf (0015/0016 tu agent khac); doc system-design regen 154 migration.
 - **Ledger**: don 3 conflict marker tu cac merge truoc + doi duplicate Entry 683 thanh 695.
 - **Reservation**: intraday `IntradayBar` khong co adj_close (can slice rieng); NAV value-preserving da test; khong deploy staging trong slice nay.
+## Entry 700: Backfill adj_close cho vnbroker_legacy — code xong, apply CHUA CHAY (2026-11-29)
+
+- Owner chot pham vi: chi 852.155 dong `vnbroker_legacy` co `adj_close=NULL`; 77.264 dong `unmapped_cafef` giu NULL (raw, khong dan nhan adjusted). Khong drop/rename cot `close`.
+- Oracle doc lap: provider VCI (10 ma x 3 ngay: matched 30/30, within 29/30, SMA truot 1/10 = 10% khong vuot nguong halt); `CafefDailyPrice.close_adjusted` khong co cung ngay nen chi lam control tieu cuc. Bằng chứng `LEGACY_ADJUSTED_ORACLE_20261129.md`.
+- Code: command `backfill_adj_close_legacy.py` (dry-run mac dinh / backup / verify-sample / apply / rollback-sql), `pricing.PRICE_AUDIT_VALUE_FIELDS` them `adj_basis`, `cafef/integrity.py` mien `residual_adjusted_legacy` + `mixed_basis_symbol` dung cho `adj_basis='vnbroker_legacy_relabel'` (van mark basis khac).
+- Gate: fail-before ModuleNotFoundError -> 16 passed (7 la call_command), full 51 passed, py_compile OK, makemigrations --check OK, pre-push-gate 36 PASS.
+- Staging: deploy retry sau migration 0016 -> verify xanh (13 container, health 2xx, 0 restart); BE DB-test `test_m5b_nav_adjusted` 3/3 OK qua `core-db:5432`. Baseline integrity full-scan `ok=false` voi 4 loai violation cu => gate la counts khong tang.
+- **CHUA CHAY**: verify-sample / backup / apply tren staging (code chua merge/deploy). Evidence: `BACKFILL_IMPLEMENTATION_EVIDENCE_20261129.md`.
 ## Entry 699: S3 P0 REQ-BE-M03+G-2 — idempotency IntradayTick (bản rebase)
 
 - Ngày 2026-11-28 · Agent `m03-tick-dedup` · Branch `feat/m03-tick-dedup` (rebase `origin/dev 4959c58a7`).

@@ -28,6 +28,7 @@ DAILY_PRICE_VALUE_FIELDS = (
 # Tập tối thiểu cho audit integrity (giữ nguyên shape dict đầu ra).
 PRICE_AUDIT_VALUE_FIELDS = (
     'symbol', 'date', 'price_source', 'close', 'adj_close', 'adj_factor',
+    'adj_basis',
 )
 
 
