@@ -1,3 +1,12 @@
+## Entry 712: C4 P2 — FE dual-mode Whale/Market CVD, anchor & trust badge (Phase 2 cuối)
+
+- Ngày 2026-11-29 · Agent `c4-fe-wiring` · Branch `feat/c4-fe-wiring` (rebase `origin/dev 36dce2ba2`).
+- `mapToCvdSeries` forward 13 field C2/C3; `getSessionFactsCvd` giữ trailing slash + forward metric/anchor/period.
+- `cvdTrustBadge.js` + `cvdChartData.js` (mới, thuần, i18n `t`): badge % coverage thật, **không claim 100% giả**; `1D+market` dùng API Market CVD, `1W+market` giữ Whale CVD + nhãn minh bạch (Plan §151, Rule 15). `enableCVD=false` mặc định (Q-C4).
+- Fail-before import/URL/badge → pass-after Vitest **5/5**; re-audit 2 vòng: v1 NEED_REVISION (F1 nhãn 1W, F2 util, F3 test) → v2 **AGREE**; R1/R2/R4 đã đóng.
+- Gates: `pre-push-gate` 36 PASS/0 FAIL (tsc + i18n scope PASS), `check-multi-agent` 0. Không deny-list, không staging write.
+- Reservation: E2E browser staging trên 4 CSV TV **CHƯA CHẠY** (Q8); khung 1h dùng raw IntradayBar (Entry 705).
+
 ## Entry 711: Re-scan integrity sau deploy fix — factor mismatch về baseline (2026-11-29)
 
 - Sau PR #638 deploy staging xanh, `check_price_integrity --json` full-scan: `factor_close_mismatch=10406` (**bằng baseline**, không còn 155.742 giả); `residual_adjusted_legacy=5137`, `orphan_adjustment=0`, `coverage_below_min=0`.
