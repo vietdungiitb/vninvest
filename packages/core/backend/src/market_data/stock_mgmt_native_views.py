@@ -402,7 +402,7 @@ def _to_float(value):
 _BULK_TECHNICALS_CACHE_TTL_S = 300
 # Slice bỏ key close: payload technicals đổi từ `close` sang `adj_close` —
 # bump version để không trả lại entry cache cũ (rsi=None) từ contract trước.
-_BULK_TECHNICALS_CACHE_VERSION = 'v2'
+_BULK_TECHNICALS_CACHE_VERSION = 'v3'
 
 
 def _bulk_technicals_cache_key(symbols, day):
