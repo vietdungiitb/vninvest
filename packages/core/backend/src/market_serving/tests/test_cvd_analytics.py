@@ -99,8 +99,9 @@ class CvdAnalyticsTests(TestCase):
             r1 = client.get('/core/v1/session-facts/VIC/cvd/?window=1h&anchor=1M')
             r2 = client.get('/core/v1/session-facts/VIC/cvd/?window=1h&anchor=1m')
         self.assertEqual(r1.status_code, r2.status_code)
-        self.assertTrue(mock_set.called)
-        self.assertIn(':1M:', str(mock_set.call_args[0][0]))
+        keys = [str(call[0][0]) for call in mock_set.call_args_list if 'cvd_series' in str(call[0][0])]
+        self.assertTrue(keys)
+        self.assertTrue(any(':1M:' in k for k in keys))
 
     def test_api_rejects_bad_anchor(self) -> None:
         from django.contrib.auth import get_user_model
