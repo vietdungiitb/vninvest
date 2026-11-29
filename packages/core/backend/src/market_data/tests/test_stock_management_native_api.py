@@ -663,7 +663,8 @@ class StockManagementNativeApiTestCase(TestCase):
                 source='core', price_source='core',
             )
 
-        response = self.client.get('/core/v1/market-data/technicals/bulk/?symbols=TPB')
+        with patch.object(StockManagementTechnicalsView, 'dispatch', _same_thread_dispatch):
+            response = self.client.get('/core/v1/market-data/technicals/bulk/?symbols=TPB')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         payload = unwrapped_json(response)
