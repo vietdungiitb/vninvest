@@ -15,7 +15,7 @@ from typing import Any, Iterable
 
 from django.db.models import Q
 
-from market_data.pricing import PRICE_AUDIT_VALUE_FIELDS, rebase_base_close
+from market_data.pricing import PRICE_AUDIT_VALUE_FIELDS
 
 TOLERANCE = Decimal('0.005')
 MIN_FACTOR = Decimal('0.01')
@@ -89,8 +89,11 @@ def audit_rows(rows: Iterable[dict], min_coverage: Decimal | None = None) -> dic
     for row in rows:
         source = str(row.get('price_source') or '').lower()
         symbol = str(row.get('symbol') or '')
-        # adj_close là giá SSOT; base_close chỉ dùng để đối chiếu hệ số.
-        base_close = rebase_base_close(row)
+        # adj_factor được định nghĩa là adj_close/close (xem models.py). Dùng
+        # CHÍNH `close` làm mẫu số — raw_close là tham chiếu CafeF, không được
+        # thay vào (Entry 708). `rebase_base_close` là helper cho hệ số sự kiện,
+        # khác mục đích với phép đối chiếu này.
+        base_close = _dec(row.get('close'))
         adj_close = _dec(row.get('adj_close'))
         factor = _dec(row.get('adj_factor'))
         has_adj = adj_close is not None
