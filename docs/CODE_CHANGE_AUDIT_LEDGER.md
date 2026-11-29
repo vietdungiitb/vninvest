@@ -1,9 +1,17 @@
-## Entry 709: Slice B apply staging + sửa integrity factor denominator (2026-11-29)
+## Entry 710: Slice B apply staging + sửa integrity factor denominator (2026-11-29)
 
 - Apply `backfill_raw_close --apply`: **2.111.930 dòng**, khớp backup; 100 mẫu so `CafefDailyPrice.close_raw` = 0 mismatch; 53 mãLegacy giữ NULL đúng Option 2 (86/100 mẫu `effective_close=None`, 14 có raw).
 - Full-scan sau apply: `factor_close_mismatch` tăng 10.406 → 155.742. Root cause: `rebase_base_close` slice A ưu tiên `raw_close`, trong khi `adj_factor = adj_close/close` — integrity dùng nhầm mẫu số (134.370 dòng relabel + 21.614 dòng anchor). Sửa `cafef/integrity.py` dùng `close`; test fail-before `test_factor_check_uses_close_not_raw_close` đỏ→xanh.
 - Tổng gate: **69 BE + 8 FE passed**; pre-push-gate 36 PASS. CHƯA CHẠY: re-scan full-scan trên staging sau deploy fix.
 - `unmapped_with_adjustment` 2238→2955, `mixed_basis_symbol` 109→110 là drift từ writer slice khác — slice A/B không đổi `adj_close` nhóm này; phải làm rõ sau re-scan.
+## Entry 709: C3 P1/P2 — Anchor Reset & CVD Absorption/Divergence (Phase 2, PR #637)
+
+- Ngày 2026-11-29 · Agent `c3-anchor-analytics` · Branch `feat/c3-anchor-analytics`.
+- `cvd_analytics.py` (mới): anchor none|1D|1W|1M, `compute_cvd_analytics` dùng `continuous_cvd` (anchor=none) chống false divergence, gate per-bar full_tick/coverage>=0.80, absorption & divergence theo PLAN §122-126.
+- `views.py`: validation anchor → 400, cache v6/v4 có anchor, OHLC 1D qua `effective_ohlc` (**adj_close SSOT** theo Owner), fallback 1m rollup, warm-up 20 bucket + delta theo metric.
+- Fail-before `ModuleNotFoundError` → pass-after **32/32** VPS DB tạm. Re-audit 3 vòng → **AGREE**, 0 P0/P1.
+- Reservation: khung 1h dùng raw IntradayBar (không có adj_close — Entry 705), N+1 query OHLC, staging probe 4 CSV TV CHƯA CHẠY (Q8). Không ghi staging (Q2). Gates: check-multi-agent 0, pre-push 36 PASS.
+
 ## Entry 708: Slice A+B — raw_close nullable + fail-closed fallback + FE bỏ nhánh raw (2026-11-29)
 
 - Theo Entry 706 (Option 2): khong fetch provider cho 53 ma; giu `adj_close=NULL`, KHONG fallback sang `close`.
