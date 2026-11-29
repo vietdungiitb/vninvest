@@ -1,3 +1,8 @@
+## Entry 711: Re-scan integrity sau deploy fix — factor mismatch về baseline (2026-11-29)
+
+- Sau PR #638 deploy staging xanh, `check_price_integrity --json` full-scan: `factor_close_mismatch=10406` (**bằng baseline**, không còn 155.742 giả); `residual_adjusted_legacy=5137`, `orphan_adjustment=0`, `coverage_below_min=0`.
+- `unmapped_with_adjustment` 2238→2955 (+717) và `mixed_basis_symbol` 109→110 (+1) — slice A/B không ghi `adj_close` nhóm này; ghi reservation drift từ writer slice khác, không tự sửa ngoài scope.
+- Slice A+B + fix integrity hoàn tất; cột `close` vẫn giữ để rollback. Evidence: `SLICE_A_B_EVIDENCE_20261129.md`.
 ## Entry 710: Slice B apply staging + sửa integrity factor denominator (2026-11-29)
 
 - Apply `backfill_raw_close --apply`: **2.111.930 dòng**, khớp backup; 100 mẫu so `CafefDailyPrice.close_raw` = 0 mismatch; 53 mãLegacy giữ NULL đúng Option 2 (86/100 mẫu `effective_close=None`, 14 có raw).
