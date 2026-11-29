@@ -20,6 +20,11 @@
 - Ledger: them LF giua Entry 721 va 720 (gate quet ^## Entry).
 - Khong code, khong build impact. Gate 36 PASS.
 
+## Entry 731: Hoàn tất dọn key close — localStorage history + DB-test 102/103 (2026-11-29)
+
+- FE `screenerHistoryStore.ts`: one-time migrate row `close` → `adj_close` khi đọc `vninvest_screener_history_v1`, ghi lại storage; test `loadScreenerRuns migration` 5/5 + `tsc --noEmit` sạch.
+- BE DB-test staging với DB riêng `vninvest_core_keytest`: **102/103 OK**. 1 test `test_stock_management_technicals_bulk_returns_compatible_technical_payload` vẫn fail (`rsi_14=None`): debug có 60 rows, cache đã clear, nhưng view trả `date=None, stale=True` ⇒ `history_rows` rỗng. **Root cause CHƯA XÁC MINH** — không đoán, không báo PASS.
+- Các fix trung gian đã merge: Entry 725-728 (fixture/cache/display), PR #658/#659/#660/#661/#663/#664/#665/#667.
 ## Entry 730: D-3 over_coverage_detected - co fail-closed + migration 0010 (2026-11-29)
 
 - Agent c3-over-coverage - Audit D-3.
@@ -67,7 +72,7 @@
 
 - Re-run 103 DB-test staging (DB riêng `vninvest_core_keytest`) vẫn 5 fail: `_display_adj_close` dùng `_has_adjustment` nên yêu cầu `adj_factor`, trong khi fixture/core rows chỉ có `adj_close`.
 - Sửa: chỉ chặn `vnbroker_legacy` KHÔNG có `adj_basis` (adj_close stale); mọi nguồn khác có adj_close là giá hệ thống dù thiếu factor. 20 unit local xanh. CHƯA CHẠY: re-run 103 DB-test sau deploy.
-## Entry 726: Sửa 5 expectation DB-test sau bỏ key close (2026-11-29)
+## Entry 732: Sửa 5 expectation DB-test sau bỏ key close (2026-11-29)
 
 - Chạy 103 DB-test trên staging với DB riêng `vninvest_core_keytest` (tránh `test_vninvest_core` bị agent khác giữ): **5 failures**, đều là expectation cũ:
   - `test_stock_management_native_api`: fixture thiếu `adj_close` (dark-money daily, technicals bulk) → candles/rsi rỗng.
