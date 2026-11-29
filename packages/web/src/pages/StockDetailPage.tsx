@@ -172,7 +172,8 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
       marketCvdDaily, darkMoneyData, orderFlowData,
     });
     const base = resolved.data ? { ...resolved.data } : {};
-    if (resolved.source === "market") return base;
+    // R2: giu nguyen hanh vi intraday — khong them dark_flow* tu darkMoneyData.
+    if (resolved.source === "market" || resolved.source === "intraday") return base;
     const latestDarkFlow = Array.isArray(darkMoneyData?.dark_flow_series)
       ? darkMoneyData.dark_flow_series[darkMoneyData.dark_flow_series.length - 1]
       : null;
@@ -349,7 +350,8 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
         onCvdMetricChange: setCvdMetric,
         onCvdAnchorChange: setCvdAnchor,
         cvdTrustBadge: (() => {
-          if (String(activeTimeframe).toLowerCase() === "w" && cvdMetric === "market") {
+          const tf = String(activeTimeframe || "").toLowerCase();
+          if ((tf === "w" || tf === "1w") && cvdMetric === "market") {
             return t("stockDetail.cvdWeeklyUnsupported");
           }
           if (cvdMetric !== "market") return t("stockDetail.cvdWhale");
