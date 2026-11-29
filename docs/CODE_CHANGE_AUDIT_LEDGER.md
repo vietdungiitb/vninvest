@@ -47,6 +47,13 @@
 - **Migration**: them `0017_merge_20261128_2159.py` do `makemigrations --merge` sinh de giai 2 leaf (0015/0016 tu agent khac); doc system-design regen 154 migration.
 - **Ledger**: don 3 conflict marker tu cac merge truoc + doi duplicate Entry 683 thanh 695.
 - **Reservation**: intraday `IntradayBar` khong co adj_close (can slice rieng); NAV value-preserving da test; khong deploy staging trong slice nay.
+## Entry 701: Apply backfill adj_close tren staging — 787.904 dong, khong violation moi (2026-11-29)
+
+- Sau PR #628 merge/deploy: `--verify-sample` PASS (`matched=30/30 within=29/30 skipped=1/10 SMA`), `--backup rows=852155`, rollback SQL in ra.
+- `--apply`: verify 907 ma → `matched=907/907`, `skipped=53/907` (5,84% ≤10%), ghi **787.904 dong / 854 ma** (2 log: 787904 + 4680 phan con). Con **64.251 dong / dung 53 ma** bi loai giu NULL.
+- Doi chieu backup: `adj_close <> b.close` = **0 dong**; 100 ma random value mismatch=0, `price_source` giu nguyen, `adj_factor=1`. Gia hien thi khong doi.
+- Integrity full-scan sau apply: counts **y het baseline** (`residual_adjusted_legacy=5137`, `unmapped_with_adjustment=2238`, `factor_close_mismatch=10406`, `mixed_basis_symbol=109`) — khong violation moi; `ok=false` la pre-existing.
+- Step 1 (deploy + BE DB-test 3/3 OK) va step 2 xong. Step 3 (xoá cot close) chua mo. Evidence: `BACKFILL_IMPLEMENTATION_EVIDENCE_20261129.md`.
 ## Entry 700: Backfill adj_close cho vnbroker_legacy — code xong, apply CHUA CHAY (2026-11-29)
 
 - Owner chot pham vi: chi 852.155 dong `vnbroker_legacy` co `adj_close=NULL`; 77.264 dong `unmapped_cafef` giu NULL (raw, khong dan nhan adjusted). Khong drop/rename cot `close`.
