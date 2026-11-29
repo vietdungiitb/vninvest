@@ -1,3 +1,11 @@
+## Entry 709: C3 P1/P2 — Anchor Reset & CVD Absorption/Divergence (Phase 2, PR #637)
+
+- Ngày 2026-11-29 · Agent `c3-anchor-analytics` · Branch `feat/c3-anchor-analytics`.
+- `cvd_analytics.py` (mới): anchor none|1D|1W|1M, `compute_cvd_analytics` dùng `continuous_cvd` (anchor=none) chống false divergence, gate per-bar full_tick/coverage>=0.80, absorption & divergence theo PLAN §122-126.
+- `views.py`: validation anchor → 400, cache v6/v4 có anchor, OHLC 1D qua `effective_ohlc` (**adj_close SSOT** theo Owner), fallback 1m rollup, warm-up 20 bucket + delta theo metric.
+- Fail-before `ModuleNotFoundError` → pass-after **32/32** VPS DB tạm. Re-audit 3 vòng → **AGREE**, 0 P0/P1.
+- Reservation: khung 1h dùng raw IntradayBar (không có adj_close — Entry 705), N+1 query OHLC, staging probe 4 CSV TV CHƯA CHẠY (Q8). Không ghi staging (Q2). Gates: check-multi-agent 0, pre-push 36 PASS.
+
 ## Entry 708: Slice A+B — raw_close nullable + fail-closed fallback + FE bỏ nhánh raw (2026-11-29)
 
 - Theo Entry 706 (Option 2): khong fetch provider cho 53 ma; giu `adj_close=NULL`, KHONG fallback sang `close`.
