@@ -1,3 +1,11 @@
+## Entry 726: D-7 SSOT docs - widget SSOT, dedup claims, ledger newline (2026-11-29)
+
+- Agent d7-ssot-docs - coordinator doc sync per audit D-7 (deny-list trailer).
+- AGENTS.md: widget npm ^1.2.5 + local .d.ts -> vendored tarball 0.4.7-ent (self-types), Nguyên tắc 4 + prompt framework cap nhat.
+- CLAIMS.md: xoa 2 claim trung (adj-close-backfill, cvd-tv-analysis-plan in-progress), drop-close-key Entry 720 -> 721.
+- Ledger: them LF giua Entry 721 va 720 (gate quet ^## Entry).
+- Khong code, khong build impact. Gate 36 PASS.
+
 ## Entry 730: D-3 over_coverage_detected - co fail-closed + migration 0010 (2026-11-29)
 
 - Agent c3-over-coverage - Audit D-3.
