@@ -1,10 +1,19 @@
-## Entry 706: C2 P1 — True CVD Candles & Dual-Unit (Phase 2)
+## Entry 707: C2 P1 — True CVD Candles & Dual-Unit (Phase 2, PR #635)
 
-- Ngày 2026-11-29 · Agent `c2-cvd-candles` · Branch `feat/c2-cvd-candles` (rebase `origin/dev ef0a39ffc`).
+- Ngày 2026-11-29 · Agent `c2-cvd-candles` · Branch `feat/c2-cvd-candles`.
 - 5 field additive trên `SessionFactsBucket` (migration `0009` do `makemigrations` sinh): `market_delta_high/low`, `market_buy_shares`, `market_sell_shares`, `has_intrabar_excursion`.
-- Excursion tuần tự theo `(timestamp, pk)`; `compute_cvd_candle` clamp an toàn → **0% bucket vi phạm** `low<=min(O,C)<=max(O,C)<=high`; pre-C2 trả `cvd_ohlc_exact=False`, `metric=whale` trả 4 field `None` (backward-compat).
+- Excursion tuần tự theo `(timestamp, pk)`; `compute_cvd_candle` clamp an toàn → **0% bucket vi phạm** OHLC bất biến; pre-C2 `cvd_ohlc_exact=False`, `metric=whale` trả 4 field `None` (backward-compat).
 - Fail-before `ImportError` → pass-after **22/22** VPS DB tạm (5 file test, gồm API-level OHLC/shares/whale-None).
-- Re-audit độc lập **AGREE** (reservation R1 evidence/R2 API test đã đóng trước merge). Gates: `check-multi-agent` 0; `pre-push-gate` 36 PASS; `check-system-design --check` SACH (156 migration). Không staging.
+- Re-audit độc lập **AGREE** (R1 evidence/R2 API test đã đóng). Gates: `check-multi-agent` 0; `pre-push-gate` 36 PASS; `check-system-design --check` SACH (156 migration). Không staging.
+
+## Entry 706: Quyết định độc lập basis cho 53 mã adj_close=NULL — CHỌN Option 2 (doc-only, 2026-11-29)
+
+- Ngày 2026-11-29 · Chuyên gia audit độc lập (thay mặt Owner) · Worktree `price-rebase-s2` · **Số 706 = max 705 trên `origin/dev` + 1** (ledger trong worktree này còn stale, chỉ tới 702).
+- Evidence: `docs/evidence/ssot-implementation/DECISION_53_SYMBOLS_BASIS_20261129.md`. Không đổi code/schema/data.
+- **Chốt**: **Option 2** — 53 mã / 64.251 dòng giữ `adj_close=NULL`, fail-closed có nhãn; **bác Option 1** (fetch provider basis riêng) vì provider chính là nguồn lệch >0,5% bị loại (`LEGACY_ADJUSTED_ORACLE_20261129.md:28-30`) và sẽ tái tạo `mixed_basis_symbol` (109 ca, `BACKFILL_IMPLEMENTATION_EVIDENCE_20261129.md:50,90`).
+- **Phát hiện mới (đã verify code)**: `pricing.py:79` vẫn fallback `close`; `chartAdapter.js:48,54` vẫn `p.adj_close ?? p.close` / suy factor từ `p.close` — Option 2 **chưa được implement**, phải sửa trong slice A/C trước khi drop.
+- 5 điều kiện: QĐ-01 chọn Option 2 · QĐ-02 sửa fallback + test value-preserving/missing-adj_close · QĐ-03 ops ticket 53 mã (re-backfill toàn lịch sử khi có bằng chứng) · QĐ-04 slice A/B chạy ngay · QĐ-05 chốt 53 mã là điều kiện cần chưa đủ cho slice D (còn raw cho trần/sàn + hệ số sự kiện, `AUDIT_DROP_CLOSE_20261128.md:9-13`).
+- Gates: đọc/xác minh 11 file (5 evidence + handoff + ledger + 5 code) ✅. CHƯA CHẠY: lint/build/test/deploy/re-scan (doc-only, dùng bằng chứng Entry 700/703).
 
 ## Entry 702: C1 P1 — True CVD coverage, SR-01..SR-04 (Phase 2 doc #629)
 
