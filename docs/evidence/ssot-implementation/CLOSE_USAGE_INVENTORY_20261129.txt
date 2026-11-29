@@ -1,0 +1,326 @@
+# Inventory close usage — tao bang lenh:
+pwsh -File /tmp/scan_close.ps1 -Root <repo> -OutFile <output>
+regex=values\('close'|values_list\([^)]*'close'|\.close\b|['"]close['"]
+
+packages/core/backend/src/data_ingest/tests/test_price_source_guard.py:15: 'low': 0.5, 'close': 1.5, 'volume': 10, 'source': 'vci',
+packages/core/backend/src/data_ingest/tests/test_price_source_guard.py:22: 'low': Decimal('41300'), 'close': Decimal('42750'), 'volume': 11034900,
+packages/core/backend/src/data_ingest/tests/test_price_source_guard.py:70: self.assertEqual(row.close, Decimal('1.5'))
+packages/core/backend/src/data_ingest/tests/test_price_source_guard.py:71: self.assertEqual(row.adj_close, row.close)
+packages/core/backend/src/data_ingest/tests/test_tasks.py:44: 'close': 12.3,
+packages/core/backend/src/data_ingest/tests/test_tasks.py:57: self.assertEqual(str(row.close), '12.30')
+packages/core/backend/src/data_ingest/tests/test_tasks.py:74: 'close': 12.3,
+packages/core/backend/src/data_ingest/tests/test_tasks.py:117: 'close': 12.3,
+packages/core/backend/src/data_ingest/tests/test_tasks.py:127: 'close': 12.6,
+packages/core/backend/src/data_ingest/tests/test_tasks.py:137: 'close': 12.7,
+packages/core/backend/src/data_ingest/tests/test_tasks.py:172: self.assertEqual(str(updated_row.close), '12.60')
+packages/core/backend/src/data_ingest/tests/test_tasks.py:173: self.assertEqual(str(inserted_row.close), '12.70')
+packages/core/backend/src/data_ingest/tests/test_tasks.py:231: 'close': 12.3 if symbol == 'ACB' else 110.5,
+packages/core/backend/src/data_ingest/tests/test_tasks.py:279: 'close': 12.3,
+packages/core/backend/src/data_ingest/tests/test_tasks.py:332: 'close': 12.3,
+packages/core/backend/src/data_ingest/tests/test_tasks.py:393: 'close': Decimal('12.50'),
+packages/core/backend/src/data_ingest/tests/test_tasks.py:683: self.assertEqual(str(one_hour_bar.close), '10.50')
+packages/core/backend/src/data_ingest/intraday_bar_recompute.py:67: 'close': price,
+packages/core/backend/src/data_ingest/intraday_bar_recompute.py:74: payload['close'] = price
+packages/core/backend/src/data_ingest/tasks.py:397: 'close': trade_price,
+packages/core/backend/src/data_ingest/tasks.py:405: existing_bar['close'] = trade_price
+packages/core/backend/src/data_ingest/tasks.py:549: ).values('timeframe', 'datetime', 'open', 'high', 'low', 'close', 'volume', 'source')
+packages/core/backend/src/data_ingest/tasks.py:559: if all(existing_bar[field_name] == payload[field_name] for field_name in ('open', 'high', 'low', 'close', 'volume', 'source')):
+packages/core/backend/src/data_ingest/tasks.py:570: update_fields=['open', 'high', 'low', 'close', 'volume', 'source'],
+packages/core/backend/src/data_ingest/tasks.py:733: close_value = Decimal(str(row['close']))
+packages/core/backend/src/data_ingest/tasks.py:740: 'close': close_value,
+packages/core/backend/src/data_ingest/tasks.py:834: 'date', 'open', 'high', 'low', 'close', 'volume', 'source', 'price_source',
+packages/core/backend/src/data_ingest/tasks.py:849: 'open', 'high', 'low', 'close', 'volume', 'source',
+packages/core/backend/src/data_ingest/tasks.py:3086: ).values('timeframe', 'datetime', 'open', 'high', 'low', 'close', 'volume', 'source')
+packages/core/backend/src/data_ingest/tasks.py:3099: if all(existing_bar[f] == payload[f] for f in ('open', 'high', 'low', 'close', 'volume', 'source')):
+packages/core/backend/src/data_ingest/tasks.py:3109: update_fields=['open', 'high', 'low', 'close', 'volume', 'source'],
+packages/core/backend/src/data_ingest/tasks.py:3704: 'close': row.close, 'adj_close': row.adj_close,
+packages/core/backend/src/data_ingest/tasks.py:3795: 'close': [float(c) for _, c in priced],
+packages/core/backend/src/market_data/cafef/diff.py:31: 'close': (old.get('close'), new.get('close_raw')),
+packages/core/backend/src/market_data/cafef/diff.py:40: close_old = _num(old.get('close'))
+packages/core/backend/src/market_data/cafef/diff.py:46: 'close_old': old.get('close'),
+packages/core/backend/src/market_data/cafef/fallback.py:37: if raw_time is None or record.get('close') is None:
+packages/core/backend/src/market_data/cafef/fallback.py:40: rows.append({'date': day, 'close': Decimal(str(record['close']))})
+packages/core/backend/src/market_data/cafef/fallback.py:62: if any(Decimal(str(_field(r, 'close'))) <= 0 for r in new_rows):
+packages/core/backend/src/market_data/cafef/fallback.py:104: row.adj_close = fresh['close']
+packages/core/backend/src/market_data/cafef/persist.py:10: FIELDS = ('close', 'adj_close', 'open', 'high', 'low', 'volume', 'value',
+packages/core/backend/src/market_data/cafef/persist.py:47: 'close_new': old.get('close'),
+packages/core/backend/src/market_data/cafef/rebase.py:43: Decimal(str(new[day].get('close'))),
+packages/core/backend/src/market_data/cafef/rebase.py:44: Decimal(str(old[day].get('close'))),
+packages/core/backend/src/market_data/cafef/rebase.py:77: 'close': Decimal(str(row.close)),
+packages/core/backend/src/market_data/management/commands/anchor_a_relabel.py:51: row.adj_close = row.close
+packages/core/backend/src/market_data/management/commands/backfill_adj_close_legacy.py:26: 'id', 'close', 'adj_close', 'adj_factor', 'is_adjusted',
+packages/core/backend/src/market_data/management/commands/backfill_adj_close_legacy.py:44: if row.adj_close is not None or row.close is None:
+packages/core/backend/src/market_data/management/commands/backfill_adj_close_legacy.py:47: row.adj_close = row.close
+packages/core/backend/src/market_data/management/commands/backfill_adj_close_legacy.py:105: return Decimal(str(item['close']))
+packages/core/backend/src/market_data/management/commands/backfill_adj_close_legacy.py:130: agg = qs.aggregate(sum_id=Sum('id'), sum_close=Sum('close'))
+packages/core/backend/src/market_data/management/commands/backfill_adj_close_legacy.py:168: .values_list('date', 'close'))
+packages/core/backend/src/market_data/management/commands/backfill_adj_close_legacy.py:254: .values_list('date', 'close'))
+packages/core/backend/src/market_data/management/commands/price_migration_diff.py:35: legacy_fields = ('id', 'symbol', 'date', 'close', 'adj_close', 'open',
+packages/core/backend/src/market_data/management/commands/price_migration_diff.py:46: float(r['close']) if r['close'] is not None else None,
+packages/core/backend/src/market_data/management/commands/price_migration_diff.py:71: old_map = {'close': old[0], 'adj_close': old[1], 'open': None,
+packages/core/backend/src/market_data/management/commands/price_migration_persist.py:19: LEGACY_FIELDS = ('id', 'symbol', 'date', 'close', 'adj_close', 'open', 'high',
+packages/core/backend/src/market_data/management/commands/price_migration_persist.py:23: WRITE_FIELDS = ('close', 'adj_close', 'open', 'high', 'low', 'volume',
+packages/core/backend/src/market_data/migrations/0001_initial.py:52: ('close', models.DecimalField(decimal_places=2, max_digits=18, verbose_name='Giá đóng cửa')),
+packages/core/backend/src/market_data/migrations/0002_intradaybar_intradaytick_and_more.py:23: ('close', models.DecimalField(decimal_places=2, max_digits=18, verbose_name='Giá đóng')),
+packages/core/backend/src/market_data/tests/test_anchor_a_relabel.py:91: assert out[0].close == Decimal('100')  # vintage KHÔNG đổi giá
+packages/core/backend/src/market_data/tests/test_anchor_a_relabel.py:93: assert out[1].close == Decimal('50')
+packages/core/backend/src/market_data/tests/test_anchor_a_relabel.py:166: assert updates[0].close == Decimal('17.5')
+packages/core/backend/src/market_data/tests/test_backfill_adj_close_legacy.py:44: self.assertEqual(updates[0].close, Decimal('100'))
+packages/core/backend/src/market_data/tests/test_backfill_adj_close_legacy.py:85: 'price_source': 'vnbroker_legacy', 'close': Decimal('100'),
+packages/core/backend/src/market_data/tests/test_backfill_adj_close_legacy.py:95: base = {'symbol': 'AST', 'adj_factor': Decimal('1'), 'close': Decimal('100')}
+packages/core/backend/src/market_data/tests/test_cafef_diff.py:13: 'close': Decimal('16783.00'), 'adj_close': Decimal('5159.60'),
+packages/core/backend/src/market_data/tests/test_cafef_diff.py:32: old = {'close': Decimal('100'), 'adj_close': None, 'open': Decimal('100'),
+packages/core/backend/src/market_data/tests/test_cafef_diff.py:42: old = {'close': Decimal('100'), 'adj_close': None, 'open': Decimal('100'),
+packages/core/backend/src/market_data/tests/test_cafef_fallback.py:16: 'close': [13934.04, 14311.77], 'volume': [1, 2],
+packages/core/backend/src/market_data/tests/test_cafef_fallback.py:26: assert Decimal(str(rows[0]['close'])) == Decimal('13934.04')
+packages/core/backend/src/market_data/tests/test_cafef_fallback.py:42: new = [{'date': date(2026, 1, 5), 'close': 1}, {'date': date(2026, 1, 6), 'close': 2}]
+packages/core/backend/src/market_data/tests/test_cafef_fallback.py:48: new = [{'date': date(2026, 1, 5), 'close': 1}]
+packages/core/backend/src/market_data/tests/test_cafef_fallback.py:55: new = [{'date': date(2026, 1, 5), 'close': Decimal('13934.04')}]
+packages/core/backend/src/market_data/tests/test_cafef_fallback.py:61: new = [{'date': date(2026, 1, 1), 'close': 1}]
+packages/core/backend/src/market_data/tests/test_cafef_importer_normalize.py:12: 'close': 16.6, 'put_through_volume': 260519,
+packages/core/backend/src/market_data/tests/test_cafef_persist.py:12: old = {'close': Decimal('16783'), 'adj_close': Decimal('5159.60'),
+packages/core/backend/src/market_data/tests/test_cafef_persist.py:29: old = {'close': Decimal('100'), 'adj_close': Decimal('30'),
+packages/core/backend/src/market_data/tests/test_fallback_scope.py:51: provider_rows = [{'date': date(2026, 1, 5), 'close': Decimal('3500')}]
+packages/core/backend/src/market_data/tests/test_integrity_collect_rows.py:43: 'price_source': 'cafef', 'close': 16.6,
+packages/core/backend/src/market_data/tests/test_intraday_prices_api.py:88: self.assertEqual(payload['points'][0]['close'], 118.5)
+packages/core/backend/src/market_data/tests/test_intraday_prices_api.py:90: self.assertEqual(payload['points'][1]['close'], 118.9)
+packages/core/backend/src/market_data/tests/test_m5_chart_points.py:30: self.assertEqual(point['close'], 42750.0)
+packages/core/backend/src/market_data/tests/test_m5_chart_points.py:50: self.assertEqual(points[0]['close'], 18080.0)  # giá hệ thống = adj của phiên cuối
+packages/core/backend/src/market_data/tests/test_m5_chart_points.py:70: self.assertEqual(bars[0]['close'], 18080.0)  # adj_close là giá hệ thống
+packages/core/backend/src/market_data/tests/test_m5_serializer.py:15: for name in ('symbol', 'date', 'open', 'high', 'low', 'close',
+packages/core/backend/src/market_data/tests/test_m6b_pricing_skip.py:56: r.close = None
+packages/core/backend/src/market_data/tests/test_m6b_pricing_skip.py:62: 'high': Decimal('12'), 'low': Decimal('9'), 'close': Decimal('11'),
+packages/core/backend/src/market_data/tests/test_ohlcv_bars_native_api.py:178: for field in ('timestamp', 'open', 'high', 'low', 'close', 'volume'):
+packages/core/backend/src/market_data/tests/test_ohlcv_bars_native_api.py:445: for field in ('timestamp', 'open', 'high', 'low', 'close', 'volume'):
+packages/core/backend/src/market_data/tests/test_ohlcv_bars_native_api.py:488: self.assertEqual(adjusted_bars[0]['close'], 97550.0)  # adj_close là giá hệ thống
+packages/core/backend/src/market_data/tests/test_ohlcv_bars_native_api.py:543: self.assertEqual(bars[0]['close'], 66.0)  # giá hệ thống = adj_close phiên cuối
+packages/core/backend/src/market_data/tests/test_price_basis_s6.py:41: {'price_source': 'vnbroker_legacy', 'close': 105.0},
+packages/core/backend/src/market_data/tests/test_price_basis_s6.py:60: self.assertEqual(bars[0]['close'], 60.0)
+packages/core/backend/src/market_data/tests/test_price_integrity.py:19: 'close': Decimal('16.60'),
+packages/core/backend/src/market_data/tests/test_rebase_s4.py:16: 'close': close,
+packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:267: self.assertEqual(payload['points'][-1]['close'], 18.4)
+packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:380: self.assertEqual(payload['points'][-1]['close'], 18.3)
+packages/core/backend/src/market_data/tests/test_stock_management_native_api.py:402: self.assertEqual(payload['points'][0]['close'], 43.9)
+packages/core/backend/src/market_data/tests/test_vnbroker_daily_history_guard.py:47: 'close': 12.3,
+packages/core/backend/src/market_data/tests/test_vnbroker_realtime_latest.py:13: 'time': t, 'open': 1.0, 'high': 2.0, 'low': 0.5, 'close': c, 'volume': 10,
+packages/core/backend/src/market_data/tests/test_vnbroker_realtime_latest.py:20: self.assertAlmostEqual(float(_pick_latest_bar(frame)['close']), 102.0)
+packages/core/backend/src/market_data/tests/test_vnbroker_realtime_latest.py:24: self.assertAlmostEqual(float(_pick_latest_bar(frame)['close']), 102.0)
+packages/core/backend/src/market_data/tests/test_vnbroker_realtime_latest.py:27: frame = pd.DataFrame([{'close': 1.0}, {'close': 2.0}])
+packages/core/backend/src/market_data/tests/test_vnbroker_realtime_latest.py:28: self.assertAlmostEqual(float(_pick_latest_bar(frame)['close']), 1.0)
+packages/core/backend/src/market_data/tests/test_vnbroker_realtime_latest.py:31: frame = pd.DataFrame([{'time': 'n/a', 'close': 7.0}])
+packages/core/backend/src/market_data/tests/test_vnbroker_realtime_latest.py:32: self.assertAlmostEqual(float(_pick_latest_bar(frame)['close']), 7.0)
+packages/core/backend/src/market_data/tests/test_vnbroker_realtime_latest.py:37: {'time': datetime.datetime(2026, 9, 21, 9, 0), 'close': 1.0},
+packages/core/backend/src/market_data/tests/test_vnbroker_realtime_latest.py:38: {'time': datetime.datetime(2026, 9, 23, 9, 0), 'close': 3.0},
+packages/core/backend/src/market_data/tests/test_vnbroker_realtime_latest.py:40: self.assertAlmostEqual(float(_pick_latest_bar(frame)['close']), 3.0)
+packages/core/backend/src/market_data/admin.py:53: list_display = ('symbol', 'date', 'open', 'high', 'low', 'close', 'volume', 'change_badge', 'source', 'is_adjusted')
+packages/core/backend/src/market_data/admin.py:128: list_display = ('datetime', 'symbol', 'timeframe', 'open', 'high', 'low', 'close', 'volume', 'source')
+packages/core/backend/src/market_data/models.py:115: return f'{self.symbol} {self.date} close={self.close}'
+packages/core/backend/src/market_data/models.py:312: return f'{self.symbol} {self.timeframe} {self.datetime} {self.close}'
+packages/core/backend/src/market_data/pricing.py:3: `DailyPrice.close` chỉ tồn tại để rollback và **chỉ** được đọc tại file này,
+packages/core/backend/src/market_data/pricing.py:24: 'symbol', 'date', 'open', 'high', 'low', 'close', 'volume',
+packages/core/backend/src/market_data/pricing.py:30: 'symbol', 'date', 'price_source', 'close', 'adj_close', 'adj_factor',
+packages/core/backend/src/market_data/pricing.py:61: raw = _dec(_field(row, 'close'))
+packages/core/backend/src/market_data/pricing.py:79: return _dec(_field(row, 'close'))
+packages/core/backend/src/market_data/pricing.py:94: o, h, l, c = (_dec(_field(row, key)) for key in ('open', 'high', 'low', 'close'))
+packages/core/backend/src/market_data/serializers.py:23: 'symbol', 'date', 'open', 'high', 'low', 'close',
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:854: closes = [_to_float(point.get('close')) for point in points if _to_float(point.get('close')) is not None]
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:999: 'close': _to_float(close_price),
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:1039: 'close': effective_close(row),
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:1052: current_bucket['close'] = effective_close(row)
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:1065: bucket['close'],
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:1277: valid = [(c.get('time'), float(c['close'])) for c in candles if c.get('close') is not None]
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:1678: 'close': effective_close(row),
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:2056: _serialize_price_point(bar.datetime, bar.open, bar.high, bar.low, bar.close, bar.volume)
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:2155: 'close': _to_float(bar.close) or 0,
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:2173: 'close': _to_float(point.get('close')),
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:2177: if point.get('close') is not None
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:2298: item['close'] * item['volume']
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:2300: if item.get('close') is not None and item.get('volume') is not None
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:4217: 'close': _to_float(bar.close),
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:4287: 'close': _to_float(effective_close(row)),
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:4322: 'close': c,
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:4329: current['close'] = c
+packages/core/backend/src/market_data/stock_mgmt_native_views.py:4345: 'close': _to_float(b['close']),
+packages/core/backend/src/market_data/views.py:250: 'close': float(row.close_price) if row.close_price is not None else None,
+packages/core/backend/src/market_data/views.py:266: first_close = points[0].get('close')
+packages/core/backend/src/market_data/views.py:267: last_close = points[-1].get('close')
+packages/core/backend/src/market_data/views.py:405: 'close': float(bar.close),
+packages/core/backend/src/market_data/vnbroker_adapter.py:514: 'close': float(row['close']),
+packages/core/backend/src/market_data/vnbroker_adapter.py:515: 'open': float(row.get('open') or row['close']),
+packages/core/backend/src/market_data/vnbroker_adapter.py:516: 'high': float(row.get('high') or row['close']),
+packages/core/backend/src/market_data/vnbroker_adapter.py:517: 'low': float(row.get('low') or row['close']),
+packages/core/backend/src/market_data/vnbroker_adapter.py:565: 'close': 74000.0,
+packages/core/backend/src/market_data/vnbroker_adapter.py:633: 'close': float(row['close']),
+packages/core/backend/src/market_data/vnbroker_adapter.py:634: 'open': float(row.get('open') or row['close']),
+packages/core/backend/src/market_data/vnbroker_adapter.py:635: 'high': float(row.get('high') or row['close']),
+packages/core/backend/src/market_data/vnbroker_adapter.py:636: 'low': float(row.get('low') or row['close']),
+packages/core/backend/src/market_data/vnbroker_adapter.py:667: 'price': live['close'],
+packages/core/backend/src/market_data/vnbroker_adapter.py:761: 'close': float(row['close']),
+packages/core/backend/src/market_data/vnbroker_adapter.py:958: 'close': float(bar.close),
+packages/core/backend/src/market_data/vnbroker_adapter.py:1651: khong ghi DB, khong doi DailyPrice.close.
+packages/core/backend/src/market_serving/migrations/0003_add_snapshot_quote_columns_and_backfill.py:37: reference_price = previous_daily.close
+packages/core/backend/src/market_serving/tests/test_queue_recovery_snapshot_bulk.py:23: s: {'close': price, 'volume': 1000, 'open': price, 'high': price, 'low': price}
+packages/core/backend/src/market_serving/tests/test_realtime_prefetch.py:284: return {'symbol': symbol, 'close': 10.0}
+packages/core/backend/src/market_serving/tests/test_vnbroker_materializer_reference.py:10: live = {'close': 100, 'volume': 10, 'fetched_at': 'now'}
+packages/core/backend/src/market_serving/realtime_prefetch.py:562: close = ticker.get('close')
+packages/core/backend/src/market_serving/reconciliation_tasks.py:40: ).values('close', 'volume'))
+packages/core/backend/src/market_serving/reconciliation_tasks.py:80: 'bar_close': float(bars[0]['close']) if bars else 0.0,
+packages/core/backend/src/market_serving/vnbroker_materializer.py:97: close = Decimal(str(live['close']))
+packages/core/backend/src/market_serving/vnbroker_materializer.py:210: 'close': Decimal(str(live['close'])),
+packages/core/backend/src/market_serving/vnbroker_materializer.py:212: 'open': Decimal(str(live.get('open') or live['close'])),
+packages/core/backend/src/market_serving/vnbroker_materializer.py:213: 'high': Decimal(str(live.get('high') or live['close'])),
+packages/core/backend/src/market_serving/vnbroker_materializer.py:214: 'low': Decimal(str(live.get('low') or live['close'])),
+packages/core/backend/src/market_serving/vnbroker_materializer.py:232: live_close = live['close']
+packages/core/backend/src/service_ops/tests/test_soc_api_domain.py:589: 'value': [{'field': 'close', 'op': 'gt', 'value': 5, 'logic': 'AND'}]},
+packages/core/backend/src/service_ops/tests/test_soc_api_domain.py:646: 'value': [{'field': 'close', 'op': 'gt', 'value': 5, 'logic': 'AND'}]},
+packages/core/backend/src/service_ops/tests/test_soc_tasks.py:1147: {'close': 12.3, 'open': 12.0, 'high': 12.5, 'low': 11.9, 'volume': 4567}
+packages/core/backend/src/service_ops/tests/test_soc_tasks.py:1165: 'close': 12.3,
+packages/core/backend/src/service_ops/tests/test_soc_tasks.py:1219: {'time': '2026-05-14', 'open': 12.0, 'high': 12.5, 'low': 11.8, 'close': 12.3, 'volume': 4567}
+packages/core/backend/src/service_ops/tests/test_vnbroker_console.py:258: [{'time': '2026-10-19', 'open': 1, 'high': 2, 'low': 0.5, 'close': 1.5, 'volume': 10}]
+packages/core/backend/src/service_ops/views/base.py:88: close = getattr(it, 'close', None)
+packages/core/backend/src/service_ops/views/screener.py:595: 'value': m.get('close'),
+packages/core/backend/src/service_ops/views/screener.py:596: 'message': f"{m.get('rule_name') or 'rule'}: {m.get('close')}",
+packages/core/backend/src/service_ops/screener_bridge.py:131: 'close': row.get('close'),
+packages/core/backend/src/signal_intelligence/consumers.py:49: await self.close(code=4400)
+packages/core/backend/src/signal_intelligence/consumers.py:64: await self.close(code=4401)
+packages/core/backend/src/signal_intelligence/consumers.py:135: await self.close(code=4401)
+packages/core/backend/src/signal_intelligence/sse.py:70: close = getattr(it, 'close', None)
+packages/core/backend/src/user_workspace/broker/adapters.py:215: self.close()  # credential đổi ⇒ giải phóng session cũ trước
+packages/core/backend/src/user_workspace/broker/adapters.py:267: closer = getattr(client, 'close', None)
+packages/core/backend/src/user_workspace/broker/adapters.py:293: self.close()
+packages/core/backend/src/user_workspace/management/commands/seed_qa_user_dataset.py:5: da co, uu tien ma VN30/VN100. Gia giao dich neo theo DailyPrice.close
+packages/core/backend/src/user_workspace/management/commands/seed_qa_user_dataset.py:154: """Latest DailyPrice.close per symbol, fallback BASE_PRICES."""
+packages/core/backend/src/user_workspace/management/commands/seed_qa_user_dataset.py:161: .values("symbol", "close")
+packages/core/backend/src/user_workspace/management/commands/seed_qa_user_dataset.py:168: prices[r["symbol"]] = float(r["close"])
+packages/core/backend/src/user_workspace/management/commands/seed_qa_user_dataset.py:387: "evidence": {"source": MARKER, "close": float(px)},
+packages/core/backend/src/user_workspace/management/commands/seed_qa_user_dataset.py:419: "context_snapshot": {"close": prices[sym0], "universe": "VN30/VN100"},
+packages/core/backend/src/user_workspace/management/commands/seed_qa_user_dataset.py:426: "context_snapshot": {"close": prices[sym0]}},
+packages/core/backend/src/user_workspace/portfolio_analytics_views.py:3374: _SORTABLE_FIELDS = ('ai_score', 'symbol', 'date', 'close', 'rsi_14', 'sma20', 'sma50',
+packages/core/backend/src/user_workspace/portfolio_analytics_views.py:3925: valued = [r for r in matched if r.get('close') is not None]
+packages/core/backend/src/user_workspace/portfolio_analytics_views.py:3926: missing = [r for r in matched if r.get('close') is None]
+packages/core/backend/src/user_workspace/portfolio_analytics_views.py:3927: valued.sort(key=lambda item: item['close'], reverse=True)
+packages/core/backend/src/user_workspace/portfolio_analytics_views.py:3970: 'close': r.get('close'),
+packages/core/backend/src/user_workspace/portfolio_analytics_views.py:4585: candidates = [r for r in matched if r.get('action') in ('BUY', 'SELL') and r.get('close') is not None and r.get('symbol')]
+packages/core/backend/src/user_workspace/portfolio_analytics_views.py:4595: entry = float(row['close'])
+packages/core/backend/src/user_workspace/screener_helpers.py:21: close = float(row.get('close') or 0)
+packages/core/backend/src/user_workspace/screener_helpers.py:70: 'close', 'volume',
+packages/core/backend/src/user_workspace/screener_helpers.py:473: 'close': float(close) if close is not None else None,
+packages/core/backend/src/user_workspace/screener_helpers.py:529: 'close': 20,
+packages/core/backend/src/user_workspace/screener_tasks.py:152: 'close': r.get('close'),
+packages/core/backend/src/user_workspace/test_broker_adapter_lifecycle.py:171: a1.close()
+packages/core/backend/src/user_workspace/test_broker_adapter_lifecycle.py:202: adapter.close()
+packages/core/backend/src/user_workspace/test_broker_adapter_lifecycle.py:213: adapter.close()
+packages/core/backend/src/user_workspace/test_broker_adapter_lifecycle.py:214: adapter.close()  # không raise
+packages/core/backend/src/user_workspace/test_broker_adapter_lifecycle.py:219: get_broker_adapter('ssi', api_key='K', api_secret='S').close()
+packages/core/backend/src/user_workspace/test_broker_adapter_lifecycle.py:231: adapter.close()  # lỗi bị nuốt + log, không propagate
+packages/core/backend/src/user_workspace/test_broker_adapter_lifecycle.py:360: adapter.close()
+packages/core/backend/src/user_workspace/test_screener_async_run.py:62: rules_json=[{"field": "close", "op": "gt", "value": 0, "logic": "AND"}],
+packages/core/backend/src/user_workspace/test_screener_async_run.py:135: rules_json=[{"field": "close", "op": "gt", "value": 999999, "logic": "AND"}],
+packages/core/backend/src/user_workspace/test_screener_community.py:23: RULES = [{"field": "close", "op": "gt", "value": 5, "logic": "AND"}]
+packages/core/backend/src/user_workspace/test_screener_history.py:37: self.rule = ScreenerRule.objects.create(user=self.user, tenant=self.tenant, name="HistRule", rules_json=[{"field": "close", "op": "gt", "value": 0, "logic": "AND"}])
+packages/core/backend/src/user_workspace/test_screener_lookback.py:138: rules_json=[{"field": "close", "op": "gt", "value": 0, "logic": "AND"}],
+packages/core/backend/src/user_workspace/test_screener_rule_run.py:79: "rules_json": [{"field": "close", "op": "gt", "value": 5, "logic": "AND"}],
+packages/core/backend/src/user_workspace/test_screener_rule_run.py:171: {"name": "Bad", "rules_json": [{"field": "close", "op": "gt", "value": "abc"}]},
+packages/core/backend/src/user_workspace/test_screener_scan_cache.py:63: rules_json=[{"field": "close", "op": "gt", "value": 0, "logic": "AND"}],
+packages/core/backend/src/user_workspace/test_screener_scan_cache.py:82: resp1, m1 = self._post(self.rule, {"sort": "close", "order": "asc", "page": 1, "limit": 10})
+packages/core/backend/src/user_workspace/test_screener_scan_cache.py:89: resp2, m2 = self._post(self.rule, {"sort": "close", "order": "asc", "page": 1, "limit": 10})
+packages/core/backend/src/user_workspace/test_screener_scan_cache.py:101: resp1, m1 = self._post(self.rule, {"sort": "close", "order": "asc", "page": 1, "limit": 10})
+packages/core/backend/src/user_workspace/test_screener_scan_cache.py:104: resp2, m2 = self._post(self.rule, {"sort": "close", "order": "desc", "page": 1, "limit": 10})
+packages/core/backend/src/user_workspace/test_screener_scan_cache.py:111: self.assertEqual(unwrapped_json(resp2)["sort"], "close")
+packages/core/backend/src/user_workspace/test_screener_scan_cache.py:117: resp1, m1 = self._post(self.rule, {"sort": "close", "order": "asc", "include_ai": 1, "page": 1, "limit": 10})
+packages/core/backend/src/user_workspace/test_screener_scan_cache.py:120: resp2, m2 = self._post(self.rule, {"sort": "close", "order": "asc", "include_ai": 0, "page": 1, "limit": 10})
+packages/core/backend/src/user_workspace/test_screener_scan_cache.py:125: resp3, m3 = self._post(self.rule, {"sort": "close", "order": "asc", "include_ai": 0, "page": 1, "limit": 10})
+packages/core/backend/src/user_workspace/test_screener_scan_cache.py:130: resp1, m1 = self._post(self.rule, {"sort": "close", "order": "asc", "page": 1, "limit": 10})
+packages/core/backend/src/user_workspace/test_screener_scan_cache.py:136: rules_json=[{"field": "close", "op": "gt", "value": 999999, "logic": "AND"}],
+packages/core/backend/src/user_workspace/test_screener_scan_cache.py:140: resp2, m2 = self._post(self.rule, {"sort": "close", "order": "asc", "page": 1, "limit": 10})
+packages/core/backend/src/user_workspace/test_screener_scan_cache.py:148: resp1, m1 = self._post(self.rule, {"sort": "close", "order": "asc", "page": 1, "limit": 10})
+packages/core/backend/src/user_workspace/test_screener_scan_cache.py:157: resp2, m2 = self._post(self.rule, {"sort": "close", "order": "asc", "page": 1, "limit": 10})
+packages/core/backend/src/user_workspace/test_screener_scan_cache.py:167: rows = [{"symbol": "AAA", "close": 20.0, "ai_advisory": {"ai_score_0_100": 80}}]
+packages/core/backend/src/user_workspace/test_screener_scan_cache.py:177: "close": float(i),
+packages/core/backend/src/user_workspace/test_screener_scan_params.py:64: rules_json=[{"field": "close", "op": "gt", "value": 0, "logic": "AND"}],
+packages/core/backend/src/user_workspace/test_screener_scan_params.py:75: resp = self._run(sort="close", order="asc", page=1, limit=10)
+packages/core/backend/src/user_workspace/test_screener_scan_params.py:82: self.assertEqual(data["sort"], "close")
+packages/core/backend/src/user_workspace/test_screener_scan_params.py:84: closes = [r["close"] for r in data["matched"]]
+packages/core/backend/src/user_workspace/test_screener_scan_params.py:112: resp = self._run(sort="close", order="asc", include_ai=0)
+packages/core/backend/src/user_workspace/test_screener_scan_params.py:125: closes = [r["close"] for r in data["matched"]]
+packages/core/backend/src/user_workspace/test_screener_schedule.py:28: self.rule = ScreenerRule.objects.create(user=self.user, tenant=self.tenant, name="SchedRule", rules_json=[{"field": "close", "op": "gt", "value": 0, "logic": "AND"}])
+packages/core/backend/src/user_workspace/test_screener_schedule.py:107: matched=[{"symbol": "AAA", "close": 20, "action": None, "score": None}], params={},
+packages/web/src/adapters/__tests__/chartAdapter.adjusted.component.test.ts:28: expect(bars[0].close).toBe(17940);
+packages/web/src/adapters/__tests__/chartAdapter.adjusted.component.test.ts:31: expect(bars[1].close).toBe(17630);
+packages/web/src/adapters/__tests__/chartAdapter.adjusted.component.test.ts:39: expect(bars[0].close).toBeCloseTo(17940, 2);
+packages/web/src/adapters/__tests__/chartAdapter.adjusted.component.test.ts:43: expect(bars[1].close).toBeCloseTo(17630, 2);
+packages/web/src/adapters/__tests__/chartAdapter.adjusted.component.test.ts:68: expect(bars[0].close).toBe(50);
+packages/web/src/adapters/chartAdapter.js:48: const close = Number(p.adj_close ?? p.close);
+packages/web/src/adapters/chartAdapter.js:54: const base = Number(p.close);
+packages/web/src/components/__tests__/soc-overview-stream.component.test.tsx:56: close: this.close,
+packages/web/src/components/__tests__/soc-signals-stream.component.test.tsx:147: close: this.close,
+packages/web/src/components/alert-center/DetailDrawer.tsx:93: aria-label={t("alertCenter.close")}
+packages/web/src/components/dashboard/PortfolioHeatmap.js:429: const prices = data.map((p) => p.close).filter(Boolean);
+packages/web/src/components/dashboard/PortfolioHeatmap.js:685: }, t("heatmap.dialog.close"))
+packages/web/src/components/screener/__tests__/ScreenerCommunity.component.test.tsx:47: { id: 7, name: "SharedAlpha", rules_json: [{ field: "close", op: "gt", value: 5 }], owner_username: "alice", is_public: true },
+packages/web/src/components/screener/__tests__/screenerExportUtils.component.test.ts:13: { key: "close", labelKey: "screener.columns.price" },
+packages/web/src/components/screener/__tests__/ScreenerPolling.component.test.tsx:16: await client.runScreenerRule("42", { sort: "close", order: "asc", page: 2, limit: 25 });
+packages/web/src/components/screener/__tests__/ScreenerPolling.component.test.tsx:58: expect(toServerSortKey("close" as any)).toBe("close");
+packages/web/src/components/screener/__tests__/ScreenerServerPaging.component.test.tsx:98: expect(onServerSort).toHaveBeenCalledWith("close", "desc");
+packages/web/src/components/screener/__tests__/screenerValidation.component.test.ts:13: expect(validateConditionValue("close", Infinity))?.toMatchObject({ kind: "number" });
+packages/web/src/components/screener/ScreenerExport.tsx:21: { key: "close", labelKey: "screener.columns.price" },
+packages/web/src/components/screener/ScreenerHistory.tsx:90: if ((row.action === "BUY" || row.action === "SELL") && row.close != null) set.add(row.symbol);
+packages/web/src/components/screener/ScreenerHistory.tsx:114: map[sym] = sorted[sorted.length - 1].close;
+packages/web/src/components/screener/screenerHistoryStore.ts:61: if (row.close == null) return;
+packages/web/src/components/screener/screenerHistoryStore.ts:63: bySymbol.get(row.symbol)!.push({ ts: run.timestamp, close: row.close });
+packages/web/src/components/screener/screenerHistoryStore.ts:71: if (row.close == null) return;
+packages/web/src/components/screener/screenerHistoryStore.ts:72: const entry = row.close;
+packages/web/src/components/screener/screenerHistoryStore.ts:77: exit = later ? later.close : null;
+packages/web/src/components/screener/ScreenerResultsTable.tsx:34: { key: "close", labelKey: "screener.columns.price", format: "number", group: "price", visibleByDefault: true },
+packages/web/src/components/screener/ScreenerResultsTable.tsx:510: onClick: () => setAlertForm({ symbol: row.symbol, condition: "ABOVE", price: row.close != null ? String(row.close) : "" }),
+packages/web/src/components/soc/SocConfigPreviewModal.tsx:100: "aria-label": t("soc.actions.close"),
+packages/web/src/components/soc/SocConfigPreviewModal.tsx:101: title: t("soc.actions.close"),
+packages/web/src/components/soc/SocSchedulerBoard.tsx:366: createElement(Button, { type: "button", variant: "ghost", size: "icon", onClick: onClose, className: styles.schedulerDrawerClose, "aria-label": t("common.close", { defaultValue: "Close" }) }, "\u2715")
+packages/web/src/components/ui/dialog.tsx:8: const DialogClose = DialogPrimitive.Close;
+packages/web/src/components/ui/dialog.tsx:40: <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-slate-900 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary-400 focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-slate-800 data-[state=open]:text-slate-100">
+packages/web/src/components/ui/dialog.tsx:45: </DialogPrimitive.Close>
+packages/web/src/components/ui/drawer.tsx:8: const DrawerClose = DialogPrimitive.Close;
+packages/web/src/components/ui/drawer.tsx:48: <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-slate-900 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-primary-400 focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-slate-800 data-[state=open]:text-slate-100">
+packages/web/src/components/ui/drawer.tsx:53: </DialogPrimitive.Close>
+packages/web/src/components/AIAdvisoryPromptConfigDrawer.js:354: t("promptConfig.close")
+packages/web/src/components/AISliceE.i18n.component.test.js:66: "promptConfig.close": "Close",
+packages/web/src/components/ShellToast.tsx:83: const closeBtnProps = { variant: "ghost", size: "icon", "aria-label": t("common.close", { defaultValue: "Close" }) } as const;
+packages/web/src/components/VNStockChartPanel.js:371: const price = s.matched_value ?? s.value ?? s.price ?? s.close ?? null;
+packages/web/src/hooks/useDataOpsStream.ts:75: if (esRef.current) { try { esRef.current.close(); } catch {} esRef.current = null; }
+packages/web/src/hooks/useDataOpsStream.ts:91: if (esRef.current) { try { esRef.current.close(); } catch {} esRef.current = null; }
+packages/web/src/hooks/useDataOpsStream.ts:149: if (esRef.current) { try { esRef.current.close(); } catch {} esRef.current = null; }
+packages/web/src/hooks/useOverviewStream.ts:85: try { esRef.current.close(); } catch {}
+packages/web/src/hooks/useOverviewStream.ts:110: try { esRef.current.close(); } catch {}
+packages/web/src/hooks/useOverviewStream.ts:193: try { esRef.current.close(); } catch {}
+packages/web/src/hooks/useRealtimeFeedCore.js:949: if (ws.readyState === WebSocket.OPEN) ws.close(1000);
+packages/web/src/hooks/useRealtimeFeedCore.js:1036: nextWs.close(1000);
+packages/web/src/hooks/useRealtimeFeedCore.js:1071: ws.close(4000, 'heartbeat_timeout');
+packages/web/src/hooks/useSignalStream.component.test.tsx:47: close: this.close,
+packages/web/src/hooks/useSignalStream.ts:108: try { esRef.current.close(); } catch {}
+packages/web/src/hooks/useSignalStream.ts:133: try { esRef.current.close(); } catch {}
+packages/web/src/hooks/useSignalStream.ts:242: try { esRef.current.close(); } catch {}
+packages/web/src/i18n/locales/en/aiAdvisory.js:73: cancel: 'Close',
+packages/web/src/i18n/locales/en/aiAdvisory.js:93: cancel: 'Close',
+packages/web/src/i18n/locales/en/alertCenter.js:115: close: 'Close',
+packages/web/src/i18n/locales/en/common.js:13: close: 'Close',
+packages/web/src/i18n/locales/en/heatmap.js:21: close: 'Close',
+packages/web/src/i18n/locales/en/legal.js:5: close: 'Close',
+packages/web/src/i18n/locales/en/portfoliosManage.js:110: close: 'Close',
+packages/web/src/i18n/locales/en/promptConfig.js:22: close: 'Close',
+packages/web/src/i18n/locales/en/soc.js:52: close: 'Close',
+packages/web/src/i18n/locales/en/stockDetail.js:235: close: 'Close',
+packages/web/src/i18n/locales/en/whaleHub.js:32: closeDetail: 'Close',
+packages/web/src/pages/admin/ShellMailConfigPage.tsx:425: "aria-label": t("common.close"),
+packages/web/src/pages/portfolio/manage/PortfolioManageDrawer.tsx:260: <button type="button" onClick={onClose} ref={closeRef} aria-label={t("common.close", { defaultValue: "Đóng" })}>
+packages/web/src/pages/portfolio/manage/PortfolioManageDrawer.tsx:541: {t("portfoliosManage.drawer.close", { defaultValue: "Đóng" })}
+packages/web/src/pages/tenant-admin/TenantAdminBillingPage.tsx:201: printWindow.document.close();
+packages/web/src/pages/watchlist/components/WatchlistContext.tsx:195: ch.close();
+packages/web/src/pages/watchlist/components/WatchlistContext.tsx:208: return () => { try { ch?.close(); } catch {} };
+packages/web/src/pages/watchlist/components/WatchlistDetailPanel.tsx:264: { className: "watchlistPage__slideOverClose", onClick: handleClose, "aria-label": t("common.close", { defaultValue: "Đóng" }) },
+packages/web/src/pages/ScreenerPage.tsx:247: close: r.close,
+packages/web/src/types/screener.ts:26: close: { key: "close", label: "close", format: "number", defaultOp: "gt", defaultValue: 0, min: 0 },
+packages/web/src/utils/VNInvestSignalAdapter.js:17: .filter((d) => d.date && d.close != null)
+packages/web/src/utils/VNInvestSignalAdapter.js:24: open: d.open != null ? Number(d.open) : Number(d.close),
+packages/web/src/utils/VNInvestSignalAdapter.js:25: high: d.high != null ? Number(d.high) : Number(d.close),
+packages/web/src/utils/VNInvestSignalAdapter.js:26: low: d.low != null ? Number(d.low) : Number(d.close),
+packages/web/src/utils/VNInvestSignalAdapter.js:27: close: Number(d.close),
