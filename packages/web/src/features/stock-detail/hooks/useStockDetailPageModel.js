@@ -206,7 +206,9 @@ export function useStockDetailPageModel({ env = DEFAULT_ENV, initialSymbol } = {
   // C4: Market CVD (1D) — chi fetch khi user chon metric='market'.
   // Khong de darkMoneyData (WhaleAlertCanonical) ghi de cvd_series cua Market CVD.
   useEffect(() => {
-    if (!symbol || cvdMetric !== "market") {
+    const tf = String(activeTimeframe || "").toLowerCase();
+    // C4/PLAN §151: khung 1W KHONG co Market CVD — giu Whale CVD, khong fetch/ghi de.
+    if (!symbol || cvdMetric !== "market" || tf === "w" || tf === "1w") {
       setMarketCvdDaily(null);
       return;
     }
@@ -221,7 +223,7 @@ export function useStockDetailPageModel({ env = DEFAULT_ENV, initialSymbol } = {
       .then((res) => { if (active) setMarketCvdDaily(res || null); })
       .catch(() => { if (active) setMarketCvdDaily(null); });
     return () => { active = false; };
-  }, [env, symbol, cvdMetric, cvdAnchor, activePeriod]);
+  }, [env, symbol, cvdMetric, cvdAnchor, activePeriod, activeTimeframe]);
 
   // 2. Deferred Lane: AI Advisory and Whale Feed matching the currently selected session date.
   // Dependencies: symbol, selectedSession. T1.2: session_date passed, limit 50, normalize items (T1.4).

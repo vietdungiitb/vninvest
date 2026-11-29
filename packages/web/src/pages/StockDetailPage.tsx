@@ -6,6 +6,8 @@ import { useParams } from "react-router-dom";
 import { useStockDetailPageModel } from "../features/stock-detail/hooks/useStockDetailPageModel.js";
 import { createCoreApiAdapter } from "../adapters/coreApiAdapter.js";
 import { useI18n } from "../context/LangContext.js";
+import { formatCvdTrustBadge } from "../utils/cvdTrustBadge.js";
+import { resolveChartOrderFlowData } from "../utils/cvdChartData.js";
 
 // T2.1: singleton adapter (F-15)
 let _pageCachedAdapter: any = null;
@@ -165,21 +167,12 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
   }, [isDailyOrWeeklyChart, darkMoneyData, whaleFeed]);
 
   const chartOrderFlowData = useMemo(() => {
-    if (!isDailyOrWeeklyChart) return orderFlowData;
-    const base = orderFlowData ? { ...orderFlowData } : {};
-    // C4: khi chon Market CVD o khung 1D, dung cvd_series tu API (C1/C2/C3),
-    // KHONG de darkMoneyData (WhaleAlertCanonical) ghi de.
-    if (cvdMetric === "market" && marketCvdDaily?.cvd_series) {
-      base.cvd_series = marketCvdDaily.cvd_series;
-      base._cvd_source = marketCvdDaily.cvd_source || "market_tick_aggregate";
-      base._cvd_coverage = marketCvdDaily.coverage_ratio;
-      base._cvd_metric = "market";
-      return base;
-    }
-    if (!darkMoneyData?.cvd_series) return orderFlowData;
-    base.cvd_series = darkMoneyData.cvd_series;
-    base._cvd_source = "dark-money-daily";
-    base._cvd_metric = "whale";
+    const resolved = resolveChartOrderFlowData({
+      isDailyOrWeeklyChart, cvdMetric, activeTimeframe,
+      marketCvdDaily, darkMoneyData, orderFlowData,
+    });
+    const base = resolved.data ? { ...resolved.data } : {};
+    if (resolved.source === "market") return base;
     const latestDarkFlow = Array.isArray(darkMoneyData?.dark_flow_series)
       ? darkMoneyData.dark_flow_series[darkMoneyData.dark_flow_series.length - 1]
       : null;
@@ -197,7 +190,7 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
       base.dark_flow_strength = df.strength;
     }
     return base;
-  }, [isDailyOrWeeklyChart, darkMoneyData, orderFlowData, cvdMetric, marketCvdDaily]);
+  }, [isDailyOrWeeklyChart, darkMoneyData, orderFlowData, cvdMetric, marketCvdDaily, activeTimeframe]);
 
   // S6: Load watchlists, resolve default, sync isWatched state.
   useEffect(() => {
@@ -356,17 +349,13 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
         onCvdMetricChange: setCvdMetric,
         onCvdAnchorChange: setCvdAnchor,
         cvdTrustBadge: (() => {
-          if (cvdMetric !== "market") return t("stockDetail.cvdWhale");
-          if (String(activeTimeframe).toLowerCase() === "w") {
+          if (String(activeTimeframe).toLowerCase() === "w" && cvdMetric === "market") {
             return t("stockDetail.cvdWeeklyUnsupported");
           }
+          if (cvdMetric !== "market") return t("stockDetail.cvdWhale");
           const source = chartOrderFlowData?._cvd_source;
-          const coverage = chartOrderFlowData?._cvd_coverage;
-          if (!source) return t("stockDetail.cvdWhale");
-          const pct = Math.round(Number(coverage || 0) * 100);
-          if (source === "full_tick") return t("stockDetail.cvdFullTick", { pct });
-          if (source === "partial_tick") return t("stockDetail.cvdPartialTick", { pct });
-          return t("stockDetail.cvdFallbackOnly");
+          if (!source || source === "dark-money-daily") return t("stockDetail.cvdWhale");
+          return formatCvdTrustBadge(source, chartOrderFlowData?._cvd_coverage, t);
         })(),
         whaleSignals: chartWhaleSignals,
         workspaceId: `stock-${symbol}`,

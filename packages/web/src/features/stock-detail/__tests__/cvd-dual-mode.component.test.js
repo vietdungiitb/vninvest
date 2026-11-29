@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { mapToCvdSeries } from "../../../utils/VNInvestSignalAdapter.js";
 import { formatCvdTrustBadge } from "../../../utils/cvdTrustBadge.js";
+import { resolveChartOrderFlowData } from "../../../utils/cvdChartData.js";
 
 describe("C4 dual-mode CVD adapter", () => {
   it("mapToCvdSeries preserves C2/C3 fields", () => {
@@ -56,11 +57,43 @@ describe("C4 dual-mode CVD adapter", () => {
   });
 });
 
+describe("C4 chart source resolution", () => {
+  it("1D + market uses Market CVD series, not darkMoneyData", () => {
+    const r = resolveChartOrderFlowData({
+      isDailyOrWeeklyChart: true, cvdMetric: "market", activeTimeframe: "1D",
+      marketCvdDaily: { cvd_series: [{ bucket_ts: "m" }], cvd_source: "partial_tick", coverage_ratio: 0.21 },
+      darkMoneyData: { cvd_series: [{ bucket_ts: "whale" }] },
+      orderFlowData: { foo: 1 },
+    });
+    expect(r.source).toBe("market");
+    expect(r.data._cvd_coverage).toBe(0.21);
+    expect(r.data.cvd_series[0].bucket_ts).toBe("m");
+  });
+
+  it("1W + market stays on Whale CVD", () => {
+    const r = resolveChartOrderFlowData({
+      isDailyOrWeeklyChart: true, cvdMetric: "market", activeTimeframe: "W",
+      marketCvdDaily: { cvd_series: [{ bucket_ts: "m" }] },
+      darkMoneyData: { cvd_series: [{ bucket_ts: "whale" }] },
+    });
+    expect(r.source).toBe("whale_weekly");
+    expect(r.data._cvd_metric).toBe("whale");
+    expect(r.data.cvd_series[0].bucket_ts).toBe("whale");
+  });
+});
+
 describe("C4 trust badge", () => {
+  const viLabels = {
+    "stockDetail.cvdFullTick": "Tick đầy đủ ({pct}%)",
+    "stockDetail.cvdPartialTick": "Tick một phần ({pct}% KL phiên)",
+    "stockDetail.cvdFallbackOnly": "Chỉ lệnh lớn ≥500M",
+  };
+  const t = (key, opts) => (viLabels[key] || key).replace("{pct}", String(opts?.pct ?? ""));
+
   it("labels real coverage, never claims verified 100%", () => {
-    expect(formatCvdTrustBadge("full_tick", 0.95)).toContain("95%");
-    expect(formatCvdTrustBadge("partial_tick", 0.21)).toContain("21%");
-    expect(formatCvdTrustBadge("whale_fallback_only", 0)).toContain("500M");
-    expect(formatCvdTrustBadge("partial_tick", 0.21)).not.toContain("100%");
+    expect(formatCvdTrustBadge("full_tick", 0.95, t)).toContain("95%");
+    expect(formatCvdTrustBadge("partial_tick", 0.21, t)).toContain("21%");
+    expect(formatCvdTrustBadge("whale_fallback_only", 0, t)).toContain("500M");
+    expect(formatCvdTrustBadge("partial_tick", 0.21, t)).not.toContain("100%");
   });
 });
