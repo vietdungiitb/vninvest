@@ -100,18 +100,31 @@ describe('chartAdapter — adj_close là giá hệ thống', () => {
     expect(bars[0].open).toBeCloseTo(5900 * 5595.35 / 6000, 2);
   });
 
-  it('intraday không có metadata adjusted → vẫn dùng close của payload', () => {
+  it('intraday: payload chỉ có adj_close (từ bar.close) → render đúng giá', () => {
     const state = { priceBasis: 'init' } as { priceBasis: string; basisNote?: string };
     const bars = parseBars({
       points: [{
         date: '2026-11-29T09:00:00', open: 10, high: 13, low: 9,
-        close: 12, volume: 100,
+        adj_close: 12, volume: 100,
       }],
       adjusted_display: true,
     }, state);
     expect(bars).toHaveLength(1);
     expect(bars[0].close).toBe(12);
     expect(bars[0].open).toBe(10);
+  });
+
+  it('FE KHÔNG đọc key close cũ: payload có close=999 nhưng adj_close=12 → vẫn dùng 12', () => {
+    const state = { priceBasis: 'init' } as { priceBasis: string; basisNote?: string };
+    const bars = parseBars({
+      points: [{
+        date: '2026-11-29T09:00:00', open: 10, high: 13, low: 9,
+        adj_close: 12, close: 999, volume: 100,
+      }],
+      adjusted_display: true,
+    }, state);
+    expect(bars).toHaveLength(1);
+    expect(bars[0].close).toBe(12);
   });
 
   it('R-B: notify listener khi basis doi', () => {

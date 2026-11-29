@@ -5,7 +5,7 @@ export type HistoryAction = "BUY" | "SELL" | "HOLD" | "STAND_ASIDE" | null;
 
 export interface HistoryRow {
   symbol: string;
-  close: number | null;
+  adj_close: number | null;
   action: HistoryAction;
   score: number | null;
 }
@@ -55,12 +55,12 @@ export function buildTrades(
   currentPrices: Record<string, number | null> | null
 ): TradeResult[] {
   const asc = [...runs].sort((a, b) => a.timestamp - b.timestamp);
-  const bySymbol = new Map<string, { ts: number; close: number }[]>();
+  const bySymbol = new Map<string, { ts: number; adj_close: number }[]>();
   asc.forEach((run) => {
     run.rows.forEach((row) => {
-      if (row.close == null) return;
+      if (row.adj_close == null) return;
       if (!bySymbol.has(row.symbol)) bySymbol.set(row.symbol, []);
-      bySymbol.get(row.symbol)!.push({ ts: run.timestamp, close: row.close });
+      bySymbol.get(row.symbol)!.push({ ts: run.timestamp, adj_close: row.adj_close });
     });
   });
 
@@ -68,13 +68,13 @@ export function buildTrades(
   asc.forEach((run) => {
     run.rows.forEach((row) => {
       if (row.action !== "BUY" && row.action !== "SELL") return;
-      if (row.close == null) return;
-      const entry = row.close;
+      if (row.adj_close == null) return;
+      const entry = row.adj_close;
       let exit: number | null =
         currentPrices && currentPrices[row.symbol] != null ? currentPrices[row.symbol] : null;
       if (exit == null) {
         const later = bySymbol.get(row.symbol)?.find((d) => d.ts > run.timestamp);
-        exit = later ? later.close : null;
+        exit = later ? later.adj_close : null;
       }
       if (exit == null) return;
       const win = row.action === "BUY" ? exit > entry : exit < entry;

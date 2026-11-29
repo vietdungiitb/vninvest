@@ -212,7 +212,8 @@ def materialize_symbol_snapshot_from_vnbroker(symbols: list[str] | None = None):
             live = live_snapshots.get(sym)
             if live is not None:
                 live_prices[sym] = {
-                    'close': Decimal(str(live['close'])),
+                    # Dict nội bộ và consumer :237 đổi key đồng bộ.
+                    'adj_close': Decimal(str(live['close'])),
                     'volume': int(live['volume']),
                     'open': Decimal(str(live.get('open') or live['close'])),
                     'high': Decimal(str(live.get('high') or live['close'])),
@@ -234,7 +235,7 @@ def materialize_symbol_snapshot_from_vnbroker(symbols: list[str] | None = None):
                 # Live price: prefer vnbroker realtime, fall back to DB snapshot
                 live = live_prices.get(symbol)
                 if live:
-                    live_close = live['close']
+                    live_close = live['adj_close']
                     live_volume = live['volume']
                     live_open = live['open']
                     live_high = live['high']

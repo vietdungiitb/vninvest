@@ -244,7 +244,7 @@ export function ScreenerPage() {
       timestamp: Date.now(),
       rows: (data.matched || []).map((r: ScreenerRow) => ({
         symbol: r.symbol,
-        close: r.close,
+        adj_close: r.adj_close,
         action: r.ai_advisory?.strategy_action ?? null,
         score: r.ai_advisory?.ai_score_0_100 ?? null })) };
     setHistory(saveScreenerRun(entry));

@@ -11,10 +11,10 @@ vi.mock("../../../context/LangContext.js", () => ({
   }),
 }));
 
-function row(symbol: string, close: number): ScreenerRow {
+function row(symbol: string, adj_close: number): ScreenerRow {
   return {
     symbol,
-    close,
+    adj_close,
     rsi_14: 50,
     sma20: null,
     sma50: null,

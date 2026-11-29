@@ -17,18 +17,12 @@ class StockProfileSerializer(serializers.ModelSerializer):
 
 
 class DailyPriceSerializer(serializers.ModelSerializer):
-    # Slice D: cột `close` đã xoá, nhưng GIỮ key payload `close` cho mọi client
-    # (kể cả FE cũ) — giá trị là `adj_close` (giá hệ thống, SSOT).
-    close = serializers.SerializerMethodField()
-
+    # Payload chỉ trả `adj_close` (giá hệ thống, SSOT) — không còn key `close`.
     class Meta:
         model = DailyPrice
         fields = [
-            'symbol', 'date', 'open', 'high', 'low', 'close', 'raw_close',
+            'symbol', 'date', 'open', 'high', 'low', 'raw_close',
             'volume', 'value', 'change_pct', 'source', 'is_adjusted',
             'adj_close', 'adj_factor', 'price_source',
         ]
         read_only_fields = fields
-
-    def get_close(self, obj):
-        return obj.adj_close

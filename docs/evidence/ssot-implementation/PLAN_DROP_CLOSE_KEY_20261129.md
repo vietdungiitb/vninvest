@@ -30,7 +30,7 @@ regex = ['"]close['"]\s*: | \.close\b | \bclose\s*=
 - **AC1**: `pytest .../test_close_key_contract.py -q` — test fail-before: payload `_serialize_price_point` **không có key `close`**, có `adj_close`; serializer không trả `close`.
 - **AC2**: FE `npx vitest run src/adapters/__tests__/chartAdapter.adjusted.component.test.ts` + component tests screener/heatmap xanh với payload chỉ có `adj_close`.
 - **AC3**: grep inventory lại — **0 `PAYLOAD_KEY close`** trong các file thuộc §2 (KHÔNG tính non-goal). Lệnh grep kèm file:line trong evidence.
-- **AC4**: giá không đổi — daily `adj_close` lấy đúng `effective_close`/`close_price`; **intraday `adj_close` lấy đúng `bar.close`** (chỉ đổi key, không đổi số). Test `test_intraday_key_rename_preserves_value` assert chênh 0 và `chartAdapter` nhánh intraday vẫn render được.
+- **AC4**: giá không đổi — daily `adj_close` lấy đúng **trường SSOT `row.adj_close`** (helper `_adj_close_of` xử lý dict/model), **KHÔNG fallback `raw_close`** — dòng thiếu adj vẫn `None` và FE bỏ nến; **intraday `adj_close` lấy đúng `bar.close`** (chỉ đổi key, không đổi số). Test `test_intraday_key_rename_preserves_value` assert chênh 0 và `chartAdapter` nhánh intraday vẫn render được.
 - **AC5**: staging deploy + probe tái tạo bằng `docker exec -i -e DJANGO_DEBUG=1 -w /app/src vninvest-core-api python manage.py shell` với: lấy 2 `DailyPrice` thật của AAH, gọi `_aggregate_daily_rows(rows, 'D')`, print `sorted(points[0].keys())` — assert có `adj_close`, **không có `close`**. (Không dùng HTTP vì endpoint cần tenant/PAT scope `market:read` — ghi rõ HTTP probe là CHƯA CHẠY nếu không có token.) Integrity full-scan không violation mới.
 
 ## 4. SCOPE / LIMIT / rollback

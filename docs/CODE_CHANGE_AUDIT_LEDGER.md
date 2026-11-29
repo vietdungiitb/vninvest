@@ -1,3 +1,9 @@
+## Entry 720: Bỏ triệt để key close khỏi payload giá — B8 PASS (2026-11-29)
+
+- BE: mọi payload giá (chart/bars daily+W/M, intraday/ticker, screener, technicals, serializer) chỉ trả key `adj_close`; daily lấy đúng trường SSOT qua helper `_adj_close_of` (xử lý dict `.values()`), **không fallback `raw_close`** — Option 2 giữ nguyên; intraday lấy `bar.close` nhưng đổi tên key.
+- FE: chartAdapter (cả nhánh intraday), heatmap, screener page/history/store/results/export, signal adapter — ghi/đọc `adj_close`.
+- B3 audit 4 vòng (3 NEED_REVISION + 1 scope-completion) → PASS; B8 v1 4 objection → v2 **PASS**. Grep sau: scope §2 `PAYLOAD_KEY close = 0`, control non-goal vẫn có 5.
+- Gate: 21 unit BE + 9 vitest + 126 FE component + `tsc --noEmit` sạch + `pre-push-gate` 36 PASS. DB-test 36 errors do thiếu Postgres local — CHƯA CHẠY; sẽ chạy staging sau deploy. Không migration/flag/data.
 ## Entry 719: Baseline full BE suite — 3865 test / 60 fail / 234 err (DOC-ONLY, 2026-11-29)
 
 - Agent `fullbe-baseline-evidence` · Branch `docs/fullbe-baseline-evidence-1129` · Code `origin/dev f5b466ac1` · DB tam VPS.

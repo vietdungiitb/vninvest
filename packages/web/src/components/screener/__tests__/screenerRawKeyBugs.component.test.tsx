@@ -81,7 +81,7 @@ describe("screener raw-key regressions (UE-01/UE-02)", () => {
               ruleId: null,
               ruleName: "R1",
               timestamp: Date.now(),
-              rows: [{ symbol: "VCI", close: 10, action: "BUY", score: 20 }],
+              rows: [{ symbol: "VCI", adj_close: 10, action: "BUY", score: 20 }],
             },
           ],
         } as any)

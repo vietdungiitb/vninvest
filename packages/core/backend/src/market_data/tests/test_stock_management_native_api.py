@@ -200,6 +200,7 @@ class StockManagementNativeApiTestCase(TestCase):
             high=18.1,
             low=17.7,
             close=18.0,
+            adj_close=18.0,
             volume=9500,
             source='core',
         )
@@ -210,6 +211,7 @@ class StockManagementNativeApiTestCase(TestCase):
             high=18.5,
             low=17.9,
             close=18.3,
+            adj_close=18.3,
             volume=11000,
             source='core',
         )
@@ -264,7 +266,7 @@ class StockManagementNativeApiTestCase(TestCase):
         payload = unwrapped_json(response)
         self.assertEqual(payload['interval'], '1H')
         self.assertEqual(len(payload['points']), 2)
-        self.assertEqual(payload['points'][-1]['close'], 18.4)
+        self.assertEqual(payload['points'][-1]['adj_close'], 18.4)
 
     def test_stock_chart_accepts_30m_timeframe_alias(self):
         now = timezone.now().replace(second=0, microsecond=0)
@@ -357,6 +359,7 @@ class StockManagementNativeApiTestCase(TestCase):
             high=18.1,
             low=17.7,
             close=18.0,
+            adj_close=18.0,
             volume=9500,
             source='core',
         )
@@ -367,6 +370,7 @@ class StockManagementNativeApiTestCase(TestCase):
             high=18.5,
             low=17.9,
             close=18.3,
+            adj_close=18.3,
             volume=11000,
             source='core',
         )
@@ -377,7 +381,7 @@ class StockManagementNativeApiTestCase(TestCase):
         payload = unwrapped_json(response)
         self.assertEqual(payload['timeframe'], 'D')
         self.assertEqual(len(payload['points']), 2)
-        self.assertEqual(payload['points'][-1]['close'], 18.3)
+        self.assertEqual(payload['points'][-1]['adj_close'], 18.3)
         self.assertIn('latest_close', payload['technical'])
 
     def test_stock_chart_uses_market_data_even_when_profile_missing(self):
@@ -389,6 +393,7 @@ class StockManagementNativeApiTestCase(TestCase):
             high=44.1,
             low=43.2,
             close=43.9,
+            adj_close=43.9,
             volume=9000,
             source='core',
         )
@@ -399,7 +404,7 @@ class StockManagementNativeApiTestCase(TestCase):
         payload = unwrapped_json(response)
         self.assertEqual(payload['symbol'], 'VGC')
         self.assertEqual(len(payload['points']), 1)
-        self.assertEqual(payload['points'][0]['close'], 43.9)
+        self.assertEqual(payload['points'][0]['adj_close'], 43.9)
 
     def test_stock_chart_returns_not_found_when_symbol_absent_from_all_sources(self):
         response = self.client.get('/core/v1/stock-management/stocks/ZZZZ/chart/?timeframe=D&days=30')
@@ -456,6 +461,7 @@ class StockManagementNativeApiTestCase(TestCase):
             high=18.1,
             low=17.7,
             close=18.0,
+            adj_close=18.0,
             volume=9500,
             source='core',
         )
@@ -466,6 +472,7 @@ class StockManagementNativeApiTestCase(TestCase):
             high=18.5,
             low=17.9,
             close=18.3,
+            adj_close=18.3,
             volume=11000,
             source='core',
         )
@@ -1660,6 +1667,7 @@ class StockManagementNativeApiTestCase(TestCase):
             high=44.1,
             low=43.2,
             close=43.9,
+            adj_close=43.9,
             volume=9000,
             source='core',
         )

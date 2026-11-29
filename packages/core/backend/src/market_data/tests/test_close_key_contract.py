@@ -6,7 +6,11 @@ from types import SimpleNamespace
 from django.test import SimpleTestCase
 
 from market_data.serializers import DailyPriceSerializer
-from market_data.stock_mgmt_native_views import _serialize_price_point
+from market_data.stock_mgmt_native_views import (
+    _adj_close_of,
+    _ohlcv_bar_from_intraday,
+    _serialize_price_point,
+)
 
 
 class CloseKeyContractTests(SimpleTestCase):
@@ -25,6 +29,13 @@ class CloseKeyContractTests(SimpleTestCase):
         self.assertEqual(point['adj_close'], Decimal('17940'))
         self.assertEqual(point['raw_close'], Decimal('42750'))
 
+    def test_adj_close_helper_supports_dict_rows(self):
+        # history_rows là dict từ .values() — getattr trả None, phải dùng Mapping.
+        self.assertEqual(_adj_close_of({'adj_close': Decimal('17940')}), Decimal('17940'))
+        self.assertEqual(_adj_close_of(SimpleNamespace(adj_close=Decimal('17940'))),
+                         Decimal('17940'))
+        self.assertIsNone(_adj_close_of({'raw_close': Decimal('42750')}))
+
     def test_serializer_has_no_close_key(self):
         obj = SimpleNamespace(
             symbol='TPB', date=date(2022, 1, 4),
@@ -38,3 +49,22 @@ class CloseKeyContractTests(SimpleTestCase):
         data = DailyPriceSerializer(obj).data
         self.assertNotIn('close', data)
         self.assertEqual(Decimal(str(data['adj_close'])), Decimal('17940'))
+
+    def test_intraday_key_rename_preserves_value(self):
+        """IntradayBar chỉ có `close`: đổi TÊN key, GIỮ NGUYÊN giá trị."""
+        dt = datetime(2026, 11, 29, 9, 0)
+        bar = SimpleNamespace(
+            datetime=dt,
+            open=Decimal('118000'), high=Decimal('119000'), low=Decimal('117500'),
+            close=Decimal('118500'), volume=1000,
+        )
+        point = _serialize_price_point(
+            dt, bar.open, bar.high, bar.low, bar.close, bar.volume,
+        )
+        self.assertNotIn('close', point)
+        # Chênh 0: adj_close lấy đúng bar.close, KHÔNG suy từ nguồn khác.
+        self.assertEqual(Decimal(str(point['adj_close'])), bar.close)
+
+        ohlcv = _ohlcv_bar_from_intraday(bar)
+        self.assertNotIn('close', ohlcv)
+        self.assertEqual(Decimal(str(ohlcv['adj_close'])), bar.close)

@@ -85,9 +85,9 @@ class IntradayPricesApiTestCase(TestCase):
         self.assertEqual(payload['days'], 2)
         self.assertEqual(len(payload['points']), 2)
         self.assertEqual(payload['points'][0]['date'], first_bar.datetime.isoformat())
-        self.assertEqual(payload['points'][0]['close'], 118.5)
+        self.assertEqual(payload['points'][0]['adj_close'], 118.5)
         self.assertEqual(payload['points'][1]['date'], second_bar.datetime.isoformat())
-        self.assertEqual(payload['points'][1]['close'], 118.9)
+        self.assertEqual(payload['points'][1]['adj_close'], 118.9)
         fetch_intraday_ohlcv_mock.assert_not_called()
 
     @patch('market_data.vnbroker_adapter.fetch_intraday_ohlcv', side_effect=AssertionError('provider path must not run in request path'))
