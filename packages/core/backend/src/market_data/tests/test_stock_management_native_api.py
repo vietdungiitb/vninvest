@@ -246,7 +246,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.95,
             close=18.20,
             volume=10000,
-            source='core', price_source='core',
+            source='core',
         )
         IntradayBar.objects.create(
             symbol='TPB',
@@ -257,7 +257,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=18.10,
             close=18.40,
             volume=12000,
-            source='core', price_source='core',
+            source='core',
         )
 
         response = self.client.get('/core/v1/stock-management/stocks/TPB/chart/?timeframe=1H&days=5')
@@ -279,7 +279,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.95,
             close=18.05,
             volume=5000,
-            source='core', price_source='core',
+            source='core',
         )
 
         response = self.client.get('/core/v1/stock-management/stocks/TPB/chart/?timeframe=30m&days=2')
@@ -317,7 +317,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.90,
             close=18.20,
             volume=15000,
-            source='core', price_source='core',
+            source='core',
         )
         UnifiedAlert.objects.create(
             alert_type=UnifiedAlert.AlertTypeChoices.DARK_FLOW,
@@ -497,7 +497,7 @@ class StockManagementNativeApiTestCase(TestCase):
             low=17.90,
             close=18.20,
             volume=15000,
-            source='core', price_source='core',
+            source='core',
         )
         UnifiedAlert.objects.create(
             alert_type=UnifiedAlert.AlertTypeChoices.DARK_FLOW,
