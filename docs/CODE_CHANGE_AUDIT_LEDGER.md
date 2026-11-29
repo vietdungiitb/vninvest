@@ -4,6 +4,11 @@
 - Thêm `@property close → raw_close` (không phải field) để fixture `DailyPrice(close=...)` không vỡ; `makemigrations --check` sạch.
 - Gate: **74 BE + 8 FE passed**, `pre-push-gate` 36 PASS, B8 **PASS**. CHƯA CHẠY: backup/apply/integrity trên staging, full BE DB-test.
 - Cutover: `--backup` → checksum → maintenance window → `--apply` (ACCESS EXCLUSIVE) → `migrate --fake market_data 0019`. Không chạy `migrate` thường trước backup.
+## Entry 716: Sau DROP close — factor ratio chỉ đối chiếu dòng CafeF (2026-11-29)
+
+- Staging sau migration `0019`: cột `close` đã biến mất, backup `market_data_close_backup_final_20261129` có 4.608.523 dòng; `raw_close=2.111.930`, `adj_close=4.467.725`.
+- Full-scan đầu sau DROP cho `factor_close_mismatch=155.742` (false positive): `raw_close` bị dùng làm mẫu số cho dòng relabel/anchor có `adj_factor=1` theo base adjusted. Sửa `cafef/integrity.py`: chỉ đối chiếu ratio khi `price_source='cafef'` (raw_close = close_raw); relabel/anchor bỏ qua; giữ phát hiện factor sai ở dòng CafeF. Test fail-before `test_factor_check_skips_relabel_and_anchor_basis_after_drop` + 32 test xanh.
+- CHƯA CHẠY: re-scan staging sau deploy fix.
 ## Entry 715: Slice D — xoá `DailyPrice.close`, hệ số dùng adjusted (2026-11-29)
 
 - Branch `feat/drop-close-final` (worktree `price-rebase-s2`), theo plan `PLAN_DROP_CLOSE_FINAL_20261129.md` (B3 PASS). KHÔNG commit/push/deploy, KHÔNG đổi flag.
