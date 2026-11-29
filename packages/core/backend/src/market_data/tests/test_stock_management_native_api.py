@@ -592,6 +592,10 @@ class StockManagementNativeApiTestCase(TestCase):
             'financials_loaded_successfully')
 
     def test_stock_management_technicals_bulk_returns_compatible_technical_payload(self):
+        # Cache bulk technicals khóa theo (symbols, ngày) — test trước trong lớp
+        # có thể đã cache payload rỗng cho TPB,FPT. Xóa để test này độc lập.
+        from django.core.cache import cache
+        cache.clear()
         start_date = timezone.localdate() - timedelta(days=70)
         for offset in range(60):
             trade_date = start_date + timedelta(days=offset)
