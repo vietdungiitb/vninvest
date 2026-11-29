@@ -556,14 +556,16 @@ class SessionFactsCvdView(APIView):
             'data_quality': _reconciliation_quality(
                 symbol, 'verified' if self._metric == 'market' else 'derived_from_whale_alerts'
             ),
+            # SR-03: top-level phai tong hop TOAN BO bucket, khong lay buckets[0].
             'cvd_source': (
-                buckets[0].get('cvd_source', 'whale_fallback_only') if buckets
-                else 'whale_fallback_only'
+                min((b.get('cvd_source', 'whale_fallback_only') for b in buckets),
+                    key=lambda s: {'whale_fallback_only': 0, 'partial_tick': 1, 'full_tick': 2}.get(s, 0))
+                if buckets else 'whale_fallback_only'
             ),
-            'coverage_ratio': buckets[0].get('coverage_ratio', 0.0) if buckets else 0.0,
+            'coverage_ratio': min((float(b.get('coverage_ratio') or 0.0) for b in buckets), default=0.0),
             'revision': revision,
             'updated_at': dj_timezone.localtime(revision_dt).isoformat() if revision_dt is not None else None,
-            'trade_count': (buckets[0].get('trade_count') or None) if buckets else None,
+            'trade_count': sum(int(b.get('trade_count') or 0) for b in buckets) or None,
             'coverage_from': coverage_from.isoformat(),
             'cvd_series': [
                 {
@@ -700,11 +702,15 @@ class SessionFactsCvdView(APIView):
             'data_quality': _reconciliation_quality(
                 symbol, 'verified' if self._metric == 'market' else 'derived_from_whale_alerts'
             ),
-            'coverage_ratio': bucket_rows[0].get('coverage_ratio', 0.0) if bucket_rows else 0.0,
-            'cvd_source': bucket_rows[0].get('cvd_source', 'whale_fallback_only') if bucket_rows else 'whale_fallback_only',
+            'coverage_ratio': min((float(b.get('coverage_ratio') or 0.0) for b in bucket_rows), default=0.0),
+            'cvd_source': (
+                min((b.get('cvd_source', 'whale_fallback_only') for b in bucket_rows),
+                    key=lambda s: {'whale_fallback_only': 0, 'partial_tick': 1, 'full_tick': 2}.get(s, 0))
+                if bucket_rows else 'whale_fallback_only'
+            ),
             'revision': revision,
             'updated_at': dj_timezone.localtime(facts.computed_at).isoformat(),
-            'trade_count': bucket_rows[0].get('trade_count') if bucket_rows else None,
+            'trade_count': sum(int(b.get('trade_count') or 0) for b in bucket_rows) or None,
             'cvd_series': [
                 {
                     'bucket_ts': dj_timezone.localtime(bucket_row['bucket_ts']).isoformat(),
