@@ -46,7 +46,7 @@
 - Fail-before → pass-after **7/7** trên VPS; migration end-to-end 3 row trùng → 3 key, `min_len=64`, partial index xác nhận. Re-audit 2 vòng → `AGREE`.
 - Gates: `check-multi-agent` 0; `pre-push-gate` 36 PASS; `makemigrations --check` 0. Không ghi staging.
 
-## Entry 698: Ngừng đọc DailyPrice.close trực tiếp (giữ cột để rollback)
+## Entry 702: Ngừng đọc DailyPrice.close trực tiếp (giữ cột để rollback)
 
 - **Owner chot**: khong drop/khong rename `close`; `adj_close` SSOT; `close` chi fallback trong `pricing.py` (diem tuong thich duy nhat). Backfill ~930k dong con thieu la slice sau.
 - **Code** (20 file BE/FE): `pricing.effective_close/effective_ohlc` uu tien adj_close, tra None khi ca hai thieu (bo raise), them `rebase_base_close()`; consumer (chart/ohlcv/NAV/tran-san/he so/technical/screener/advisory) khong doc close truc tiep; FE chartAdapter bo nhanh raw, bo nen khi thieu adj_close; `integrity.py` them `adj_close_null` (khong mark violation); consumer khong ep None→0.
@@ -55,7 +55,7 @@
 - **Migration**: them `0017_merge_20261128_2159.py` do `makemigrations --merge` sinh de giai 2 leaf (0015/0016 tu agent khac); doc system-design regen 154 migration.
 - **Ledger**: don 3 conflict marker tu cac merge truoc + doi duplicate Entry 683 thanh 695.
 - **Reservation**: intraday `IntradayBar` khong co adj_close (can slice rieng); NAV value-preserving da test; khong deploy staging trong slice nay.
-## Entry 701: Apply backfill adj_close tren staging — 787.904 dong, khong violation moi (2026-11-29)
+## Entry 703: Apply backfill adj_close tren staging - 787.904 dong, khong violation moi (2026-11-29)
 
 - Sau PR #628 merge/deploy: `--verify-sample` PASS (`matched=30/30 within=29/30 skipped=1/10 SMA`), `--backup rows=852155`, rollback SQL in ra.
 - `--apply`: verify 907 ma → `matched=907/907`, `skipped=53/907` (5,84% ≤10%), ghi **787.904 dong / 854 ma** (2 log: 787904 + 4680 phan con). Con **64.251 dong / dung 53 ma** bi loai giu NULL.
