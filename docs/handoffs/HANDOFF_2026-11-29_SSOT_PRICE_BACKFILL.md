@@ -10,6 +10,14 @@
 3. **Backfill**: `--verify-sample` PASS (`matched=30/30`, `within=29/30`, SMA trượt 1/10); `--backup rows=852155`; `--apply` ghi **787.904 dòng / 854 mã**, còn **64.251 dòng / 53 mã** giữ NULL. So backup `adj_close<>close=0`; 100 mã random value mismatch 0. Integrity full-scan counts **y hệt baseline**, không violation mới (baseline `ok=false` có sẵn). Evidence `BACKFILL_IMPLEMENTATION_EVIDENCE_20261129.md`, `LEGACY_ADJUSTED_ORACLE_20261129.md`.
 4. **Slice xoá close**: inventory **322 hit** sinh bằng lệnh (`CLOSE_USAGE_INVENTORY_20261129.txt`); plan A→B→C→D tại `PLAN_DROP_CLOSE_INVENTORY_20261129.md`, B3 audit **PASS** sau 3 vòng. Chưa đổi schema/code.
 
+## Cập nhật cuối ngày (sau quyết định Entry 706)
+
+- Owner/auditor độc lập chốt **Option 2**: không fetch provider cho 53 mã; `pricing.py`/FE phải fail-closed thật (`PR #634`).
+- Slice A+B (`PR #636`): thêm `raw_close` nullable (migration `0018`), `effective_close/ohlc` trả `None` khi thiếu cả adj+raw, FE bỏ nhánh `p.close` + nhãn `missing_adjusted`, command `backfill_raw_close`. 68 BE + 8 FE + B8 PASS.
+- Slice B apply staging: **2.111.930 dòng** raw được backfill, 0 mismatch trong 100 mẫu đối chiếu CafeF; backup `market_data_rawclose_backup_20261129` + rollback SQL.
+- Fix integrity (`PR #638`): `factor_close_mismatch` tăng giả 155.742 do dùng `raw_close` làm mẫu số; sửa về `close` → re-scan về đúng baseline 10.406. 69 BE + 8 FE.
+- Reservation: `unmapped_with_adjustment` +717, `mixed_basis_symbol` +1 so baseline trước PR #636 — drift từ writer slice khác, chưa tự sửa.
+
 ## Next steps / owner
 
 1. **Owner chốt 53 mã còn `adj_close=NULL`**: raw CafeF chỉ phủ 297/2000 mẫu (~15%) — fetch provider basis riêng hay chấp nhận không hiển thị. Đây là điều kiện mở slice D (drop cột).

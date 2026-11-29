@@ -39,7 +39,23 @@ Branch `feat/slice-a-raw-close` · Quyết định Entry 706 (Option 2) · Plan 
 
 `unmapped_with_adjustment` 2238→2955 và `mixed_basis_symbol` 109→110 là drift từ writer của slice khác trong cùng khung giờ — slice A/B không sửa `adj_close` của nhóm này; phải đo lại sau deploy fix để phân biệt.
 
-## 5. CHƯA CHẠY
+## 5. Re-scan sau deploy fix (PR #638)
+
+```
+docker exec -e DJANGO_DEBUG=1 -w /app/src vninvest-core-api \
+  python manage.py check_price_integrity --json
+```
+```json
+{"ok": false, "violations": ["factor_close_mismatch","mixed_basis_symbol","residual_adjusted_legacy","unmapped_with_adjustment"],
+ "counts": {"residual_adjusted_legacy":5137,"unmapped_with_adjustment":2955,
+            "factor_out_of_bounds":0,"factor_close_mismatch":10406,"orphan_adjustment":0,
+            "mixed_basis_symbol":110,"coverage_below_min":0,"adj_close_null":0},
+ "rows":4608523,"cafef_rows":1018759,"since":null}
+```
+
+`factor_close_mismatch` **trở lại đúng baseline 10.406** (không còn 155.742 giả). Hai chỉ số `unmapped_with_adjustment` 2238→2955 (+717) và `mixed_basis_symbol` 109→110 (+1) vẫn cao hơn baseline đo trước PR #636; slice A/B **không ghi `adj_close`** cho nhóm `unmapped_cafef` nên đây là drift từ writer của slice khác trong cùng khung giờ — ghi nhận làm reservation, không tự sửa ngoài scope.
+
+## 6. CHƯA CHẠY
 
 - `--dry-run/--backup/--apply` của slice B trên staging — code chưa merge/deploy. Không tự apply 2,3M dòng trước khi có backup + deploy.
 - BE DB-tests (`data_ingest/tests/test_tasks.py`) — 15 errors do `OperationalError: connection timeout expired` (không có Postgres local). Chạy trên staging sau deploy.
