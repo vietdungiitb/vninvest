@@ -4,7 +4,7 @@
 - Thêm `@property close → raw_close` (không phải field) để fixture `DailyPrice(close=...)` không vỡ; `makemigrations --check` sạch.
 - Gate: **74 BE + 8 FE passed**, `pre-push-gate` 36 PASS, B8 **PASS**. CHƯA CHẠY: backup/apply/integrity trên staging, full BE DB-test.
 - Cutover: `--backup` → checksum → maintenance window → `--apply` (ACCESS EXCLUSIVE) → `migrate --fake market_data 0019`. Không chạy `migrate` thường trước backup.
-## Entry 713: Slice D — xoá `DailyPrice.close`, hệ số dùng adjusted (2026-11-29)
+## Entry 715: Slice D — xoá `DailyPrice.close`, hệ số dùng adjusted (2026-11-29)
 
 - Branch `feat/drop-close-final` (worktree `price-rebase-s2`), theo plan `PLAN_DROP_CLOSE_FINAL_20261129.md` (B3 PASS). KHÔNG commit/push/deploy, KHÔNG đổi flag.
 - Model bỏ field `close`; migration `0019_remove_dailyprice_close.py` do `makemigrations` sinh (leaf duy nhất, phụ thuộc `0018` — không tự đặt số). `rebase_base_close()` = `adj_close` (D-01); `effective_ohlc()` suy factor từ `adj_factor` hoặc `adj_close/raw_close`, fallback adj_close, trả None khi thiếu cả adj+raw; integrity base = `raw_close` → skip mismatch khi None.
