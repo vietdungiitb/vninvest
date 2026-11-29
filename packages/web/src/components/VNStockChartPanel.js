@@ -61,6 +61,12 @@ export default function VNStockChartPanel({
   licenseKey,
   // Observer co san cua widget (silent, goi sau moi lan validate) — optional.
   onLicenseDiagnostic,
+  // C4 dual-mode CVD trust badge (truyen tu StockDetailPage).
+  cvdMetric = 'whale',
+  cvdAnchor = 'none',
+  onCvdMetricChange,
+  onCvdAnchorChange,
+  cvdTrustBadge,
 }) {
   const { t: globalT, locale } = useI18n();
   const t = useCallback((key, options) => {
@@ -685,6 +691,38 @@ onSymbolChange: (sym) => {
               ),
             )),
         )
+      : null,
+    cvdTrustBadge
+      ? e(
+        'div',
+        {
+          className: 'flex items-center gap-2 px-3 py-1 text-[11px] text-slate-300 border-b border-slate-800 shrink-0',
+          'data-testid': 'cvd-trust-badge',
+          role: 'status',
+        },
+        e('span', null, cvdTrustBadge),
+        e(
+          'select',
+          {
+            'aria-label': 'CVD metric',
+            value: cvdMetric,
+            onChange: (ev) => onCvdMetricChange?.(ev.target.value),
+            className: 'bg-slate-800 text-slate-200 rounded px-1 py-0.5',
+          },
+          e('option', { value: 'whale' }, 'Whale CVD'),
+          e('option', { value: 'market' }, 'Market CVD'),
+        ),
+        e(
+          'select',
+          {
+            'aria-label': 'CVD anchor',
+            value: cvdAnchor,
+            onChange: (ev) => onCvdAnchorChange?.(ev.target.value),
+            className: 'bg-slate-800 text-slate-200 rounded px-1 py-0.5',
+          },
+          ...['none', '1D', '1W', '1M'].map((a) => e('option', { key: a, value: a }, a)),
+        ),
+      )
       : null,
     e('div', { className: 'flex-1 h-full relative' }, chartTree),
     ...panels,

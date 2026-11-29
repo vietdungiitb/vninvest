@@ -121,6 +121,11 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
     whaleFeed,
     whaleFeedMeta,
     darkMoneyData,
+    cvdMetric,
+    setCvdMetric,
+    cvdAnchor,
+    setCvdAnchor,
+    marketCvdDaily,
     loadMoreWhaleFeed,
     news,
     financials,
@@ -160,10 +165,21 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
   }, [isDailyOrWeeklyChart, darkMoneyData, whaleFeed]);
 
   const chartOrderFlowData = useMemo(() => {
-    if (!isDailyOrWeeklyChart || !darkMoneyData?.cvd_series) return orderFlowData;
+    if (!isDailyOrWeeklyChart) return orderFlowData;
     const base = orderFlowData ? { ...orderFlowData } : {};
+    // C4: khi chon Market CVD o khung 1D, dung cvd_series tu API (C1/C2/C3),
+    // KHONG de darkMoneyData (WhaleAlertCanonical) ghi de.
+    if (cvdMetric === "market" && marketCvdDaily?.cvd_series) {
+      base.cvd_series = marketCvdDaily.cvd_series;
+      base._cvd_source = marketCvdDaily.cvd_source || "market_tick_aggregate";
+      base._cvd_coverage = marketCvdDaily.coverage_ratio;
+      base._cvd_metric = "market";
+      return base;
+    }
+    if (!darkMoneyData?.cvd_series) return orderFlowData;
     base.cvd_series = darkMoneyData.cvd_series;
     base._cvd_source = "dark-money-daily";
+    base._cvd_metric = "whale";
     const latestDarkFlow = Array.isArray(darkMoneyData?.dark_flow_series)
       ? darkMoneyData.dark_flow_series[darkMoneyData.dark_flow_series.length - 1]
       : null;
@@ -181,7 +197,7 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
       base.dark_flow_strength = df.strength;
     }
     return base;
-  }, [isDailyOrWeeklyChart, darkMoneyData, orderFlowData]);
+  }, [isDailyOrWeeklyChart, darkMoneyData, orderFlowData, cvdMetric, marketCvdDaily]);
 
   // S6: Load watchlists, resolve default, sync isWatched state.
   useEffect(() => {
@@ -335,6 +351,23 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
         onVisibleRangeChange: handleVisibleRangeChange,
         onSessionChange: handleSessionChange,
         orderFlowData: chartOrderFlowData,
+        cvdMetric,
+        cvdAnchor,
+        onCvdMetricChange: setCvdMetric,
+        onCvdAnchorChange: setCvdAnchor,
+        cvdTrustBadge: (() => {
+          if (cvdMetric !== "market") return "Whale CVD";
+          if (String(activeTimeframe).toLowerCase() === "w") {
+            return "Market CVD chưa hỗ trợ khung 1W — đang hiển thị Whale CVD";
+          }
+          const source = chartOrderFlowData?._cvd_source;
+          const coverage = chartOrderFlowData?._cvd_coverage;
+          if (!source) return "Whale CVD";
+          const pct = Math.round(Number(coverage || 0) * 100);
+          if (source === "full_tick") return `Tick đầy đủ (${pct}%)`;
+          if (source === "partial_tick") return `Tick một phần (${pct}% KL phiên)`;
+          return "Chỉ lệnh lớn ≥500M";
+        })(),
         whaleSignals: chartWhaleSignals,
         workspaceId: `stock-${symbol}`,
         // P34.4-staging: license offline (vni1.*) do Owner cap theo tenant qua

@@ -78,6 +78,10 @@ export function useStockDetailPageModel({ env = DEFAULT_ENV, initialSymbol } = {
     whaleFeedMeta: { next_cursor: null, has_more: false },
   });
   const [darkMoneyData, setDarkMoneyData] = useState(null);
+  // C4: dual-mode Whale/Market + anchor (mac dinh whale theo Q-C4).
+  const [cvdMetric, setCvdMetric] = useState("whale");
+  const [cvdAnchor, setCvdAnchor] = useState("none");
+  const [marketCvdDaily, setMarketCvdDaily] = useState(null);
 
   const mountedRef = useRef(true);
   const realtimeTimeoutRef = useRef(null);
@@ -198,6 +202,26 @@ export function useStockDetailPageModel({ env = DEFAULT_ENV, initialSymbol } = {
       active = false;
     };
   }, [env, symbol, activeTimeframe, activePeriod]);
+
+  // C4: Market CVD (1D) — chi fetch khi user chon metric='market'.
+  // Khong de darkMoneyData (WhaleAlertCanonical) ghi de cvd_series cua Market CVD.
+  useEffect(() => {
+    if (!symbol || cvdMetric !== "market") {
+      setMarketCvdDaily(null);
+      return;
+    }
+    let active = true;
+    getAdapter(env)
+      .getSessionFactsCvd(symbol, {
+        window: "1D",
+        period: activePeriod || "3M",
+        metric: "market",
+        anchor: cvdAnchor,
+      })
+      .then((res) => { if (active) setMarketCvdDaily(res || null); })
+      .catch(() => { if (active) setMarketCvdDaily(null); });
+    return () => { active = false; };
+  }, [env, symbol, cvdMetric, cvdAnchor, activePeriod]);
 
   // 2. Deferred Lane: AI Advisory and Whale Feed matching the currently selected session date.
   // Dependencies: symbol, selectedSession. T1.2: session_date passed, limit 50, normalize items (T1.4).
@@ -525,6 +549,12 @@ export function useStockDetailPageModel({ env = DEFAULT_ENV, initialSymbol } = {
     loadBlocking,
     loadMoreWhaleFeed,
     darkMoneyData,
+    // C4 dual-mode
+    cvdMetric,
+    setCvdMetric,
+    cvdAnchor,
+    setCvdAnchor,
+    marketCvdDaily,
     ...modelState,
   };
 }
