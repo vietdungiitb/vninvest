@@ -63,8 +63,11 @@ def _zscore(value: float, history: list[float]) -> float:
     if len(history) < 2:
         return 0.0
     mean = statistics.fmean(history)
-    std = statistics.pstdev(history) or _EPS
-    return (value - mean) / std
+    std = statistics.pstdev(history)
+    # F-04: san phuong sai theo do lon cua tin hieu — tranh score ~1e8 khi
+    # history gan nhu hang so (nguong >=1.5 vo hieu).
+    scale = max(std, abs(mean) * 0.05, _EPS)
+    return (value - mean) / scale
 
 
 def compute_cvd_analytics(

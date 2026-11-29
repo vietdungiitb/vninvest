@@ -71,6 +71,37 @@ class CvdAnalyticsTests(TestCase):
         self.assertFalse(result[-1]['bullish_divergence'])
         self.assertFalse(result[-1]['bearish_divergence'])
 
+    def test_bullish_divergence_positive_control(self) -> None:
+        # 20 phien nen tang, sau do gia tao Lower Low trong while CVD tao Higher Low.
+        bars = [{'open': 100 + i, 'high': 102 + i, 'low': 99 + i, 'close': 101 + i}
+                for i in range(24)]
+        bars.append({'open': 122, 'high': 123, 'low': 90, 'close': 122})
+        cvd = [float(i) for i in range(24)] + [30.0]
+        result = compute_cvd_analytics(
+            continuous_cvd=cvd, deltas=[1.0] * 24 + [7.0], bars=bars,
+            cvd_source='full_tick', coverage_ratio=0.99, window='1D',
+        )
+        self.assertTrue(result[-1]['bullish_divergence'])
+        self.assertEqual(result[-1]['divergence_signal'], 'bullish_divergence')
+
+    def test_api_anchor_case_insensitive_and_cache_key(self) -> None:
+        from unittest.mock import patch
+
+        from django.contrib.auth import get_user_model
+        from rest_framework.test import APIClient
+
+        user = get_user_model().objects.create_user(
+            username='anchor-ci', email='anchor-ci@test.local', password='pass123'
+        )
+        client = APIClient()
+        client.force_authenticate(user=user)
+        with patch('market_serving.views.cache.set') as mock_set:
+            r1 = client.get('/core/v1/session-facts/VIC/cvd/?window=1h&anchor=1M')
+            r2 = client.get('/core/v1/session-facts/VIC/cvd/?window=1h&anchor=1m')
+        self.assertEqual(r1.status_code, r2.status_code)
+        self.assertTrue(mock_set.called)
+        self.assertIn(':1M:', str(mock_set.call_args[0][0]))
+
     def test_api_rejects_bad_anchor(self) -> None:
         from django.contrib.auth import get_user_model
         from rest_framework.test import APIClient

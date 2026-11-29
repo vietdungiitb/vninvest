@@ -143,6 +143,71 @@ def _c1_data_quality(metric: str, cvd_source: str) -> str:
     }.get(cvd_source, 'degraded')
 
 
+def _analytics_for_rows(symbol: str, window: str, rows: list[dict]) -> list[dict]:
+    """F-01: chay engine that voi OHLC tu DailyPrice/IntradayBar + warm-up 20 bucket."""
+    from .cvd_analytics import compute_cvd_analytics, running_by_anchor
+    from market_data.models import DailyPrice, IntradayBar
+    from market_serving.models import SessionFactsBucket
+
+    n = len(rows)
+    if n == 0:
+        return []
+    stub = {
+        'absorption_signal': None, 'divergence_signal': None,
+        'bullish_divergence': False, 'bearish_divergence': False,
+        'divergence_score': None, 'analytics_status': 'active',
+    }
+    if window not in ('1D', '1h'):
+        return [{**stub, 'analytics_status': 'unsupported_window'} for _ in rows]
+    source = str(rows[0].get('cvd_source') or 'whale_fallback_only')
+    coverage = float(rows[0].get('coverage_ratio') or 0.0)
+    if source != 'full_tick' or coverage < 0.80:
+        return [{**stub, 'analytics_status': 'skipped_low_coverage'} for _ in rows]
+
+    def _bar(ts):
+        local = dj_timezone.localtime(ts)
+        if window == '1D':
+            dp = DailyPrice.objects.filter(symbol=symbol, date=local.date()).first()
+            return {'open': float(dp.open or 0), 'high': float(dp.high or 0),
+                    'low': float(dp.low or 0), 'close': float(dp.close or 0)} if dp else None
+        hour = local.replace(minute=0, second=0, microsecond=0)
+        ib = IntradayBar.objects.filter(symbol=symbol, timeframe='1H', datetime=hour).first()
+        if ib is None:
+            ib = IntradayBar.objects.filter(
+                symbol=symbol, timeframe='1m',
+                datetime__gte=hour, datetime__lt=hour + timedelta(hours=1),
+            ).order_by('datetime').first()
+        return {'open': float(ib.open or 0), 'high': float(ib.high or 0),
+                'low': float(ib.low or 0), 'close': float(ib.close or 0)} if ib else None
+
+    # Warm-up: 20 bucket truoc do (PLAN §121), lay delta that de median co y ngha.
+    first_ts = rows[0]['bucket_ts']
+    warm_qs = SessionFactsBucket.objects.filter(
+        symbol=symbol, window=window, bucket_ts__lt=first_ts,
+    ).order_by('-bucket_ts')[:20]
+    warm_rows = list(reversed(list(warm_qs.values(
+        'bucket_ts', 'market_buy_value', 'market_sell_value',
+        'cvd_source', 'coverage_ratio',
+    ))))
+    all_rows = warm_rows + rows
+    deltas = [
+        float(r.get('delta') if 'delta' in r else
+              int(r.get('market_buy_value') or 0) - int(r.get('market_sell_value') or 0))
+        for r in all_rows
+    ]
+    continuous = [float(x) for x in running_by_anchor(
+        [r['bucket_ts'] for r in all_rows], deltas, 'none'
+    )]
+    bars = []
+    for r in all_rows:
+        bar = _bar(r['bucket_ts'])
+        if bar is None:
+            return [{**stub, 'analytics_status': 'skipped_low_coverage'} for _ in rows]
+        bars.append(bar)
+    result = compute_cvd_analytics(continuous, deltas, bars, source, coverage, window)
+    return result[-n:]
+
+
 def _get_materialized_session_fact_buckets(facts: SessionFacts, window: str) -> list[dict]:
     return list(
         SessionFactsBucket.objects
@@ -588,6 +653,18 @@ class SessionFactsCvdView(APIView):
             [b['bucket_ts'] for b in buckets], _deltas, self._anchor
         )]
 
+        _analytics_rows = [{
+            'bucket_ts': b['bucket_ts'],
+            'delta': (
+                int(b['market_buy_value']) - int(b['market_sell_value'])
+                if self._metric == 'market'
+                else int(b['buy_volume']) - int(b['sell_volume'])
+            ),
+            'cvd_source': b.get('cvd_source', 'whale_fallback_only'),
+            'coverage_ratio': b.get('coverage_ratio', 0.0),
+        } for b in buckets]
+        _analytics = _analytics_for_rows(symbol, window, _analytics_rows)
+
         latest_facts = (
             SessionFacts.objects
             .filter(symbol=symbol, session_date__range=(start_date, end_date))
@@ -646,14 +723,14 @@ class SessionFactsCvdView(APIView):
                     ),
                     'trade_count': b['trade_count'] or None,
                     'cvd_source': b['cvd_source'],
-                    'analytics_status': (
-                        'skipped_low_coverage' if b['cvd_source'] != 'full_tick'
-                        else ('active' if window in ('1D', '1h') else 'unsupported_window')
-                    ),
-                    'absorption_signal': None,
-                    'divergence_signal': None,
+                    'analytics_status': a['analytics_status'],
+                    'absorption_signal': a['absorption_signal'],
+                    'divergence_signal': a['divergence_signal'],
+                    'bullish_divergence': a['bullish_divergence'],
+                    'bearish_divergence': a['bearish_divergence'],
+                    'divergence_score': a['divergence_score'],
                 }
-                for b, cum in zip(buckets, cumulative)
+                for b, cum, a in zip(buckets, cumulative, _analytics)
             ],
             'bucket_count': len(buckets),
             'period': period,
@@ -738,7 +815,7 @@ class SessionFactsCvdView(APIView):
         # recomputed SessionFacts can never be served with a stale series/revision.
         revision = int(facts.computed_at.timestamp())
         cache_key = (
-            f'core:cvd_series:v3:{symbol}:{facts.session_date}:'
+            f'core:cvd_series:v4:{symbol}:{facts.session_date}:'
             f'{bucket_minutes}:{self._metric}:{self._anchor}:{revision}'
         )
 
@@ -792,6 +869,8 @@ class SessionFactsCvdView(APIView):
             )
             _running += delta
             _series.append({
+                '_raw_ts': bucket_row['bucket_ts'],
+                '_delta': delta,
                 'bucket_ts': dj_timezone.localtime(bucket_row['bucket_ts']).isoformat(),
                 'cumulative_cvd': bucket_row['cumulative_cvd'],
                 **candle,
@@ -805,12 +884,23 @@ class SessionFactsCvdView(APIView):
                 'delta': delta,
                 'trade_count': bucket_row['trade_count'],
                 'cvd_source': bucket_row['cvd_source'],
-                'analytics_status': (
-                    'skipped_low_coverage' if bucket_row['cvd_source'] != 'full_tick'
-                    else ('active' if window in ('1D', '1h') else 'unsupported_window')
-                ),
-                'absorption_signal': None,
-                'divergence_signal': None,
+                'coverage_ratio': float(bucket_row.get('coverage_ratio') or 0.0),
+            })
+
+        _analytics = _analytics_for_rows(symbol, window, [{
+            'bucket_ts': r['_raw_ts'], 'delta': r['_delta'],
+            'cvd_source': r['cvd_source'], 'coverage_ratio': r['coverage_ratio'],
+        } for r in _series])
+        for item, analytics in zip(_series, _analytics):
+            item.pop('_raw_ts', None)
+            item.pop('_delta', None)
+            item.update({
+                'analytics_status': analytics['analytics_status'],
+                'absorption_signal': analytics['absorption_signal'],
+                'divergence_signal': analytics['divergence_signal'],
+                'bullish_divergence': analytics['bullish_divergence'],
+                'bearish_divergence': analytics['bearish_divergence'],
+                'divergence_score': analytics['divergence_score'],
             })
 
         data = {
