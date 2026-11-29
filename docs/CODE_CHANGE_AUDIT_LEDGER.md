@@ -1,3 +1,11 @@
+## Entry 719: Baseline full BE suite — 3865 test / 60 fail / 234 err (DOC-ONLY, 2026-11-29)
+
+- Agent `fullbe-baseline-evidence` · Branch `docs/fullbe-baseline-evidence-1129` · Code `origin/dev f5b466ac1` · DB tam VPS.
+- Lenh `manage.py test --noinput --keepdb` -> `Ran 3865 tests in 1263.434s`, FAILED (failures=60, errors=234, skipped=7).
+- Day la baseline repo hien tai, KHONG phai slice rieng. Mot phan lon errors do env staging thieu CORE_AD_SIGNING_SECRET (env_validation.py:129 tu settings.py:102).
+- Cac fail/err da doi chieu o cap slice deu la pre-existing (market_serving 200!=400, market_data 5+4, data_ingest 1). Khong co bang chứng slice nao trong Master Plan sinh them.
+- KHONG bao PASS: trang thai dung la CHUA DAT, don dep baseline la ticket rieng. Khong ghi staging.
+
 ## Entry 718: Verify staging sau deploy + rematerialize (DOC-ONLY, 2026-11-29)
 
 - Agent `staging-verify-evidence` · Branch `docs/staging-verify-evidence-1129` · Deploy `dev` len VPS qua `bash scripts/deploy-staging.sh` (Q8 dong y).
