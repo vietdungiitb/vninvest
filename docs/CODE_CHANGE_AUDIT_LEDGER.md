@@ -1,3 +1,11 @@
+## Entry 718: Verify staging sau deploy + rematerialize (DOC-ONLY, 2026-11-29)
+
+- Agent `staging-verify-evidence` · Branch `docs/staging-verify-evidence-1129` · Deploy `dev` len VPS qua `bash scripts/deploy-staging.sh` (Q8 dong y).
+- Baseline truoc deploy: API `metric=market` tra `whale_fallback_only`/coverage=0/degraded; 88.620 bucket giu default sau migration.
+- Materialize lai (Q2: chi rematerialize, KHONG xoa WhaleAlertCanonical, khong backfill DNSE): `materialize_session_facts` cho VIC/FPT/VNM/VHM ngay 2026-11-27 → 4/4 status ok, errors=0.
+- Sau do API tra coverage that: VIC 0.4633, FPT 0.1153, VNM 0.2965, VHM 0.3647 — deu `partial_tick`/`data_quality=partial_tick`, khoang 11-46%.
+- CHUA CHAY: S4 dry-run/execute + backfill (van khoa Q2), full BE suite (quá 600s timeout), beat 15:15 that.
+
 ## Entry 714: Slice D B8 PASS — writer/migration guard + property close (2026-11-29)
 
 - B8 v1 NEED_REVISION 3 objection đã đóng: `data_ingest/tasks.py:850` update_fields `'close'`→`'raw_close'`; `:3708` integrity dict lấy `getattr(row,'raw_close',None)`; migration `0019` thêm `RunPython` guard backup count trước `RemoveField` (DB rỗng bỏ qua).
