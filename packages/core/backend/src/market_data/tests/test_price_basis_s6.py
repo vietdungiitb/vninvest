@@ -24,7 +24,7 @@ class BarsBasisContract(TestCase):
     def test_legacy_row_never_exposes_stale_adj_close(self):
         row = _row(date(2026, 1, 5), 100, 95, None, 'vnbroker_legacy')
         bar = _ohlcv_bar_from_daily(row)
-        self.assertNotIn('adj_close', bar)
+        self.assertIsNone(bar['adj_close'])  # key luôn có, giá trị None (không lộ adj stale)
         self.assertNotIn('adj_factor', bar)
         self.assertEqual(bar['price_source'], 'vnbroker_legacy')
 

@@ -997,6 +997,11 @@ def _adj_close_of(row):
     return getattr(row, 'adj_close', None)
 
 
+def _display_adj_close(row):
+    """Giá SSOT cho payload daily — bỏ adj_close stale của legacy không có basis."""
+    return _adj_close_of(row) if _has_adjustment(row) else None
+
+
 def _serialize_price_point(point_dt, open_price, high_price, low_price, close_price, volume,
                            adj_close=None, adj_factor=None, price_source=None, raw_close=None):
     # Payload giá chỉ có DUY NHẤT 1 key giá: `adj_close`.
@@ -1025,8 +1030,8 @@ def _aggregate_daily_rows(rows, timeframe):
         return [
             _serialize_price_point(
                 datetime.combine(row.date, time.min), row.open, row.high, row.low,
-                _adj_close_of(row), row.volume,
-                adj_close=_adj_close_of(row),
+                _display_adj_close(row), row.volume,
+                adj_close=_display_adj_close(row),
                 adj_factor=getattr(row, 'adj_factor', None),
                 price_source=getattr(row, 'price_source', None),
                 raw_close=getattr(row, 'raw_close', None),
@@ -1051,10 +1056,10 @@ def _aggregate_daily_rows(rows, timeframe):
                 'open': row.open,
                 'high': row.high,
                 'low': row.low,
-                'price': _adj_close_of(row),
+                'price': _display_adj_close(row),
                 'volume': _to_int(row.volume) or 0,
                 # Reservation 5: mang field điều chỉnh từ phiên cuối bucket.
-                'adj_close': _adj_close_of(row),
+                'adj_close': _display_adj_close(row),
                 'adj_factor': getattr(row, 'adj_factor', None),
                 'raw_close': getattr(row, 'raw_close', None),
                 'price_source': getattr(row, 'price_source', None),
@@ -1065,10 +1070,10 @@ def _aggregate_daily_rows(rows, timeframe):
         current_bucket['date'] = row.date
         current_bucket['high'] = max(current_bucket['high'], row.high)
         current_bucket['low'] = min(current_bucket['low'], row.low)
-        current_bucket['price'] = _adj_close_of(row)
+        current_bucket['price'] = _display_adj_close(row)
         current_bucket['volume'] += _to_int(row.volume) or 0
         # Mỗi phiên mới là phiên cuối hiện tại ⇒ cập nhật field điều chỉnh.
-        current_bucket['adj_close'] = _adj_close_of(row)
+        current_bucket['adj_close'] = _display_adj_close(row)
         current_bucket['adj_factor'] = getattr(row, 'adj_factor', None)
         current_bucket['raw_close'] = getattr(row, 'raw_close', None)
         current_bucket['price_source'] = getattr(row, 'price_source', None)
@@ -1693,7 +1698,7 @@ class StockManagementTechnicalsView(APIView):
                     'open': row.get('open'),
                     'high': row.get('high'),
                     'low': row.get('low'),
-                    'adj_close': _adj_close_of(row),
+                    'adj_close': _display_adj_close(row),
                     'volume': row.get('volume'),
                 }
                 for row in reversed(symbol_history_desc[:60])
@@ -4305,7 +4310,7 @@ def _ohlcv_bar_from_daily(row):
         'open': _to_float(row.open),
         'high': _to_float(row.high),
         'low': _to_float(row.low),
-        'adj_close': _to_float(_adj_close_of(row)),
+        'adj_close': _to_float(_display_adj_close(row)),
         'volume': _to_int(row.volume) or 0,
     }
     bar['price_source'] = getattr(row, 'price_source', None)
@@ -4328,7 +4333,7 @@ def _aggregate_daily_to_ohlcv_bars(rows, timeframe, adjusted=False):
     for row in rows:
         # Option 2: close của payload là adj_close SSOT, KHÔNG fallback raw.
         # O/H/L vẫn scale theo adj_factor qua effective_ohlc để cùng basis.
-        adj = _adj_close_of(row)
+        adj = _display_adj_close(row)
         if adj is None:
             continue
         eff = effective_ohlc(row, enabled=adjusted)

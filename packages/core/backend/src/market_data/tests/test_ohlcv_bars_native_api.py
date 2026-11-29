@@ -41,6 +41,7 @@ def _make_daily_row(symbol, d, o=10.0, h=10.5, lo=9.9, c=10.2, vol=1000):
         high=h,
         low=lo,
         close=c,
+        adj_close=c,
         volume=vol,
         source='core',
     )
@@ -175,7 +176,7 @@ class OHLCVBarsDefaultModeTestCase(TestCase):
         bars = unwrapped_json(resp)['bars']
         self.assertTrue(len(bars) > 0)
         bar = bars[0]
-        for field in ('timestamp', 'open', 'high', 'low', 'close', 'volume'):
+        for field in ('timestamp', 'open', 'high', 'low', 'adj_close', 'volume'):
             self.assertIn(field, bar, f'Missing field: {field}')
         self.assertIsInstance(bar['timestamp'], int)
 
@@ -442,7 +443,7 @@ class OHLCVBarsWeeklyTestCase(TestCase):
         self.assertGreater(len(bars), 0)
         # Each weekly bar covers a full week's OHLCV
         bar = bars[0]
-        for field in ('timestamp', 'open', 'high', 'low', 'close', 'volume'):
+        for field in ('timestamp', 'open', 'high', 'low', 'adj_close', 'volume'):
             self.assertIn(field, bar)
 
 

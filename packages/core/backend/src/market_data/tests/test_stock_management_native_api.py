@@ -296,7 +296,7 @@ class StockManagementNativeApiTestCase(TestCase):
         DailyPrice.objects.create(
             symbol='TPB', date=timezone.localdate(),
             open=Decimal('18000'), high=Decimal('18300'), low=Decimal('17800'),
-            close=Decimal('18200'), volume=1000, source='core',
+            close=Decimal('18200'), adj_close=Decimal('18200'), volume=1000, source='core',
         )
         response = self.client.get(
             '/core/v1/stock-management/stocks/TPB/dark-money-history/'
@@ -602,7 +602,7 @@ class StockManagementNativeApiTestCase(TestCase):
                 open=close_price - 0.15,
                 high=close_price + 0.2,
                 low=close_price - 0.25,
-                close=close_price,
+                close=close_price, adj_close=close_price,
                 volume=10000 + (offset * 150),
                 source='core',
             )
@@ -644,7 +644,7 @@ class StockManagementNativeApiTestCase(TestCase):
                 open=close_price - 0.15,
                 high=close_price + 0.2,
                 low=close_price - 0.25,
-                close=close_price,
+                close=close_price, adj_close=close_price,
                 volume=10000 + (offset * 150),
                 source='core',
             )
