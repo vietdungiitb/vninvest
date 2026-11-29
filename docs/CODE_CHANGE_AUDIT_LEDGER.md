@@ -14,6 +14,8 @@
 
 ## Entry 731: D-4/D-5 verification - I-3 doc lap xac nhan, retention claim sai (2026-11-29)
 
+> Ghi chú (audit 2026-11-30): nội dung trùng Entry 733 đầu file; giữ lại để truy vết, không gộp/xoá.
+
 - Agent d4-d5-verify - read-only VPS, khong ghi.
 - D-4: strict ATC khung 14:30:01-14:59:59.999 ICT = 0 row (join dung w.alert_id bigint = u.id bigint); boundary 14:30:00 = 24 row (CONTINUOUS per spec). Phan bo phut 16-30, 31-59 = 0. I-3 dat toan cuc theo spec, bang chung doc lap luu tai D4_D5_VERIFICATION_20261129.md.
 - D-5: phat hien giai thich 'retention 7 ngay' trong Q2_FULL_ROLLOUT_20261129.md:25 la SAI: IntradayTick luu 51 ngay (2026-05-22..2026-11-27, 5.4M row, 1377 symbol); VIC 2026-10-05 co 348 tick aggressor. _load_intraday_tick_values dung ICT day dung. Fallback 100% khong do thieu tick. Nguyen nhan thuc chua xac dinh (materialize truoc ingest / DailyPrice.volume 0 / symbol khong active). Da sua claim retention trong Q2_FULL_ROLLOUT va D-5 trong AUDIT.
@@ -32,9 +34,11 @@
 - Audit doc lap `docs/AUDIT_TECHNICALS_BULK_TEST_ISOLATION_20261130.md`: khong phai payload/adj_close/cache.
 - Root cause: `StockManagementTechnicalsView.dispatch` (stock_mgmt_native_views.py:1611-1623) chay `thread_sensitive=False` tu commit fb213ab1a (2026-11-14) ⇒ connection khac, khong thay fixture chua commit cua TestCase ⇒ `history_rows=[]`, `rsi_14=None`. PRE-EXISTING.
 - A/B that tren VPS: TestCase `rsi14=None`; TransactionTestCase `rsi14=100.0`. Sua 1 file test: patch dispatch cung thread; giu cache v3, khong doi production. Them assertIsNotNone cho test thu 2.
-- Gate: `pre-push-gate` 2 FAIL do node_modules junction rong (moi truong), 34 PASS; DB-test staging `--keepdb` se chay sau deploy. Khong bao PASS cho gate chua chay.
+- Gate: `pre-push-gate` 2 FAIL do node_modules junction rong (moi truong), 34 PASS. DB-test staging `--keepdb` sau deploy **103/103 OK** (PR #674 patch test 1, PR #675 patch test 2 — cùng root cause PRE-EXISTING). Cache v3 giữ nguyên, production `thread_sensitive=False` giữ nguyên.
 - Phat hien phu: 2x Entry 733, CLAIMS.md control char — tach ticket rieng. Evidence `VERIFY_TECHNICALS_ISOLATION_20261130.md`.
-## Entry 733: Hoàn tất dọn key close — localStorage history + DB-test 102/103 (2026-11-29)
+## Entry 735: Hoàn tất dọn key close — localStorage history + DB-test 102/103 (2026-11-29)
+
+> Renumber từ Entry 733 để tránh va chạm với Entry 733 của `d4-d5-verify` (audit 2026-11-30, F-03).
 
 - FE `screenerHistoryStore.ts`: one-time migrate row `close` → `adj_close` khi đọc `vninvest_screener_history_v1`, ghi lại storage; test `loadScreenerRuns migration` 5/5 + `tsc --noEmit` sạch.
 - BE DB-test staging với DB riêng `vninvest_core_keytest`: **102/103 OK**. 1 test `test_stock_management_technicals_bulk_returns_compatible_technical_payload` vẫn fail (`rsi_14=None`): debug có 60 rows, cache đã clear, nhưng view trả `date=None, stale=True` ⇒ `history_rows` rỗng. **Root cause CHƯA XÁC MINH** — không đoán, không báo PASS.
@@ -86,7 +90,7 @@
 
 - Re-run 103 DB-test staging (DB riêng `vninvest_core_keytest`) vẫn 5 fail: `_display_adj_close` dùng `_has_adjustment` nên yêu cầu `adj_factor`, trong khi fixture/core rows chỉ có `adj_close`.
 - Sửa: chỉ chặn `vnbroker_legacy` KHÔNG có `adj_basis` (adj_close stale); mọi nguồn khác có adj_close là giá hệ thống dù thiếu factor. 20 unit local xanh. CHƯA CHẠY: re-run 103 DB-test sau deploy.
-## Entry 732: Sửa 5 expectation DB-test sau bỏ key close (2026-11-29)
+## Entry 736: Sửa 5 expectation DB-test sau bỏ key close (2026-11-29)
 
 - Chạy 103 DB-test trên staging với DB riêng `vninvest_core_keytest` (tránh `test_vninvest_core` bị agent khác giữ): **5 failures**, đều là expectation cũ:
   - `test_stock_management_native_api`: fixture thiếu `adj_close` (dark-money daily, technicals bulk) → candles/rsi rỗng.
