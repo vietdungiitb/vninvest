@@ -476,7 +476,7 @@ class SessionFactsCvdView(APIView):
         # S5 (O5 prior audit): cache key PHAI chua metric — neu khong ?metric=market
         # va ?metric=whale tra cung 1 payload. Bump v4 -> v5 de invalidate.
         cache_key = (
-            f'core:cvd_series:v5:{symbol}:{window}:{period}:{self._metric}:'
+            f'core:cvd_series:v6:{symbol}:{window}:{period}:{self._metric}:{self._anchor}:'
             f'{start_date.isoformat()}:{end_date.isoformat()}:{revision}'
         )
 
@@ -577,14 +577,16 @@ class SessionFactsCvdView(APIView):
             buckets = buckets[-_CVD_HISTORY_MAX_BUCKETS:]
 
         # Invariant: cumulative = Σ delta; KHÔNG cộng dồn cumulative_cvd của từng session.
-        running = 0
-        cumulative = []
-        for bucket in buckets:
-            buy = bucket['market_buy_value'] if self._metric == 'market' else bucket['buy_volume']
-            sell = bucket['market_sell_value'] if self._metric == 'market' else bucket['sell_volume']
-            delta = buy - sell
-            running += delta
-            cumulative.append(float(running))
+        from .cvd_analytics import running_by_anchor
+
+        _deltas = [
+            (bucket['market_buy_value'] - bucket['market_sell_value']) if self._metric == 'market'
+            else (bucket['buy_volume'] - bucket['sell_volume'])
+            for bucket in buckets
+        ]
+        cumulative = [float(x) for x in running_by_anchor(
+            [b['bucket_ts'] for b in buckets], _deltas, self._anchor
+        )]
 
         latest_facts = (
             SessionFacts.objects
@@ -644,6 +646,12 @@ class SessionFactsCvdView(APIView):
                     ),
                     'trade_count': b['trade_count'] or None,
                     'cvd_source': b['cvd_source'],
+                    'analytics_status': (
+                        'skipped_low_coverage' if b['cvd_source'] != 'full_tick'
+                        else ('active' if window in ('1D', '1h') else 'unsupported_window')
+                    ),
+                    'absorption_signal': None,
+                    'divergence_signal': None,
                 }
                 for b, cum in zip(buckets, cumulative)
             ],
@@ -686,6 +694,14 @@ class SessionFactsCvdView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         self._metric = raw_metric
+        raw_anchor = str(request.query_params.get('anchor') or 'none').strip().lower()
+        _anchors = {'none': 'none', '1d': '1D', '1w': '1W', '1m': '1M'}
+        if raw_anchor not in _anchors:
+            return Response(
+                {'code': 'UNSUPPORTED_ANCHOR', 'detail': 'anchor chi nhan none | 1D | 1W | 1M.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        self._anchor = _anchors[raw_anchor]
         requested_trade_date = _parse_trade_date_param(request)
 
         # Multi-session history: 1D yêu cầu period hợp lệ (400 nếu sai), còn 5m..4h dùng khi period hợp lệ (giữ T-11).
@@ -723,7 +739,7 @@ class SessionFactsCvdView(APIView):
         revision = int(facts.computed_at.timestamp())
         cache_key = (
             f'core:cvd_series:v3:{symbol}:{facts.session_date}:'
-            f'{bucket_minutes}:{self._metric}:{revision}'
+            f'{bucket_minutes}:{self._metric}:{self._anchor}:{revision}'
         )
 
         try:
@@ -750,9 +766,18 @@ class SessionFactsCvdView(APIView):
             int(row['buy_volume']) - int(row['sell_volume']) for row in bucket_rows
         )
         # C2: tinh CVD candle tuần tự trong 1 session (open cua bucket sau = close bucket truoc).
+        from .cvd_analytics import anchor_key
+
         _running = 0.0
+        _current_anchor = None
         _series = []
         for bucket_row in bucket_rows:
+            _seg = anchor_key(
+                dj_timezone.localtime(bucket_row['bucket_ts']), self._anchor
+            )
+            if _seg != _current_anchor:
+                _running = 0.0
+                _current_anchor = _seg
             delta_market = int(bucket_row['market_buy_value']) - int(bucket_row['market_sell_value'])
             delta_whale = int(bucket_row['buy_volume']) - int(bucket_row['sell_volume'])
             delta = delta_market if self._metric == 'market' else delta_whale
@@ -780,6 +805,12 @@ class SessionFactsCvdView(APIView):
                 'delta': delta,
                 'trade_count': bucket_row['trade_count'],
                 'cvd_source': bucket_row['cvd_source'],
+                'analytics_status': (
+                    'skipped_low_coverage' if bucket_row['cvd_source'] != 'full_tick'
+                    else ('active' if window in ('1D', '1h') else 'unsupported_window')
+                ),
+                'absorption_signal': None,
+                'divergence_signal': None,
             })
 
         data = {
