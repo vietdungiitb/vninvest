@@ -4,6 +4,12 @@
 - Thêm `@property close → raw_close` (không phải field) để fixture `DailyPrice(close=...)` không vỡ; `makemigrations --check` sạch.
 - Gate: **74 BE + 8 FE passed**, `pre-push-gate` 36 PASS, B8 **PASS**. CHƯA CHẠY: backup/apply/integrity trên staging, full BE DB-test.
 - Cutover: `--backup` → checksum → maintenance window → `--apply` (ACCESS EXCLUSIVE) → `migrate --fake market_data 0019`. Không chạy `migrate` thường trước backup.
+## Entry 717: Cutover staging — DROP close thành công, integrity sạch violation mới (2026-11-29)
+
+- Backup trước deploy: 4.608.523 dòng (`sum(id)=52877161333439`, `sum(close)=80312253554.16`). Deploy `PR #643` → migration `0019` guard pass → `close` column biến mất; `raw_close=2.111.930`, `adj_close=4.467.725`.
+- Sau fix `PR #644`: full-scan `factor_close_mismatch=0`; `residual_adjusted_legacy=5137`, `unmapped_with_adjustment=2955`, `mixed_basis_symbol=110` — **không violation mới** so với trước DROP.
+- BE DB-test staging (Postgres `core-db:5432`): **25/25 OK**. `test_price_integrity` qua Django runner lỗi do image thiếu `pytest` (đã chạy bằng pytest local: 32 passed). Endpoint HTTP CHƯA CHẠY (401/400 do auth/params); serializer key `close` được unit test khóa.
+- Slice D hoàn tất; cột `close` đã xoá khỏi DB staging + code. Evidence `REPORT_DROP_CLOSE_FINAL_20261129.md`.
 ## Entry 716: Sau DROP close — factor ratio chỉ đối chiếu dòng CafeF (2026-11-29)
 
 - Staging sau migration `0019`: cột `close` đã biến mất, backup `market_data_close_backup_final_20261129` có 4.608.523 dòng; `raw_close=2.111.930`, `adj_close=4.467.725`.

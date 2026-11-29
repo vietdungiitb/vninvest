@@ -18,6 +18,13 @@
 - Fix integrity (`PR #638`): `factor_close_mismatch` tăng giả 155.742 do dùng `raw_close` làm mẫu số; sửa về `close` → re-scan về đúng baseline 10.406. 69 BE + 8 FE.
 - Reservation: `unmapped_with_adjustment` +717, `mixed_basis_symbol` +1 so baseline trước PR #636 — drift từ writer slice khác, chưa tự sửa.
 
+## Slice D hoàn tất (Entry 715–717)
+
+- Code: xoá field `close`, migration `0019` do Django sinh + RunPython guard backup, ops command `backup_close_before_drop` (checksum + ACCESS EXCLUSIVE + rollback SQL), serializer alias `close = adj_close`, factor/trần-sàn theo adjusted.
+- B8 audit PASS sau 3 objection. 74 BE + 8 FE local; 25/25 BE DB-test trên staging.
+- Cutover staging: backup 4.608.523 dòng → deploy (`PR #643`) → migration 0019 apply → cột `close` biến mất. Fix `PR #644` đưa `factor_close_mismatch` về 0, không violation mới.
+- Cột `close` tại DB staging **đã xoá**; để restore dùng `market_data_close_backup_final_20261129` + rollback SQL.
+
 ## Next steps / owner
 
 1. **Owner chốt 53 mã còn `adj_close=NULL`**: raw CafeF chỉ phủ 297/2000 mẫu (~15%) — fetch provider basis riêng hay chấp nhận không hiển thị. Đây là điều kiện mở slice D (drop cột).
