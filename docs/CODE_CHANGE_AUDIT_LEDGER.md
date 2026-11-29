@@ -20,7 +20,7 @@
 - Ledger: them LF giua Entry 721 va 720 (gate quet ^## Entry).
 - Khong code, khong build impact. Gate 36 PASS.
 
-## Entry 731: Hoàn tất dọn key close — localStorage history + DB-test 102/103 (2026-11-29)
+## Entry 733: Hoàn tất dọn key close — localStorage history + DB-test 102/103 (2026-11-29)
 
 - FE `screenerHistoryStore.ts`: one-time migrate row `close` → `adj_close` khi đọc `vninvest_screener_history_v1`, ghi lại storage; test `loadScreenerRuns migration` 5/5 + `tsc --noEmit` sạch.
 - BE DB-test staging với DB riêng `vninvest_core_keytest`: **102/103 OK**. 1 test `test_stock_management_technicals_bulk_returns_compatible_technical_payload` vẫn fail (`rsi_14=None`): debug có 60 rows, cache đã clear, nhưng view trả `date=None, stale=True` ⇒ `history_rows` rỗng. **Root cause CHƯA XÁC MINH** — không đoán, không báo PASS.
