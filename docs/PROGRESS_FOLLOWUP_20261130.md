@@ -12,14 +12,20 @@
 | S2 SSOT D-5 | `feat/s2-d5-ssot` · **PR #693** | `84ba8b2f1` | AGREE có bảo lưu | `in-progress` | pre-push 36 PASS |
 | S4 Q-4 beat 17:30 | `feat/s4-q4-beat-1730` · **PR #694** | `2d71b14f2` | AGREE có bảo lưu (QĐ-5) | `in-progress` | pre-push 36 PASS |
 | S6 `_atc_window` SSOT | `feat/s6-atc-ssot` · **PR #695** | `e3649763a` | AGREE có bảo lưu (QĐ-6) | `in-progress` | pre-push 36 PASS |
-| S5 E2E `/bars/` | `feat/s5-bars-e2e` | claim `5aa0d23d6` | Đang thực thi | `in-progress` | — |
-| S3 full BE / waiver | chưa mở | — | — | — | CHƯA CHẠY |
+| S5 E2E `/bars/` | `feat/s5-bars-e2e` · **PR #696** | `49a732f88` | AGREE có bảo lưu (QĐ-7) | `in-progress` | pre-push 36 PASS |
+| S9 crontab sync (QĐ-5) | `feat/s9-beat-crontab-sync` · **PR #697** | (xem git log) | AGREE có bảo lưu | `in-progress` | pre-push 36 PASS |
+| S3 full BE / waiver | `feat/s3-full-be` claim `b74b8e9d1` | — | Đang chạy lần 2 | `in-progress` | xem mục 6 |
 | S7 registry hygiene | chưa mở (chờ merge để tránh hunk CLAIMS.md chồng) | — | — | — | — |
 | S8 canary backfill | 🔒 khóa | — | — | — | cần Owner quota |
-| S9 crontab sync (mới, QĐ-5) | chưa mở | — | — | — | — |
 | S10 baseline gate (mới) | xong một phần | — | 36 PASS baseline | — | — |
 
-Lệnh kiểm chứng: `gh pr view 692..695 --json number,state,mergeable` → 4 PR `OPEN` / `MERGEABLE`; `git log --oneline -1 <branch>` → commit như bảng.
+Lệnh kiểm chứng: `gh pr view 692..697 --json number,state,mergeable`; `git log --oneline -1 <branch>`.
+
+## 1b. QĐ-7 (quyết định mới)
+`/bars/` **không trả** `over_coverage_detected` (`stock_mgmt_native_views.py:4702` chỉ có `price_basis`); flag nằm ở `/core/v1/session-facts/<symbol>/cvd/` (`market_serving/views.py:916,950`). Không sửa runtime để thêm field — tách E2E happy path thành 2 request. Yêu cầu giao ban đầu sai contract, đã phản biện có `file:line`.
+
+## 1c. Full BE — kết quả lần 1 (PHƯƠNG PHÁP SAI, không dùng để kết luận)
+Lần 1: container thiếu `REDIS_URL` ⇒ 1237 dòng retry, `Ran 3888 tests ... FAILED (failures=63, errors=234)`, exit 1. Đây là **lỗi env của lần chạy**, không phải baseline repo và không phải regression. Không dùng số này để phân loại A/B/C. Lần 2 đang chạy với `REDIS_URL=redis://vninvest-core-redis:6379/3` (0 dòng Redis ở phút đầu). DB tạm `final_full_be_1130_v2`, container `vninvest_fullbe_v2`, image `vninvest-core-api:cutover`, mount `/opt/vninvest:ro` — không đụng staging DB, không local Docker.
 
 ## 2. Quyết định ban hành thêm
 
