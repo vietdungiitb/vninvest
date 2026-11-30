@@ -29,6 +29,12 @@
 - Ledger: them LF giua Entry 721 va 720 (gate quet ^## Entry).
 - Khong code, khong build impact. Gate 36 PASS.
 
+## Entry 740: Land DIAG + review realtime-price, trả lời 3 câu Owner (2026-11-30)
+
+- Review doc lập `REVIEW_REALTIME_PRICE_FROZEN_20261130.md` (từ cây `feat/broker-config-r1`, **không đụng WIP**) → verdict AGREE root cause / NEED_REVISION phương án.
+- Đính chính DIAG: 5 citation sai (FE `:361-382/:384-396`, `StockDetailPage.tsx:385-394`, stale `:270`, fallback `_to_float(latest_daily.get('close'))` `:613`, fallback provider là cơ chế mới — `_resolve_daily_history_source` chỉ đổi chuỗi); bỏ gate `fetched_at` (auto_now, false-green); đảo ưu tiên S1 lọc symbol (P0) → S2 stale+market_status (P0) → S3 fallback (P1, có điều kiện) → S4 universe tier (P2).
+- Probe trả lời Owner: (Q1) VCI với đúng 1.942 mã **cùng fail** `Invalid derivative or bond symbol`, 0 kết quả; sau lọc 1.413 mã → `1412 of 1413` ⇒ S3 CHƯA XÁC MINH qua adapter, chỉ có triển vọng sau S1. (Q2) per-symbol VCI: TPB/CMWG2613 rows=3, 41*/BAB* rows=0; cache `realtime:ticker:` chỉ có 1 hit ghi, FE dùng batch API ⇒ tách ticket P2. (Q3) `market_status='open'` khi fallback là bịa ⇒ sửa trong S2 cùng `stale`.
+- **Chưa mở slice code**, chưa đổi runtime; BE/FE test/build/E2E CHƯA CHẠY.
 ## Entry 739: Đóng 18 FE test fail pre-existing — 1391/0/0 (2026-11-30)
 
 - 5 nhóm nguyên nhân (đều test-only): widget mock thiếu `SaaSFeatureProvider`; SSE thiếu binding `coreApiAdapter.corePost` → fail-closed không tạo EventSource (+ race `esInstances`); 3 file settings thiếu `SettingsProvider`; badge order book đổi sang `FreshnessBadge` (assert testid/data-note); `--bg-panel` dời SSOT sang `theme/tokens.css:13,74`.
