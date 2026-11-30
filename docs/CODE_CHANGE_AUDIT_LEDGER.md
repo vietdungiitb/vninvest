@@ -29,6 +29,12 @@
 - Ledger: them LF giua Entry 721 va 720 (gate quet ^## Entry).
 - Khong code, khong build impact. Gate 36 PASS.
 
+## Entry 746: Probe trong gio giao dich — lan truyen gia 12250 -> 12200 (2026-11-30)
+
+- Thoi diem 14:42-14:54 ICT (Monday, phien chieu). Provider VCI/KBS doi 12250 -> 12200; sau `materialize` snapshot DB + HTTP `/core/v1/realtime/ticker/TPB/` deu theo **12200**.
+- T0+4 phut (khong can thap): van 12200 vi provider van 12200 — **KHONG khang dinh** worker tu doi trong khoang nay (khong co bien dong de quan sat).
+- `fetched_at` van 02:17Z (materializer khong ghi) ⇒ dung gate `stale`/`source` + so sanh `price`, khong dung `fetched_at`.
+- CHUA CHAY: long-run quota fallback; quan sat worker tu doi price. Doc-only, khong doi runtime. Evidence `VERIFY_MARKET_HOURS_PROBE_20261130.md`.
 ## Entry 745: S4 tier probe + fallback repeat — doc-only (2026-11-30)
 
 - S4: tier selector đúng (hot 79, warm 1863, cold 0 — không có mã cold, coverage 1942/1942 đủ 5 dataset). Log `depth=138 > max=20` là backpressure có chủ đích, KHÔNG phải bug; không đổi code. Tăng throughput là ticket ops riêng, chờ Owner.
