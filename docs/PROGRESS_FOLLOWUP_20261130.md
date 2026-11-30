@@ -14,7 +14,7 @@
 | S6 `_atc_window` SSOT | `feat/s6-atc-ssot` · **PR #695** | `e3649763a` | AGREE có bảo lưu (QĐ-6) | `in-progress` | pre-push 36 PASS |
 | S5 E2E `/bars/` | `feat/s5-bars-e2e` · **PR #696** | `49a732f88` | AGREE có bảo lưu (QĐ-7) | `in-progress` | pre-push 36 PASS |
 | S9 crontab sync (QĐ-5) | `feat/s9-beat-crontab-sync` · **PR #697** | (xem git log) | AGREE có bảo lưu | `in-progress` | pre-push 36 PASS |
-| S3 full BE / waiver | `feat/s3-full-be` claim `b74b8e9d1` | — | Đang chạy lần 2 | `in-progress` | xem mục 6 |
+| S3 full BE / waiver | `feat/s3-full-be` claim `b74b8e9d1` | `5ba50215b` | C=0, waiver có điều kiện | `in-progress` | 3888/62/235, xem mục 1c/6 |
 | S7 registry hygiene | chưa mở (chờ merge để tránh hunk CLAIMS.md chồng) | — | — | — | — |
 | S8 canary backfill | 🔒 khóa | — | — | — | cần Owner quota |
 | S10 baseline gate (mới) | xong một phần | — | 36 PASS baseline | — | — |
@@ -25,7 +25,7 @@ Lệnh kiểm chứng: `gh pr view 692..697 --json number,state,mergeable`; `git
 `/bars/` **không trả** `over_coverage_detected` (`stock_mgmt_native_views.py:4702` chỉ có `price_basis`); flag nằm ở `/core/v1/session-facts/<symbol>/cvd/` (`market_serving/views.py:916,950`). Không sửa runtime để thêm field — tách E2E happy path thành 2 request. Yêu cầu giao ban đầu sai contract, đã phản biện có `file:line`.
 
 ## 1c. Full BE — kết quả lần 1 (PHƯƠNG PHÁP SAI, không dùng để kết luận)
-Lần 1: container thiếu `REDIS_URL` ⇒ 1237 dòng retry, `Ran 3888 tests ... FAILED (failures=63, errors=234)`, exit 1. Đây là **lỗi env của lần chạy**, không phải baseline repo và không phải regression. Không dùng số này để phân loại A/B/C. Lần 2 đang chạy với `REDIS_URL=redis://vninvest-core-redis:6379/3` (0 dòng Redis ở phút đầu). DB tạm `final_full_be_1130_v2`, container `vninvest_fullbe_v2`, image `vninvest-core-api:cutover`, mount `/opt/vninvest:ro` — không đụng staging DB, không local Docker.
+Lần 1: container thiếu `REDIS_URL` ⇒ 1237 dòng retry, `Ran 3888 tests ... FAILED (failures=63, errors=234)`, exit 1. Đây là **lỗi env của lần chạy**, không phải baseline repo và không phải regression. Không dùng số này để phân loại A/B/C. Lần 2 **kết thúc**: `Ran 3888 tests in 450.607s — FAILED (failures=62, errors=235, skipped=7)`, exit 1, chỉ 1 dòng Redis (mock warning). **QUAN TRỌNG:** chạy trên code VPS `1efaa7e00`, **không chứa 6 slice** (PR chưa merge) ⇒ đây là baseline trước deploy, **không phải** validation code mới. Phân loại: A=env đã xử lý (`CORE_AD_SIGNING_SECRET` 0 lỗi, Redis 1237→1) · B=pre-existing 62/235 (grep không có hit nào thuộc `cvd|coverage|reconcil|session_fact|ohlcv|bars|pat_tenant|beat|crontab|atc`) · **C=0** (không thể có regression từ slice chưa deploy). Baseline `f5b466ac1` 3865/60/234 → drift +23 test/+2 fail/+1 err giữa 2 commit, **không** do slice. QĐ-1: C=0 ⇒ cấp waiver **có điều kiện** — vẫn phải merge + deploy + chạy lại full BE trước khi coi redeploy xong. Evidence `FULL_BE_GATE_20261130.md` (commit `5ba50215b`). Container/DB tạm đã dọn.
 
 ## 2. Quyết định ban hành thêm
 
