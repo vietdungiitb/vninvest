@@ -595,16 +595,6 @@ def fetch_price_board_snapshots_batch(symbols: list[str], *, source: str | None 
         }
     }
     """
-    normalized_source = _resolve_realtime_source(source)
-    if is_circuit_open(normalized_source):
-        logger.warning(
-            'fetch_price_board_snapshots_batch skipped: circuit open for provider %s',
-            normalized_source,
-        )
-        return {}
-    quote_class = _load_quote_class(normalized_source)
-    logger.info('Fetching batch price board snapshot from %s for %d symbols.', normalized_source, len(symbols))
-
     import asyncio
     from datetime import date as dt_date
     today = dt_date.today()
@@ -622,59 +612,96 @@ def fetch_price_board_snapshots_batch(symbols: list[str], *, source: str | None 
             len(symbols) - len(cleaned_symbols),
         )
 
-    # A5 (v34 upgrade, đo thật 2026-09-23 với vnbroker 3.4.0/KBS/20 mã):
-    # max_concurrency 8 → 6.9s, 16 → 9.3s, 32 → 16.2s — concurrency cao bị upstream
-    # throttle nên CHẬM hơn. Chốt 8 (thấp hơn default lib KBS 16 / VCI 24).
-    # Evidence: docs/evidence/broker-config/v34-smoke/bench_a5.py
-    try:
-        raw_res = quote_class.fetch_multiple(
-            symbols=cleaned_symbols,
-            start=today.isoformat(),
-            end=today.isoformat(),
-            interval='1D',
-            show_log=False,
-            max_concurrency=8,
+    # S3 (Entry 740): realtime price-board CHỈ VCI/KBS. DNSE/SSI không được
+    # dùng ở đường này (khác daily-history) ⇒ override về VCI, log rõ.
+    primary = str(_resolve_realtime_source(source) or '').strip().upper()
+    if primary not in _DAILY_HISTORY_ALLOWED_SOURCES:
+        logger.warning(
+            'fetch_price_board_snapshots_batch: realtime source %s unsupported — override VCI',
+            primary,
         )
-        if asyncio.iscoroutine(raw_res):
-            from asgiref.sync import async_to_sync
-            async def _wait_coro():
-                return await raw_res
-            dfs = async_to_sync(_wait_coro)()
-        else:
-            dfs = raw_res
-    except Exception as exc:
-        logger.error('fetch_price_board_snapshots_batch failed: %s', exc)
-        record_provider_failure(normalized_source, str(exc))
-        return {}
+        primary = _DAILY_HISTORY_FALLBACK_SOURCE
+    candidates = [primary]
+    for fallback in _DAILY_HISTORY_ALLOWED_SOURCES:
+        if fallback != primary:
+            candidates.append(fallback)
+    candidates = candidates[:2]  # runtime cap: primary + 1 fallback
 
+    skipped: list[str] = []
+    attempted = 0
+    for provider in candidates:
+        # is_circuit_open() có side effect OPEN→HALF_OPEN (provider_health:201-204)
+        # ⇒ gọi ĐÚNG 1 lần/provider, lưu kết quả, không gọi lại ở nhánh khác.
+        if not _provider_available(provider):
+            skipped.append(provider)
+            continue
+        if is_circuit_open(provider):
+            # Provider bị skip KHÔNG bị record_provider_failure — nếu không,
+            # consecutive_failures tăng ⇒ mở circuit dây chuyền (F-1).
+            logger.warning(
+                'fetch_price_board_snapshots_batch skipped: circuit open for provider %s',
+                provider,
+            )
+            skipped.append(provider)
+            continue
+        attempted += 1
+        if attempted > 2:
+            logger.warning('fallback_exhausted: attempted=%d skipped=%s', attempted, skipped)
+            break
+        quote_class = _load_quote_class(provider)
+        logger.info('Fetching batch price board snapshot from %s for %d symbols.', provider, len(cleaned_symbols))
 
-    results = {}
-    for df in dfs:
-        if df is not None and not df.empty:
-            symbol = ''
-            if hasattr(df, 'attrs') and isinstance(df.attrs, dict):
-                symbol = df.attrs.get('symbol') or ''
-            if not symbol:
-                symbol = getattr(df, 'name', '') or getattr(df, 'symbol', '')
-            symbol = str(symbol).strip().upper()
-            if not symbol:
-                continue
-            row = df.iloc[-1]
-            results[symbol] = {
-                'symbol': symbol,
-                'close': float(row['close']),
-                'open': float(row.get('open') or row['close']),
-                'high': float(row.get('high') or row['close']),
-                'low': float(row.get('low') or row['close']),
-                'volume': int(row['volume']),
-                'fetched_at': now().isoformat(),
-                'source': normalized_source,
-            }
-    if results:
-        record_provider_success(normalized_source)
-    else:
-        record_provider_failure(normalized_source, 'batch trả về rỗng')
-    return results
+        # A5 (v34 upgrade): max_concurrency 8 — concurrency cao bị throttle, CHẬM hơn.
+        try:
+            raw_res = quote_class.fetch_multiple(
+                symbols=cleaned_symbols,
+                start=today.isoformat(),
+                end=today.isoformat(),
+                interval='1D',
+                show_log=False,
+                max_concurrency=8,
+            )
+            if asyncio.iscoroutine(raw_res):
+                from asgiref.sync import async_to_sync
+                async def _wait_coro():
+                    return await raw_res
+                dfs = async_to_sync(_wait_coro)()
+            else:
+                dfs = raw_res
+        except Exception as exc:
+            logger.error('fetch_price_board_snapshots_batch failed via %s: %s', provider, exc)
+            record_provider_failure(provider, str(exc))
+            continue
+
+        results: dict[str, dict[str, Any]] = {}
+        for df in dfs:
+            if df is not None and not df.empty:
+                symbol = ''
+                if hasattr(df, 'attrs') and isinstance(df.attrs, dict):
+                    symbol = df.attrs.get('symbol') or ''
+                if not symbol:
+                    symbol = getattr(df, 'name', '') or getattr(df, 'symbol', '')
+                symbol = str(symbol).strip().upper()
+                if not symbol:
+                    continue
+                row = df.iloc[-1]
+                results[symbol] = {
+                    'symbol': symbol,
+                    'close': float(row['close']),
+                    'open': float(row.get('open') or row['close']),
+                    'high': float(row.get('high') or row['close']),
+                    'low': float(row.get('low') or row['close']),
+                    'volume': int(row['volume']),
+                    'fetched_at': now().isoformat(),
+                    'source': provider,
+                }
+        if results:
+            record_provider_success(provider)
+            return results
+        record_provider_failure(provider, 'batch trả về rỗng')
+
+    logger.warning('fallback_exhausted: attempted=%d skipped=%s', attempted, skipped)
+    return {}
 
 
 
