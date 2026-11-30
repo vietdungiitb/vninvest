@@ -29,6 +29,11 @@
 - Ledger: them LF giua Entry 721 va 720 (gate quet ^## Entry).
 - Khong code, khong build impact. Gate 36 PASS.
 
+## Entry 745: S4 tier probe + fallback repeat — doc-only (2026-11-30)
+
+- S4: tier selector đúng (hot 79, warm 1863, cold 0 — không có mã cold, coverage 1942/1942 đủ 5 dataset). Log `depth=138 > max=20` là backpressure có chủ đích, KHÔNG phải bug; không đổi code. Tăng throughput là ticket ops riêng, chờ Owner.
+- S3 fallback lặp 3 lần: 3/3 kết quả, latency 2.59s → 0.51s → 0.51s, health `vci/kbs closed/0` — không mở circuit dây chuyền. Chỉ là short-run, KHÔNG kết luận long-run quota.
+- CHƯA CHẠY: probe giá trong giờ giao dịch + long-run quota. Evidence `VERIFY_S4_TIER_AND_FALLBACK_REPEAT_20261130.md`.
 ## Entry 744: Deploy S3 — fallback VCI xác nhận trên staging (2026-11-30)
 
 - PR #686 merge, deploy staging xanh. Giả KBS circuit mở, gọi adapter batch `source='KBS'` ⇒ fallback VCI trả **1 kết quả TPB, source=VCI, close=12050, latency 2.29s**.
