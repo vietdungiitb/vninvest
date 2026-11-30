@@ -23,8 +23,18 @@ Branch `feat/realtime-price-s1s2` · Plan `PLAN_REALTIME_S1S2_20261130.md` · En
 | `makemigrations --check --dry-run` | No changes detected |
 | `py_compile` 5 file BE | exit 0 |
 
-## 4. CHƯA CHẠY
+## 4. Sau deploy staging (PR #684)
 
-- BE DB-test (`test_queue_recovery_snapshot_bulk.py`: 6 ca gồm stale/closed, live/open, dedup stale alert) — **CHƯA CHẠY** local: không có Postgres (`connection timeout`); sẽ chạy trên staging sau deploy với DB riêng.
-- Staging probe sau deploy: snapshot TPB `stale`/`source` (không dùng `fetched_at`), so sánh trước/sau 5 phút trong giờ giao dịch; `materialize_stale_quote_alerts` chạy 2 lần ⇒ alert mới không tăng.
-- Không báo PASS cho các gate chưa chạy.
+| Kiểm chứng | Kết quả |
+|---|---|
+| `manage.py test market_serving.tests.test_queue_recovery_snapshot_bulk --noinput --keepdb` (DB riêng `vninvest_core_keytest`) | **Ran 6 tests — OK** (gồm stale/closed, live/open, dedup stale alert) |
+| Probe shell `materialize_symbol_snapshot_from_vnbroker(['TPB'])` (live có giá) | `updated=1`, snapshot `12150.00 / stale=False / open` — đúng |
+| Probe shell patch batch `{}` (live=0) | `updated=1`, snapshot `12150.00 / **stale=True** / **closed**` — S2 chứng minh end-to-end |
+| Khôi phục staging | chạy lại materializer bình thường → `stale=False / open` |
+
+`fetched_at` **không đổi** giữa các lần (materializer không ghi field; `auto_now` chỉ chạy khi row được save qua ORM khác) — đúng cảnh báo false-green của review, không dùng làm gate.
+
+## 5. CHƯA CHẠY
+
+- So sánh giá TPB trước/sau 5 phút **trong giờ giao dịch** (thời điểm probe là ngoài giờ, VCI trả đúng 12150). Không báo PASS cho phép đo này.
+- HTTP probe endpoint có auth — không chạy; contract được khóa bằng DB test + shell probe.

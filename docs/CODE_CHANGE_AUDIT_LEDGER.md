@@ -29,6 +29,11 @@
 - Ledger: them LF giua Entry 721 va 720 (gate quet ^## Entry).
 - Khong code, khong build impact. Gate 36 PASS.
 
+## Entry 742: Deploy S1+S2 — DB-test 6/6, probe stale/closed xác nhận (2026-11-30)
+
+- PR #684 merge, deploy staging xanh. DB-test `test_queue_recovery_snapshot_bulk` trên DB riêng `vninvest_core_keytest --keepdb`: **Ran 6 tests — OK**.
+- Probe staging: live có giá ⇒ TPB `12150 / stale=False / open`; patch batch `{}` (live=0) ⇒ `12150 / **stale=True** / **closed**`; khôi phục lại live ⇒ `stale=False / open`. `fetched_at` không đổi ⇒ đúng cảnh báo false-green, không dùng làm gate.
+- CHƯA CHẠY: so sánh giá trước/sau 5 phút trong giờ giao dịch (probe ngoài giờ) + HTTP endpoint có auth.
 ## Entry 741: S1 lọc symbol + S2 stale/market_status trung thực (2026-11-30)
 
 - S1: `filter_fetchable_symbols` (regex `fullmatch ^[A-Z]{2,3}[0-9]{0,2}$`), guard trong `fetch_price_board_snapshots_batch` trước `fetch_multiple` + 5 call-site (adapter SSOT, data_ingest, service_ops tasks/dataops, realtime_prefetch, materializer). Probe staging: 1.942 → giữ 1.498/bỏ 444, 0 mã StockProfile bị cắt; VCI 1.413 → 1412 kết quả.
