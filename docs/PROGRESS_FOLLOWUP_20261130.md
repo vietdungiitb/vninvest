@@ -1,0 +1,58 @@
+# TIẾN ĐỘ THỰC THI KẾ HOẠCH SAU CHỐT PHIÊN — 2026-11-30 (Rev.1)
+
+> Người cập nhật: chuyên gia kỹ thuật thay Owner (giám sát, không tự code runtime).
+> Mốc audit: `docs/AUDIT_INDEPENDENT_FOLLOWUP_20261130.md` (Entry 748) · kế hoạch: `docs/PLAN_FOLLOWUP_EXECUTION_20261130.md`.
+> Mọi số liệu kèm lệnh tái tạo; `CHƯA CHẠY` được giữ nguyên, không báo PASS giả.
+
+## 1. Trạng thái slice (tính tới 2026-11-30)
+
+| Slice | Branch / PR | Commit | Re-audit (B8) | Claim | Gate |
+|---|---|---|---|---|---|
+| S1 D-3 API flag | `feat/s1-d3-api-flag` · **PR #692** | `e3fa4a3ef` | AGREE có bảo lưu | `in-progress` | pre-push 36 PASS |
+| S2 SSOT D-5 | `feat/s2-d5-ssot` · **PR #693** | `84ba8b2f1` | AGREE có bảo lưu | `in-progress` | pre-push 36 PASS |
+| S4 Q-4 beat 17:30 | `feat/s4-q4-beat-1730` · **PR #694** | `2d71b14f2` | AGREE có bảo lưu (QĐ-5) | `in-progress` | pre-push 36 PASS |
+| S6 `_atc_window` SSOT | `feat/s6-atc-ssot` · **PR #695** | `e3649763a` | AGREE có bảo lưu (QĐ-6) | `in-progress` | pre-push 36 PASS |
+| S5 E2E `/bars/` | `feat/s5-bars-e2e` | claim `5aa0d23d6` | Đang thực thi | `in-progress` | — |
+| S3 full BE / waiver | chưa mở | — | — | — | CHƯA CHẠY |
+| S7 registry hygiene | chưa mở (chờ merge để tránh hunk CLAIMS.md chồng) | — | — | — | — |
+| S8 canary backfill | 🔒 khóa | — | — | — | cần Owner quota |
+| S9 crontab sync (mới, QĐ-5) | chưa mở | — | — | — | — |
+| S10 baseline gate (mới) | xong một phần | — | 36 PASS baseline | — | — |
+
+Lệnh kiểm chứng: `gh pr view 692..695 --json number,state,mergeable` → 4 PR `OPEN` / `MERGEABLE`; `git log --oneline -1 <branch>` → commit như bảng.
+
+## 2. Quyết định ban hành thêm
+
+| # | Quyết định | Căn cứ |
+|---|---|---|
+| **QĐ-5** | S4 chưa xong với diff `settings.py`: `entrypoint.sh:69` dùng `DatabaseScheduler`, `beat_reconcile.py:124-144` chỉ sync interval; deploy **không tự đổi crontab**. Điều kiện đóng: DB query `hour=17, minute=30` + 1 chu kỳ beat thật log I-2 evaluated. Mở S9 sửa crontab sync cho row cũ (không gộp PR S4). | tự đọc code trong B8 |
+| **QĐ-6** | Chấp nhận implementer đổi biên trên `<=14:59:59` → `<15:00:00` tại `reconciliation.py:18`: fix đúng finding A9 (`docs/AUDIT_INDEPENDENT_20261129.md:77`), giữ nguyên hành vi recovery vốn exclusive 15:00:00, không đụng cutoff/predicate xoá. | re-audit S6 |
+
+## 3. Gate & môi trường (số thật)
+
+- `pre-push-gate`: **36 PASS / 0 SKIP / 0 FAIL** trên 4 worktree slice + baseline `origin/dev` sạch.
+- 2 FAIL ban đầu (`i18n-strict-selftest`, `tsc --noEmit`) là **do worktree thiếu `node_modules`** — chứng minh bằng `SESSION_HANDOFF_20261109.md:13` + `SESSION_HANDOFF_20260928.md:73`; đã tạo junction `node_modules` (không `npm install`) → hết FAIL.
+- `tsc --noEmit` chạy đúng lệnh của gate: `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json` trong `packages/web` → exit **0**.
+- `check-multi-agent.mjs`: 0 lỗi, 0 trùng số migration ở mọi slice.
+- `makemigrations --check --dry-run`: `No changes detected` ở S1/S4/S6.
+- `agent-sync.ps1`: chạy **sau** khi commit trên cả 4 slice (rebase → check migration → gate), exit 0 — đúng L-003.
+
+## 4. CHƯA CHẠY / BLOCKER (không suy ra PASS)
+
+1. Full BE suite (baseline 3865/60/234) — cần env + DB tạm trên VPS (S3).
+2. Beat reconciliation 1 chu kỳ thật + DB query `DatabaseScheduler` (S4/QĐ-5).
+3. Probe staging ngày `raw_ratio>1.05`: payload `over_coverage_detected=true` + `analytics_status='over_coverage_blocked'` (S1/QĐ-2).
+4. 3 SQL đối chứng cơ chế stale materialization (S2).
+5. E2E `/bars/` tenant/PAT thật (S5).
+6. DB-backed suite S6 (SQLite dựng DB rồi `array_agg` lỗi — cần Postgres).
+7. Backfill IntradayTick (S8) — khóa Owner + quota.
+8. Redeploy staging — không trước S3.
+
+## 5. Kế hoạch ngay tiếp theo
+
+1. Chờ S5 implementer báo → B7/B8 → commit + push + PR.
+2. Mở S3: chuẩn bị env + chạy full BE trên VPS staging, phân loại A/B/C, C=0 mới ký waiver kỹ thuật.
+3. Sau khi 4 PR merge: mở S7 (registry) với hunk tách riêng; Entry ledger lấy `--next-entry`.
+4. Giữ khóa S8; chỉ xem xét khi S1+S2+S3+S7 xong + Owner quota.
+
+*Không tự merge PR, không redeploy, không backfill, không `--no-verify`.*
