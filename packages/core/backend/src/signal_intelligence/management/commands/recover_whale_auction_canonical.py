@@ -22,15 +22,13 @@ An toàn (cập nhật sau audit độc lập 2026-11-29):
 """
 from __future__ import annotations
 
-from datetime import date, datetime, time
-import pytz
+from datetime import date, datetime
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-_VN = pytz.timezone('Asia/Ho_Chi_Minh')
+from market_serving import reconciliation as _reconciliation
+
 _CUTOFF = date(2026, 11, 24)
-_ATC_START_ICT = time(14, 30, 1)
-_ATC_UPPER_ICT = time(15, 0, 0)  # exclusive: 14:59:59.999999
 
 
 class Command(BaseCommand):
@@ -126,8 +124,10 @@ class Command(BaseCommand):
 
 
 def _atc_window(executed_at: datetime) -> bool:
-    """True neu executed_at nam trong 14:30:01–14:59:59.999999 ICT."""
-    if executed_at.tzinfo is None:
-        executed_at = _VN.localize(executed_at)
-    wall = executed_at.astimezone(_VN).timetz().replace(tzinfo=None)
-    return _ATC_START_ICT <= wall < _ATC_UPPER_ICT
+    """Alias uỷ quyền cho SSOT `market_serving.reconciliation._atc_window`.
+
+    Không định nghĩa lại ngưỡng thời gian. Truy cập qua module (không phải
+    `from ... import _atc_window`) để patch vào helper dùng chung có hiệu lực
+    ngay tại lần gọi — đây là bằng chứng SSOT của slice S6.
+    """
+    return _reconciliation._atc_window(executed_at)
