@@ -29,6 +29,12 @@
 - Ledger: them LF giua Entry 721 va 720 (gate quet ^## Entry).
 - Khong code, khong build impact. Gate 36 PASS.
 
+## Entry 739: Đóng 18 FE test fail pre-existing — 1391/0/0 (2026-11-30)
+
+- 5 nhóm nguyên nhân (đều test-only): widget mock thiếu `SaaSFeatureProvider`; SSE thiếu binding `coreApiAdapter.corePost` → fail-closed không tạo EventSource (+ race `esInstances`); 3 file settings thiếu `SettingsProvider`; badge order book đổi sang `FreshnessBadge` (assert testid/data-note); `--bg-panel` dời SSOT sang `theme/tokens.css:13,74`.
+- Sửa 9 file test, KHÔNG đụng production/migration/flag/data. Fail-before 8 file/18 fail → pass-after 8 file/32 test.
+- Gate: full `npm run test:components` **215 file / 1391 passed / 0 failed / 0 errors**; `tsc --noEmit` 0; `pre-push-gate` 36 PASS. B3 audit PASS; B8 audit PASS (0 objection).
+- Evidence `VERIFY_FE_BASELINE_FIXES_20261130.md`.
 ## Entry 738: Đóng 2 gate môi trường + chứng minh 18 FE fail là pre-existing (2026-11-30)
 
 - Owner cho phép cài dependency. `npm ci` lỗi do lockfile lệch `package.json`; dùng `npm install --no-save --package-lock=false` ⇒ `npx tsc --noEmit` exit 0, `pre-push-gate` **36 PASS / 0 FAIL**. `package.json`/`package-lock.json` sạch.

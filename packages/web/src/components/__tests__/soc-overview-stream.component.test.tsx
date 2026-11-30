@@ -17,6 +17,10 @@ vi.mock("../../adapters/coreApiAdapter.js", () => ({
     updateSocService: adapterMocks.updateSocService,
     triggerSocServiceHealthCheck: adapterMocks.triggerSocServiceHealthCheck,
   },
+  // fetchStreamTicket.ts imports the NAMED `coreApiAdapter` binding.
+  coreApiAdapter: {
+    corePost: vi.fn().mockResolvedValue({ ticket: "test-ticket" }),
+  },
 }));
 
 const baseline = {

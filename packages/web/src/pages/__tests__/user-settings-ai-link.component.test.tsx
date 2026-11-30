@@ -47,6 +47,7 @@ vi.mock("../../context/PortfolioContext.js", () => ({
 }));
 
 import { LangProvider } from "../../context/LangContext.js";
+import { SettingsProvider } from "../../context/SettingsProvider";
 import { UserSettingsPage } from "../UserSettingsPage.js";
 
 beforeEach(() => {
@@ -64,7 +65,8 @@ function renderPage() {
     createElement(
       MemoryRouter,
       { initialEntries: ["/settings"] },
-      createElement(LangProvider, null, createElement(UserSettingsPage, { key: "page" })),
+      createElement(LangProvider, null,
+        createElement(SettingsProvider, null, createElement(UserSettingsPage, { key: "page" }))),
     ),
   );
 }

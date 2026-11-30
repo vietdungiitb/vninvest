@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, act, cleanup } from "@testing-library/react";
+import { render, screen, act, cleanup, waitFor } from "@testing-library/react";
 import { SocSignalsPanel } from "../soc/SocSignalsPanel.js";
 
 // Reuse mocks shape from soc-signals-tab, but minimal for stream
@@ -56,6 +56,12 @@ vi.mock("../../adapters/coreApiAdapter.js", () => ({
     getSocSignalRulesPerformance: mocks.getSocSignalRulesPerformance,
     requestSocSignalRuleChange: mocks.requestSocSignalRuleChange,
     feedbackSocSignalRule: mocks.feedbackSocSignalRule,
+  },
+  // C-01: fetchStreamTicket.ts imports the NAMED `coreApiAdapter` binding —
+  // mocking only defaultCoreApiAdapter leaves corePost undefined => no ticket
+  // => useSignalStream fails closed and NEVER creates EventSource.
+  coreApiAdapter: {
+    corePost: vi.fn().mockResolvedValue({ ticket: "test-ticket" }),
   },
 }));
 
@@ -203,7 +209,8 @@ describe("SocSignalsPanel — P2c SSE stream", () => {
     await screen.findAllByText("VCI");
     // Ban đầu connecting/polling
     expect(screen.getByText(/Trực tiếp|Đang kết nối|Polling/)).toBeTruthy();
-    // Mở SSE
+    // Mở SSE — EventSource tạo bất đồng bộ sau khi lấy ticket.
+    await waitFor(() => expect(esInstances.length).toBeGreaterThan(0));
     const es = esInstances[0] as unknown as MockES & { triggerOpen: () => void };
     expect(es).toBeTruthy();
     await act(async () => { (es as unknown as Record<string, unknown>).triggerOpen?.call(es); });
@@ -213,6 +220,7 @@ describe("SocSignalsPanel — P2c SSE stream", () => {
   it("nhận signal mới qua SSE → thêm vào feed + badge mới", async () => {
     render(<SocSignalsPanel />);
     await screen.findAllByText("VCI");
+    await waitFor(() => expect(esInstances.length).toBeGreaterThan(0));
     const es = esInstances[0] as unknown as MockES & { triggerOpen: () => void; triggerSignal: (d: Record<string, unknown>) => void };
     await act(async () => { (es as unknown as Record<string, unknown>).triggerOpen?.call(es); });
     // Gửi tín hiệu mới HPG
@@ -238,6 +246,7 @@ describe("SocSignalsPanel — P2c SSE stream", () => {
     // Đổi filter sang whale (mặc định all → whale sẽ tạo instance mới với query)
     // Hook sẽ reconnect khi query thay đổi → tạo instance mới
     // Ban đầu all, chưa có type param
+    await waitFor(() => expect(esInstances.length).toBeGreaterThan(0));
     const firstUrl = esInstances[0]?.url ?? "";
     expect(firstUrl).toContain("/operator/soc/signals/stream/");
     // Đổi filter → sẽ tạo reconnect (hook effect với query deps)
