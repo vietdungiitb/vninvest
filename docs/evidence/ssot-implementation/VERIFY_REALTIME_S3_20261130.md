@@ -29,7 +29,8 @@ Branch `feat/realtime-s3-fallback` · Plan `PLAN_REALTIME_S3_20261130.md` · Ent
 | `check-multi-agent` | 0 lỗi, 0 trùng migration |
 | `py_compile` | exit 0 |
 
-## 5. CHƯA CHẠY
+## 5. Sau deploy staging (PR #686)
 
-- Staging probe với KBS circuit mở giả ⇒ fallback VCI trả TPB trong ≤2 attempt; đo latency/log. (HALF_OPEN đã chạy local bằng SQLite `--nomigrations`, không cần chờ staging.)
-- Không báo PASS cho gate chưa chạy.
+- Patch `is_circuit_open` để KBS trả `True` (giả circuit mở), gọi `fetch_price_board_snapshots_batch(['TPB'], source='KBS')`: **`S3_PROBE 1 VCI 12050.0 2.29`** — fallback sang VCI, 1 kết quả, nguồn `VCI`, latency 2.29s (giá provider lúc probe là 12050).
+- HALF_OPEN đã chạy local bằng SQLite `--nomigrations` (1/1), không cần chờ staging.
+- **CHƯA CHẠY**: đo quota budget dài hạn / nhiều lần fallback liên tiếp — chỉ đo 1 attempt thật, không suy ra "ổn định dài hạn". Không báo PASS cho điều chưa đo.
