@@ -29,6 +29,13 @@
 - Ledger: them LF giua Entry 721 va 720 (gate quet ^## Entry).
 - Khong code, khong build impact. Gate 36 PASS.
 
+## Entry 743: S3 fallback provider — probe xác minh, code xong (2026-11-30)
+
+- Điều kiện ship: sau S1, adapter VCI trên 1.498 symbol trả **1497/1498**, health closed; HTTP ticker 200. Probe 1.942 chưa lọc fail ⇒ S3 chỉ ship sau S1.
+- Sửa 1 file `vnbroker_adapter.py`: candidate VCI/KBS (DNSE/SSI override VCI), cap **2 attempt**, `is_circuit_open` gọi đúng 1 lần/provider, provider skip KHÔNG record failure, success/failure đúng, exhausted → `{}` + log. Không đụng S1/S2/FE/migration/provider_health.
+- Fail-before 2 đỏ/2 xanh → **4/4 unit + HALF_OPEN 1/1** (SQLite `--nomigrations`); `pre-push-gate` 36 PASS; B3 PASS.
+- B8 v1 NEED_REVISION 3 objection: provider row viết hoa `VCI` ⇒ `_normalize()` lookup `'vci'` không thấy (HALF_OPEN đỏ) — đã sửa thành `'vci'` và chạy lại xanh; evidence/ledger đính chính; artifact được commit (OB-3). Re-audit → PASS.
+- CHƯA CHẠY: staging probe với KBS circuit mở giả. Evidence `VERIFY_REALTIME_S3_20261130.md`.
 ## Entry 742: Deploy S1+S2 — DB-test 6/6, probe stale/closed xác nhận (2026-11-30)
 
 - PR #684 merge, deploy staging xanh. DB-test `test_queue_recovery_snapshot_bulk` trên DB riêng `vninvest_core_keytest --keepdb`: **Ran 6 tests — OK**.
