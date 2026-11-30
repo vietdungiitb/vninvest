@@ -5,7 +5,7 @@
 
 ## Da thuc hien (PR merged vao dev)
 - Deploy staging that: core-api/beat/worker rebuild, healthy, migration applied, over_coverage_detected column co.
-- Q-2: reconciliation _atc_window unify <15:00; cvd_analytics gate over_coverage; views _c1_data_quality + gate + _get_materialized select field. 9 test pass Postgres. Entry 734/735? (PR #662/#671).
+- Q-2 (đính chính 2026-11-30, S1): reconciliation `_atc_window` **dùng chung helper** giữa `reconciliation.py:13-17` và `reconciliation_tasks.py`, nhưng recovery command vẫn định nghĩa riêng (`recover_whale_auction_canonical.py:128-133`) — chưa SSOT 1 nơi. Claim "cvd_analytics gate over_coverage" **bị bác bỏ**: `views.py:164,232` tính cờ rồi bỏ rơi, `cvd_analytics.py:71-78` không nhận param; fail-closed thật chỉ ở `classify_cvd_source` (`session_facts_engine.py:393-394`). `_c1_data_quality` + gate đúng; `_get_materialized` khi đó **thiếu select cờ** ⇒ payload luôn `False`. Đã sửa ở slice S1 (`feat/s1-d3-api-flag`, commit `e3fa4a3ef`) — chờ probe staging. Entry 734/735 (PR #662/#671).
 - D-3: field + migration 0010 + fail-closed classify. Entry 730 (PR #666).
 - D-4: I-3 strict = 0 (join dung). D-5: refuted retention claim; 100% fallback la stale materialization. Entry 733 (PR #672).
 - D-7: AGENTS.md widget SSOT, dedup claims, ledger newline. Entry 726 (PR #668).
@@ -18,7 +18,7 @@
 - pre-push-gate: 36 PASS / 0 FAIL moi PR.
 - tsc --noEmit (clean origin/dev): exit 0. Build: exit 0 (22.24s).
 - BE subset staging: 19/19 pass. Full BE suite CHUA CHAY (env/pre-existing).
-- I-3 strict = 0. Coverage that 11.5-46.3%, over_coverage_detected=false.
+- I-3 strict = 0 (đã có SQL đối chứng, `D4_D5_VERIFICATION_20261129.md:10-13`). Coverage thực 11.5-46.3%. **RÚT LẠI** giá trị `over_coverage_detected=false` làm bằng chứng sạch: tại thời điểm chốt, `_get_materialized_session_fact_buckets` (`views.py:237-260`) không select cột này nên payload luôn `False` — false-green. Chờ probe lại sau S1 trên ngày có `raw_ratio>1.05`.
 
 ## CHUA CHAY / CHUA DAT
 - Full BE suite (3865): CHUA CHAY. Baseline 60 fail/234 err (Entry 719).
