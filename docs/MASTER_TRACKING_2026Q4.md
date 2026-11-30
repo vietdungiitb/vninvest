@@ -3,6 +3,7 @@
 > **Điểm vào duy nhất cho đội code.** Đọc file này để biết: dự án đang ở đâu, đã làm gì, làm tiếp cái gì, và bằng chứng ở đâu.
 >
 > **Cập nhật:** 2026-10-22 (rà soát PM lần 2) · **`dev` @ `91bad0440`** · **Gate:** `pre-push-gate` **34 PASS / 0 SKIP / 0 FAIL**
+> **Snapshot (2026-11-30):** dòng cập nhật phía trên là snapshot tại `91bad0440` (2026-10-22), KHÔNG phải HEAD hiện tại — tiến độ hiện hành xem [`HANDOFF_2026-11-30_SESSION_CLOSE.md`](./handoffs/HANDOFF_2026-11-30_SESSION_CLOSE.md) và [`PROGRESS_FOLLOWUP_20261130.md`](./PROGRESS_FOLLOWUP_20261130.md) (trên origin/dev plan branch).
 > **Tài liệu chi tiết:** [`ROADMAP_MASTER_2026Q4_2027.md`](./ROADMAP_MASTER_2026Q4_2027.md) (kỹ thuật) · [`PM_REVIEW_20261022.md`](./PM_REVIEW_20261022.md) (**rà soát việc dang dở + kế hoạch tiếp theo**) · [`BAO_CAO_TONG_THE_TINH_NANG_VA_LO_TRINH_20261021.md`](./BAO_CAO_TONG_THE_TINH_NANG_VA_LO_TRINH_20261021.md) (quản lý) · [`COMPETITIVE_BENCHMARK_20261021.md`](./COMPETITIVE_BENCHMARK_20261021.md) (đối thủ, 108 URL) · [`HANDOVER_W0_FOUNDATION_20261022.md`](./HANDOVER_W0_FOUNDATION_20261022.md) (bàn giao) · [`AGENT_PROTOCOL.md`](./AGENT_PROTOCOL.md) (quy trình) · [`CLAIMS.md`](./CLAIMS.md) + [`CODE_CHANGE_AUDIT_LEDGER.md`](./CODE_CHANGE_AUDIT_LEDGER.md) (bằng chứng)
 
 ---

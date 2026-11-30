@@ -1,3 +1,11 @@
+## Entry 749: S7 registry hygiene - supersede 38 stale claims, snapshot tracker, normalize D4/D5 encoding (2026-11-30)
+
+- Agent s7-registry - doc-only, worktree D:/Mujoco Projects/wt/s7-registry, branch feat/s7-registry, claim commit 39ff1aa68. Khong sua runtime/migration/package.json/AGENTS.md/.env; khong commit; khong Docker/npm install.
+- RA-F6 (QĐ-1) CLAIMS.md: 39 dong in-progress (DA LOAI claim cua chinh slice) -> 38 stale = 12 branch mat tren remote + 26 da merge vao origin/dev; 1 live = docs/allsymbols-close-claims (branch con, chua merge). Chi doi 1 tu o cell[5]: in-progress -> superseded. KHONG xoa dong, KHONG doi noi dung khac.
+- Lenh tai tao: Node spawnSync, split('|').map(trim), c[2]=branch (bo backtick va ' -> dev'), c[5].toLowerCase()==='in-progress'; STALE neu git rev-parse --verify refs/remotes/origin/<branch> that HOAC git merge-base --is-ancestor <sha> origin/dev exit 0. Output: IN_PROGRESS_EXCL_SELF=39 / MISSING_BRANCH=12 / MERGED=26 / STALE=38 / LIVE=1.
+- Bai hoc: khong dem bang Get-Content -Tail (tra 4/25 sai), phai .map(trim) (bo trim tra 0 dong doi ma van exit 0); file hon tap EOL -> khong round-trip qua PowerShell. So dong CLAIMS.md: 2171 -> 2171.
+- numstat: CLAIMS.md 38/38, MASTER_TRACKING_2026Q4.md 1/0 (them 1 dong snapshot tro toi HANDOFF_2026-11-30_SESSION_CLOSE.md + PROGRESS_FOLLOWUP_20261130.md, giu nguyen moc 91bad0440), D4_D5_VERIFICATION_20261129.md 1/1 (thay 1 chuoi U+00E2 U+0080 U+0094 = mojibake cua em-dash bang U+2014 o dong 15).
+- Gates: check-multi-agent exit 0 (0 loi; nhieu warning stale path duoc chap nhan) · check-ledger-entry PASS (duong dan that docs/audit-uiux/scripts/check-ledger-entry.mjs) · normalize-eol exit 0 sau --fix · check-lessons exit 0 · git diff --check exit 0. Luu y: packages/web/scripts/check-ledger-entry.mjs KHONG TON TAI (duong dan trong brief sai).
 ## Entry 733: D-4/D-5 verification - I-3 doc lap, retention claim sai (2026-11-29)
 
 - Agent d4-d5-verify - read-only VPS.

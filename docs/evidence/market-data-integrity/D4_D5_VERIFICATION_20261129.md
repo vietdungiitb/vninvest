@@ -12,7 +12,7 @@
   - Phân bố phút 14: phút 16–29 (continuous) còn row; phút 30 = 24 (boundary); phút 31–59 = 0. minute 27–30 heavy (14:27–14:30) là continuous hợp lệ.
 - **Kết luận D-4:** I-3 đạt toàn cục theo spec, nhưng bằng chứng **độc lập** mới có giờ (query trên). Evidence cũ (`Q2_FULL_ROLLOUT_20261129.md:16`) nên được cập nhật trỏ vào file này. Beat reconciliation 15:15 ICT thật vẫn **CHƯA CHẠY**.
 
-## D-5 â Nguuyen nhan 34 ngay fallback 100% (DA SUA KET LUAN)
+## D-5 — Nguuyen nhan 34 ngay fallback 100% (DA SUA KET LUAN)
 
 **Phat hien quan trong: giai thich "retention 7 ngay" trong Q2_FULL_ROLLOUT_20261129.md:25 la SAI, va "100% fallback" la trang thai STALE.
 
