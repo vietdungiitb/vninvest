@@ -262,7 +262,12 @@ def select_market_data_queue_tier_symbols(tier_name: str, limit: int) -> list[st
         'last_hydrated_at',
         'symbol',
     )
-    return list(queryset.values_list('symbol', flat=True)[:batch_limit])
+    from market_data.vnbroker_adapter import filter_fetchable_symbols
+
+    # S1 (Entry 740): selector tier không trả mã phái sinh/trái phiếu cho batch giá.
+    return filter_fetchable_symbols(
+        list(queryset.values_list('symbol', flat=True)[:batch_limit])
+    )
 
 
 def count_market_data_queue_tier_symbols(tier_name: str) -> int:

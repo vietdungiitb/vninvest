@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 import time
 from datetime import date as dt_date
 from datetime import timedelta as dt_timedelta
@@ -555,6 +556,28 @@ def fetch_realtime_price(symbol: str, *, source: str | None = None) -> dict[str,
         return None
 
 
+_EQUITY_SYMBOL_RE = re.compile(r'^[A-Z]{2,3}[0-9]{0,2}$')
+
+
+def filter_fetchable_symbols(symbols: list[str]) -> list[str]:
+    """Chỉ giữ mã cổ phiếu thường — loại phái sinh/trái phiếu trước khi gọi provider.
+
+    Dùng `fullmatch` (KHÔNG phải `match`/`search`): `re.match` với
+    `CMWG2613`/`BAB122032` sẽ khớp tiền tố `CMW`/`BAB12` và để lọt mã gây
+    `Invalid derivative or bond symbol` (Entry 740, probe 1.942 vs 1.413).
+    Giữ `NT2` (2 chữ + 1 số) và mọi mã 3 chữ của StockProfile (0 mã bị cắt).
+    """
+    result: list[str] = []
+    seen: set[str] = set()
+    for raw in symbols:
+        symbol = str(raw or '').strip().upper()
+        if not symbol or symbol in seen or not _EQUITY_SYMBOL_RE.fullmatch(symbol):
+            continue
+        seen.add(symbol)
+        result.append(symbol)
+    return sorted(result)
+
+
 def fetch_price_board_snapshots_batch(symbols: list[str], *, source: str | None = None) -> dict[str, dict[str, Any]]:
     """
     Fetch realtime snapshot for a list of symbols in batch using async fetch_multiple.
@@ -586,9 +609,18 @@ def fetch_price_board_snapshots_batch(symbols: list[str], *, source: str | None 
     from datetime import date as dt_date
     today = dt_date.today()
 
-    cleaned_symbols = sorted({str(sym).strip().upper() for sym in symbols if str(sym).strip()})
+    cleaned_symbols = filter_fetchable_symbols(symbols)
     if not cleaned_symbols:
+        logger.warning(
+            'fetch_price_board_snapshots_batch: no fetchable equity symbols '
+            '(filtered %d raw symbols)', len(symbols),
+        )
         return {}
+    if len(cleaned_symbols) != len(symbols):
+        logger.info(
+            'fetch_price_board_snapshots_batch filtered %d non-equity symbols',
+            len(symbols) - len(cleaned_symbols),
+        )
 
     # A5 (v34 upgrade, đo thật 2026-09-23 với vnbroker 3.4.0/KBS/20 mã):
     # max_concurrency 8 → 6.9s, 16 → 9.3s, 32 → 16.2s — concurrency cao bị upstream

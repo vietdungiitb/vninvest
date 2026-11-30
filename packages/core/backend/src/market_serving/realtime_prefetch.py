@@ -218,6 +218,12 @@ def _collect_universe_symbols() -> dict:
         else:
             universe['hot'].append(registry.symbol)
 
+    from market_data.vnbroker_adapter import filter_fetchable_symbols
+
+    # S1 (Entry 740): loại phái sinh/trái phiếu ngay khi dựng universe —
+    # tránh đưa 41*/CMWG*/BAB* vào shard price-board.
+    for tier in ('hot', 'warm', 'cold'):
+        universe[tier] = filter_fetchable_symbols(universe[tier])
     universe['all'] = universe['hot'] + universe['warm'] + universe['cold']
     return universe
 

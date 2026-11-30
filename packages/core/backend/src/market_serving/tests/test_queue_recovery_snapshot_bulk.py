@@ -62,8 +62,52 @@ class SnapshotBulkTest(TestCase):
         self.assertEqual(snap.price, Decimal('21.00'))
 
     @patch('market_data.vnbroker_adapter.fetch_price_board_snapshots_batch')
+    def test_stale_and_closed_when_live_missing(self, batch_mock):
+        """S2: live=0 + DailyPrice ⇒ stale=True, market_status=closed (không bịa 'open')."""
+        DailyPrice.objects.create(
+            symbol='AAA', date=self.today, open=Decimal('19.00'),
+            high=Decimal('19.50'), low=Decimal('18.50'), close=Decimal('19.00'),
+            volume=1000,
+        )
+        batch_mock.return_value = {}
+        materialize_symbol_snapshot_from_vnbroker(symbols=['AAA'])
+        snap = SymbolSnapshot.objects.get(symbol='AAA', session_date=self.today)
+        self.assertTrue(snap.stale)
+        self.assertEqual(snap.market_status, 'closed')
+
+    @patch('market_data.vnbroker_adapter.fetch_price_board_snapshots_batch')
+    def test_live_payload_marks_fresh_and_open(self, batch_mock):
+        """Control dương tính: có live ⇒ stale=False, market_status=open."""
+        batch_mock.return_value = _live(['AAA'])
+        materialize_symbol_snapshot_from_vnbroker(symbols=['AAA'])
+        snap = SymbolSnapshot.objects.get(symbol='AAA', session_date=self.today)
+        self.assertFalse(snap.stale)
+        self.assertEqual(snap.market_status, 'open')
+
+    @patch('market_data.vnbroker_adapter.fetch_price_board_snapshots_batch')
     def test_no_mass_stale_on_provider_failure(self, batch_mock):
         batch_mock.side_effect = RuntimeError('provider down')
         with self.assertRaises(RuntimeError):
             materialize_symbol_snapshot_from_vnbroker(symbols=['AAA'])
         self.assertEqual(SymbolSnapshot.objects.filter(stale=True).count(), 0)
+
+    def test_stale_alert_task_is_idempotent_per_symbol_session(self):
+        """S2 control: stale tăng ≠ flood alert — dedup theo source_ref."""
+        from signal_intelligence.materializers import materialize_stale_quote_alerts
+        from signal_intelligence.models import UnifiedAlert
+
+        SymbolSnapshot.objects.create(
+            symbol='AAA', session_date=self.today, price=Decimal('19.00'),
+            price_change=Decimal('0'), price_change_pct=Decimal('0'),
+            stale=True, market_status='closed', source='vnbroker_native',
+        )
+        materialize_stale_quote_alerts.run('AAA')
+        first = UnifiedAlert.objects.filter(
+            source_ref__startswith='stale_quote:AAA:',
+        ).count()
+        materialize_stale_quote_alerts.run('AAA')
+        second = UnifiedAlert.objects.filter(
+            source_ref__startswith='stale_quote:AAA:',
+        ).count()
+        self.assertEqual(first, second)
+        self.assertEqual(first, 1)

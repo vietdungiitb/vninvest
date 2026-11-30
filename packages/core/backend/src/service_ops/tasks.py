@@ -368,7 +368,10 @@ def _get_symbols_for_group(symbol_group_id: str, provider: str) -> list[str]:
 
 
 def _fetch_symbols_from_provider(symbols: list[str], provider: str) -> dict:
+    from market_data.vnbroker_adapter import filter_fetchable_symbols
+
     source = str(provider or '').strip().upper()
+    symbols = filter_fetchable_symbols(symbols)  # S1 (Entry 740)
     snapshot_rows = fetch_price_board_snapshot(symbols, source=source)
     return {
         'provider': provider,

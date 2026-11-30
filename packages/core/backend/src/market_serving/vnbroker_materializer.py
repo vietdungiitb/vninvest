@@ -31,16 +31,18 @@ _SNAPSHOT_COMPARE_FIELDS = (
 
 
 def _normalize_target_symbols(symbols: list[str] | None) -> list[str]:
+    from market_data.vnbroker_adapter import filter_fetchable_symbols
+
     if symbols is not None:
-        return sorted({str(symbol).strip().upper() for symbol in symbols if str(symbol).strip()})
+        return filter_fetchable_symbols(symbols)
 
     from market_data.models import StockProfile
 
-    return list(
+    return filter_fetchable_symbols(list(
         StockProfile.objects.filter(status=StockProfile.StatusChoices.ACTIVE)
         .values_list('symbol', flat=True)
         .distinct()
-    )
+    ))
 
 
 def _hose_tick_size(price: Decimal) -> Decimal:
@@ -282,9 +284,14 @@ def materialize_symbol_snapshot_from_vnbroker(symbols: list[str] | None = None):
                     'open': live_open,
                     'high': live_high,
                     'low': live_low,
-                    'market_status': 'open',
+                    # S2 (Entry 740): fallback DailyPrice KHÔNG phải phiên đang mở.
+                    # stale/market_status phản ánh có live hay không — không bịa.
+                    'market_status': (
+                        SymbolSnapshot.MarketStatusChoices.OPEN if live
+                        else SymbolSnapshot.MarketStatusChoices.CLOSED
+                    ),
                     'source': 'vnbroker_native',
-                    'stale': False,
+                    'stale': live is None,
                 }
                 existing = existing_snapshots_by_symbol.get(symbol)
                 if existing is not None and all(existing[field_name] == snapshot_defaults[field_name] for field_name in _SNAPSHOT_COMPARE_FIELDS):
