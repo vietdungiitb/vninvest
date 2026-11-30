@@ -22,7 +22,9 @@
 
 - 3.609 cặp `(symbol, date)` / 240 mã / **46 ngày** (2026-05-22 → 2026-11-23) có whale row bị xóa → chạy `compute_session_facts_for_all_active(session_date=d)` cho 46 ngày.
 - Script đếm báo `fail=35` nhưng đó là **lỗi bộ đếm grep** (stderr chứa log JSON nên pipeline không khớp `^REMAT`). Chẩn đoán trực tiếp: `2026-10-05` → `symbols_total=100, upserted=100, errors=0`; `2026-11-23` → `symbols_total=145, upserted=144, errors=0`. Không có ngày nào thực sự lỗi.
-- 34 ngày vẫn có bucket `whale_fallback_only` — **NGUYÊN NHÂN CHƯA XÁC MINH**: `IntradayTick` thực tế lưu **51 ngày (2026-05-22 → 2026-11-27, 5,4M row)**, và VIC ngày 2026-10-05 có **348 tick aggressor**. ticks TỒN TẠI nhưng coverage 0 ⇒ không phải retention. Xem `D4_D5_VERIFICATION_20261129.md` §D-5. Cần điều tra (materialize chạy trước ingest? DailyPrice.volume = 0? symbol không active?) trước khi backfill.
+- 34 ngày có bucket `whale_fallback_only` — **SSOT duy nhất (QĐ-2, 2026-11-30)**, tách bắt buộc:
+  - **Đã chứng minh:** `IntradayTick` lưu **51 ngày (2026-05-22 → 2026-11-27, 5,4M row)**; VIC 2026-10-05 có **348 tick aggressor**; sau materialize 2026-11-29, VIC có `partial_tick` coverage **0,1717** (27 bucket). So sánh trước/sau chứng minh "100% fallback" là **stale materialization**, không phải retention 7 ngày cũng không phải data gap.
+  - **Chưa chứng minh:** cơ chế dẫn tới stale materialization — (a) materialize chạy trước khi tick ingest, (b) `DailyPrice.volume` null/0, (c) symbol không active trong `compute_session_facts_for_all_active`. Phải chạy 3 query đối chứng trên staging (read-only) trước khi mở backfill. `D4_D5_VERIFICATION_20261129.md` §D-5 và `docs/AUDIT_INDEPENDENT_20261129.md:120` trỏ về mục này; **không** được suy ra "không còn blocker".
 
 ## 4. Kết luận & ticket còn lại
 
