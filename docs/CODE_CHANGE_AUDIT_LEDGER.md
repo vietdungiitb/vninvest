@@ -1,4 +1,16 @@
-<<<<<<< HEAD
+## Entry 751: Chot phien follow-up 2026-12-01 — 13 PR merged, QD-10 xong, backfill Wave 1 hoan tat, quyet dinh giu partial_tick (2026-12-01)
+
+- Agent coordinator (chuyen gia ky thuat thay Owner) - doc-only, branch docs/close-session-1201 @ c779ec2ef, khong sua runtime, khong --no-verify.
+- 13 PR #692-706 da merge vao dev/main (merge-commit, khong squash). 8 claim slice in-progress -> done truoc merge (QD-8). 38 stale claim superseded (Entry 749). Entry 748 audit, 749 S7, 750 coordinator, 751 entry nay.
+- Full BE sau merge: 3904 tests / 62 fail / 235 err / 7 skip, exit 1, +16 test, 0 regression (C'=0). QD-9 thoa man: redeploy thanh cong.
+- Deploy staging xanh: core-api healthy, workers/beat 0 restart.
+- Probe staging QD-10: S4/S9 DB 17:30 PASS; S2 3 nhanh loai PASS (52 ngay/5.44M tick, VIC 348 aggressor, materialize 11-29 > tick 10-05, coverage 0.0784-1.0); S1 flag that PASS (E4b over_coverage_detected=false that, DB 303 bucket); S5 E2E 5/5 + E4b PASS (401/403/403/200/200/404); S6 DB suite 20/20 OK.
+- Backfill Wave 1: 5 ma (ACB/ANV/BAF/BID/BMP) x 6 ngay = 30 slot, 24 ok + 6 empty (cuoi tuan), 0 rate-limit, 0 error, dedup_key distinct=count, over_coverage_detected=false. Tick: ACB 19553, BID 28995, ANV 3538, BAF 2295, BMP 996. Snapshot rieng bk_wave1_1130 (10379 row) giu de rollback.
+- Finding: DNSE tape completeness varies 0.1-1.11 so voi DailyPrice.volume (VCI/KBS) - source-mismatched. Quyet dinh (C): giu partial_tick thuong truc, mo ticket (D) neu muon coverage cao. Khong tu doi cong thuc. Backfill Wave 2 KHONG chay.
+- Quyet dinh QD-1..QD-11 ghi docs/DECISION_HANDOFF_20261130.md. Backfill van khoa (QD-11) - can Owner quota DNSE + snapshot rieng + cam --chain.
+- CHUA CHAY: chu ky beat 17:30 that, backfill full 1.942 ma, E2E PAT da revoke/SA xoa, container/DB tam da don.
+- Handoff: docs/handoffs/HANDOFF_2026-11-30_FOLLOWUP_CLOSE.md (co tren ca dev + main).
+
 ## Entry 750: Coordinator chot phien 2026-11-30 — merge 8 PR, dong 8 claim, gate queue (2026-11-30)
 
 - Agent coordinator (chuyen gia ky thuat thay Owner) - doc-only, worktree s7-registry branch merge-s7-1130; khong sua runtime, khong backfill, khong --no-verify.
@@ -16,7 +28,6 @@
 - Bai hoc: khong dem bang Get-Content -Tail (tra 4/25 sai), phai .map(trim) (bo trim tra 0 dong doi ma van exit 0); file hon tap EOL -> khong round-trip qua PowerShell. So dong CLAIMS.md: 2171 -> 2171.
 - numstat: CLAIMS.md 38/38, MASTER_TRACKING_2026Q4.md 1/0 (them 1 dong snapshot tro toi HANDOFF_2026-11-30_SESSION_CLOSE.md + PROGRESS_FOLLOWUP_20261130.md, giu nguyen moc 91bad0440), D4_D5_VERIFICATION_20261129.md 1/1 (thay 1 chuoi U+00E2 U+0080 U+0094 = mojibake cua em-dash bang U+2014 o dong 15).
 - Gates: check-multi-agent exit 0 (0 loi; nhieu warning stale path duoc chap nhan) · check-ledger-entry PASS (duong dan that docs/audit-uiux/scripts/check-ledger-entry.mjs) · normalize-eol exit 0 sau --fix · check-lessons exit 0 · git diff --check exit 0. Luu y: packages/web/scripts/check-ledger-entry.mjs KHONG TON TAI (duong dan trong brief sai).
-=======
 ## Entry 748: Audit phản biện độc lập sau chốt phiên 2026-11-30 (2026-11-30)
 
 - Agent independent-audit-followup - read-only, origin/dev @ 8a78c001e; KHÔNG sửa runtime, KHÔNG chạy gate ghi.
