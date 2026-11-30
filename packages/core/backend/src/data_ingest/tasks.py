@@ -161,13 +161,16 @@ def _normalize_symbols(symbols: list[str] | None) -> list[str]:
 
 def _get_default_global_registry_symbols() -> list[str]:
     from market_data.models import GlobalSymbolRegistry
+    from market_data.vnbroker_adapter import filter_fetchable_symbols
 
-    return list(
+    # S1 (Entry 740): registry có mã phái sinh/trái phiếu (41*/CMWG*/BAB*) —
+    # không đưa vào batch price-board (adapter guard vẫn là SSOT).
+    return filter_fetchable_symbols(list(
         GlobalSymbolRegistry.objects
         .filter(is_active=True)
         .order_by('symbol')
         .values_list('symbol', flat=True)
-    )
+    ))
 
 
 def _get_hot_registry_symbols() -> list[str]:

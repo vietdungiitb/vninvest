@@ -29,6 +29,12 @@
 - Ledger: them LF giua Entry 721 va 720 (gate quet ^## Entry).
 - Khong code, khong build impact. Gate 36 PASS.
 
+## Entry 741: S1 lọc symbol + S2 stale/market_status trung thực (2026-11-30)
+
+- S1: `filter_fetchable_symbols` (regex `fullmatch ^[A-Z]{2,3}[0-9]{0,2}$`), guard trong `fetch_price_board_snapshots_batch` trước `fetch_multiple` + 5 call-site (adapter SSOT, data_ingest, service_ops tasks/dataops, realtime_prefetch, materializer). Probe staging: 1.942 → giữ 1.498/bỏ 444, 0 mã StockProfile bị cắt; VCI 1.413 → 1412 kết quả.
+- S2: `stale = live is None`, `market_status = OPEN if live else CLOSED`; compare fields đã có cả 2. Không đổi FE, không đụng S3 fallback, không migration/flag.
+- Gate: S1 unit **3 passed** (fail-before ImportError), `pre-push-gate` 36 PASS, `check-multi-agent` PASS, `makemigrations --check` sạch. DB-test S2 + staging probe **CHƯA CHẠY** (không Postgres local).
+- Evidence `VERIFY_REALTIME_S1S2_20261130.md`.
 ## Entry 740: Land DIAG + review realtime-price, trả lời 3 câu Owner (2026-11-30)
 
 - Review doc lập `REVIEW_REALTIME_PRICE_FROZEN_20261130.md` (từ cây `feat/broker-config-r1`, **không đụng WIP**) → verdict AGREE root cause / NEED_REVISION phương án.
