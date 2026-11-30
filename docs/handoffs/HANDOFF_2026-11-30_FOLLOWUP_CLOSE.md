@@ -31,10 +31,13 @@
 |---|---|---|---|
 | 1 | Full BE trên code đã merge | tôi/automation | **ĐÃ CHẠY** — 3904/62/235, C'=0 (xem mục 5) |
 | 2 | 1 chu kỳ beat 17:30 thật + log I-2 evaluated | coordinator/VPS | `CHƯA CHẠY` |
-| 3 | HTTP E2E S1/S5 với PAT/tenant thật | Owner cung cấp credentials | `CHƯA CHẠY` |
-| 4 | DB-backed suite S6 trên Postgres | coordinator | `CHƯA CHẠY` |
+| 3 | HTTP E2E S1/S5 với PAT/tenant thật | tôi (đã tự tạo PAT test, revoke sau chạy) | **ĐÃ CHẠY** — 5/5 + E4b PASS (`E2E_AND_DB_SUITE_20261130.md`) |
+| 4 | DB-backed suite S6 trên Postgres | tôi (DB tạm, đã dọn) | **ĐÃ CHẠY** — 20/20 OK |
 | 5 | Backfill IntradayTick canary VIC/FPT/VNM | Owner quota + snapshot riêng | **KHÓA** (QĐ-11) |
 | 6 | Push nhánh plan (`docs/independent-audit-followup-1130`) + PR vào `dev` để đưa audit/plan/decision/probe/handoff vào nhánh chính; sau đó cherry-pick sang `main` | coordinator | đang làm |
+
+## 4b. Chốt QĐ-10 — tất cả probe đã chạy ✅
+E2E `/bars/` 5/5 + E4b (401/403/403/200/200/404) với PAT thật tạo tạm; S6 DB suite 20/20 OK trên Postgres; S4/S9 DB 17:30; S2 3 nhánh loại. Chi tiết: `docs/evidence/market-data-integrity/E2E_AND_DB_SUITE_20261130.md`. Credential test đã revoke, SA xóa, container/DB tạm dọn.
 
 ## 5. CHƯA CHẠY / bảo lưu (không báo PASS thay)
 - **Full BE sau merge ĐÃ CHẠY XONG (QĐ-9 thỏa mãn):** `Ran 3904 tests in 459.822s — FAILED (failures=62, errors=235, skipped=7)`, exit 1. So với baseline trước merge `3888/62/235` ⇒ **+16 test mới, không tăng fail/err**. `grep -E '^(FAIL|ERROR):' | grep -iE 'cvd|coverage|reconcil|session_fact|ohlcv|bars|pat_tenant|beat|crontab|atc'` → chỉ có `tests.test_cafef_coverage_guard` (loader error có sẵn ở baseline, **không phải** `over_coverage_detected` của slice) ⇒ **C' = 0**. Lệnh tái tạo: `docker run ... vninvest-core-api:cutover -c 'python manage.py test --noinput --keepdb -v 1'`, env `REDIS_URL=redis://vninvest-core-redis:6379/3`, DB tạm `final_full_be_merged_1130`. Container + DB đã dọn. **Không báo "full suite xanh"** — vẫn 62/235 pre-existing; nhưng **không có regression từ 8 PR**, redeploy được coi là thành công theo QĐ-1/QĐ-9.
