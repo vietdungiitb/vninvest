@@ -11,10 +11,13 @@ _VN_OFFSET_TOL = 0.01
 
 
 def _atc_window(ts: datetime) -> bool:
+    """SSOT khung ATC: 14:30:01 <= clock < 15:00:00 ICT (dung chung ca recovery command)."""
     if ts.tzinfo is None:
         ts = ts.replace(tzinfo=dt_timezone.utc)
     clock = ts.astimezone(dt_timezone(timedelta(hours=7))).timetz().replace(tzinfo=None)
-    return time(14, 30, 1) <= clock <= time(14, 59, 59)
+    # Bien tren exclusive 15:00:00 giu nguyen hanh vi 14:59:59.999999 cua recovery
+    # command (A9); `<= 14:59:59` cu loai sub-second.
+    return time(14, 30, 1) <= clock < time(15, 0, 0)
 
 
 def check_invariants(payload: dict[str, Any]) -> list[dict]:
