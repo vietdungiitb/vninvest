@@ -42,8 +42,11 @@ describe("StockOrderBookWidget estimated badge (D6)", () => {
     const { container } = render(
       <StockOrderBookWidget orderBook={{ ...mockBook, bids: [], asks: [], spread: null, data_quality: "unavailable" }} loading={false} error={null} onRefresh={() => {}} />
     );
-    // Badge hien (khong assert chuoi VI cung de khoi tang baseline i18n).
-    expect(container.querySelector(".ob-estimated-badge")).toBeTruthy();
+    // Badge giờ là FreshnessBadge (không còn class `.ob-estimated-badge`) —
+    // assert theo contract ổn định: testid + note, không hardcode chuỗi VI.
+    const badge = container.querySelector('[data-testid="freshness-empty"]');
+    expect(badge).toBeTruthy();
+    expect(badge?.getAttribute("data-note")).toBe("backend_missing");
     // Spread null => khong render dong spread (khong bia "0.00").
     expect(container.querySelector(".ob-spread")).toBeNull();
     // Khong con nhan hieu mock cu.

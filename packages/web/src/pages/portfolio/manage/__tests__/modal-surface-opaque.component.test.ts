@@ -85,6 +85,7 @@ function alphaOf(value: string): number | null {
 }
 
 const tokens = read("src/components/soc/soc.tokens.css");
+const themeTokens = read("src/theme/tokens.css");
 const manageCss = read("src/pages/portfolio/manage/portfolioManage.css");
 const themeCss = read("src/theme/theme.module.css");
 const watchCss = read("src/pages/WatchlistPage.css");
@@ -128,10 +129,23 @@ describe("token --bg-panel-solid phải ĐỤC ở CẢ hai theme", () => {
     }
   });
 
-  test("--bg-panel GIỮ NGUYÊN là kính — không được đổi token gốc", () => {
-    const body = ruleBody(tokens, ":root")!;
-    const decl = /--bg-panel:\s*([^;]+);/.exec(body)!;
-    expect(alphaOf(decl[1]), "--bg-panel là kính 40%").toBeCloseTo(0.4, 5);
+  test("--bg-panel giờ có SSOT tại theme/tokens.css (đã dời khỏi soc.tokens.css)", () => {
+    // L-V04: KHÔNG đổi thành "chỉ cần đục" — mọi giá trị tuỳ ý đều pass.
+    // Assert đúng giá trị mới tại nguồn sự thật.
+    const body = ruleBody(themeTokens, ":root");
+    expect(body, "theme/tokens.css :root phải tồn tại").not.toBeNull();
+    const decl = /--bg-panel:\s*([^;]+);/.exec(body!);
+    expect(decl, "--bg-panel phải khai ở theme/tokens.css").not.toBeNull();
+    expect(decl![1].trim()).toBe("var(--color-bg-panel, #0f172a)");
+
+    const light = /:root\[data-theme="light"\]\s*\{([^}]*)\}/.exec(themeTokens);
+    expect(light, "light theme block phải tồn tại").not.toBeNull();
+    const lightDecl = /--bg-panel:\s*([^;]+);/.exec(light![1]);
+    expect(lightDecl, "light phải khai --bg-panel").not.toBeNull();
+    expect(lightDecl![1].trim()).toBe("#ffffff");
+
+    expect(ruleBody(tokens, ":root"), "--bg-panel đã dời khỏi soc.tokens.css")
+      .not.toMatch(/--bg-panel:/);
   });
 });
 

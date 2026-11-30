@@ -28,6 +28,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ConfirmProvider } from "../../components/ConfirmModal";
 import { LangProvider } from "../../context/LangContext";
 import { PortfolioProvider } from "../../context/PortfolioContext";
+import { SettingsProvider } from "../../context/SettingsProvider";
 
 export interface RenderRoutePageOptions {
   /** Component trang, đã nạp ở MODULE SCOPE của test (xem AC-2.4). */
@@ -53,9 +54,13 @@ export function renderRoutePage({ Component, routePath, entry }: RenderRoutePage
             LangProvider,
             null,
             createElement(
-              Routes,
+              SettingsProvider,
               null,
-              createElement(Route, { path: routePath, element: createElement(Component) }),
+              createElement(
+                Routes,
+                null,
+                createElement(Route, { path: routePath, element: createElement(Component) }),
+              ),
             ),
           ),
         ),

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { SettingsProvider } from "../../context/SettingsProvider";
 import { UserSettingsPage } from "../UserSettingsPage";
 
 const mocks = vi.hoisted(() => ({ getUserProfile: vi.fn(), changeUserPassword: vi.fn() }));
@@ -24,7 +25,9 @@ describe("UserSettingsPage password form RHF+zod (B6)", () => {
     mocks.getUserProfile.mockResolvedValue({ username: "u", email: "e@x.com", display_name: "", language: "vi", theme: "dark" });
     const { container } = render(
       <MemoryRouter>
-        <UserSettingsPage />
+        <SettingsProvider>
+          <UserSettingsPage />
+        </SettingsProvider>
       </MemoryRouter>,
     );
     await waitFor(() => {
@@ -37,7 +40,9 @@ describe("UserSettingsPage password form RHF+zod (B6)", () => {
     mocks.getUserProfile.mockResolvedValue({ username: "u", email: "e@x.com", display_name: "", language: "vi", theme: "dark" });
     render(
       <MemoryRouter>
-        <UserSettingsPage />
+        <SettingsProvider>
+          <UserSettingsPage />
+        </SettingsProvider>
       </MemoryRouter>,
     );
     await waitFor(() => screen.getByLabelText(/Mật khẩu hiện tại/));

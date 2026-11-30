@@ -27,6 +27,7 @@ vi.mock("@vninvestcharts/widget", () => ({
   widgetMessagesVi: {},
   WidgetErrorBoundary: ({ children }: any) => children,
   WidgetI18nProvider: ({ children }: any) => children,
+  SaaSFeatureProvider: ({ children }: any) => children,
   WidgetEmptyState: ({ loading, error, onRetry }: any) =>
     createElement(
       "div",
