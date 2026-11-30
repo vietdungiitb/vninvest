@@ -26,7 +26,9 @@
 | #696 | S5 E2E `/bars/` | AGREE có bảo lưu (QĐ-7) | pre-push 36 PASS |
 | #697 | S9 crontab sync | AGREE có bảo lưu | fail-before 1→2 |
 | #698 | S3 full BE gate | C=0, waiver có điều kiện | 3888/62/235 |
-| (đang tạo) | S7 registry | **AGREE** | 38 stale đúng 1 từ, 4 gate 0 |
+| #699 | S7 registry | **AGREE** | 38 stale đúng 1 từ, 4 gate 0 |
+
+Tất cả 8 PR đã kiểm chứng `gh pr view <n> --json number,state,mergeable` → `OPEN / MERGEABLE` (lệnh tái tạo trong mục 7).
 
 Tất cả claim giữ `in-progress` — **cố ý**: không chuyển `done` khi gate staging chưa xong. Đây là điểm cần Owner/coordinator quyết định ở mục 4.
 
@@ -59,5 +61,16 @@ Tất cả claim giữ `in-progress` — **cố ý**: không chuyển `done` khi
 
 ## 6. Câu chốt
 Phiên này **không** "code-complete trọn vẹn" — nhưng đã chuyển từ 2 P0 bị bỏ rơi (D-3 flag, D-5 SSOT) sang 8 PR có bằng chứng, gate local xanh, re-audit từng slice. Điều còn lại là vận hành (merge/deploy/probe/backfill), không phải thiết kế hay code.
+
+## 7. Lệnh tái tạo trạng thái PR
+```bash
+for n in 692 693 694 695 696 697 698 699; do
+  gh pr view $n --json number,state,mergeable
+done
+```
+Kết quả đo 2026-11-30: 8 PR `OPEN / MERGEABLE`.
+
+## 8. Handoff
+File này là nguồn quyết định. Chi tiết kỹ thuật từng slice nằm ở `docs/evidence/market-data-integrity/{VERIFY_D3_API_FLAG,VERIFY_Q4_BEAT_1730,VERIFY_ATC_SSOT,PLAN_E2E_BARS,VERIFY_BEAT_CRONTAB_SYNC,VERIFY_S7_REGISTRY,FULL_BE_GATE}_20261130.md`; audit gốc `docs/AUDIT_INDEPENDENT_FOLLOWUP_20261130.md` (Entry 748); registry `docs/CLAIMS.md` (Entry 749 cho S7).
 
 *Không tự merge, không tự redeploy, không backfill, không `--no-verify`.*
