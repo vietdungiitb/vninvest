@@ -29,6 +29,13 @@ Audit độc lập: `docs/AUDIT_TECHNICALS_BULK_TEST_ISOLATION_20261130.md` (tr�
 - `docs/CLAIMS.md:2071-2072`: control char `\b`/`\f` thay bằng backtick; `git diff --numstat` = 2/2 dòng.
 - Claim `technicals-isolation-v2` → `done`.
 
+## 3c. Gate môi trường đã đóng (2026-11-30, Owner cho phép cài dependency)
+
+- `npm ci` từ chối do `package-lock.json` lệch `package.json` (thiếu `monaco-editor`, `dompurify`, `marked`, …). Dùng `npm install --no-save --package-lock=false` — **không sửa** `package.json`/`package-lock.json` (`git status --short` sạch cho 2 file này).
+- `npx tsc --noEmit`: exit 0.
+- `node scripts/pre-push-gate.mjs`: **36 PASS / 0 SKIP / 0 FAIL**.
+- `npm run test:components` (full vitest): **1373 passed / 18 failed**, 8 file fail. Baseline chạy trên worktree `origin/dev` (đã xoá sau khi đo) với cùng 8 file: **8 failed / 18 failed / 3 errors** — **giống hệt**, chứng minh pre-existing, không phải regression từ drop-close hay test isolation.
+
 ## 4. Phát hiện phụ (tách ticket riêng)
 
 - Ledger: 2× `## Entry 733` (dòng 1 và 30), Entry 731 trùng nội dung — PR #673 tạo va chạm mới.
