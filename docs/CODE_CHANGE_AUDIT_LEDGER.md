@@ -29,6 +29,11 @@
 - Ledger: them LF giua Entry 721 va 720 (gate quet ^## Entry).
 - Khong code, khong build impact. Gate 36 PASS.
 
+## Entry 738: Đóng 2 gate môi trường + chứng minh 18 FE fail là pre-existing (2026-11-30)
+
+- Owner cho phép cài dependency. `npm ci` lỗi do lockfile lệch `package.json`; dùng `npm install --no-save --package-lock=false` ⇒ `npx tsc --noEmit` exit 0, `pre-push-gate` **36 PASS / 0 FAIL**. `package.json`/`package-lock.json` sạch.
+- `npm run test:components`: 1373 passed / 18 failed (8 file). Baseline `origin/dev` worktree tạm (đã xoá) chạy cùng 8 file: **8 failed / 18 failed / 3 errors** — bằng hệt ⇒ pre-existing, không phải regression.
+- Evidence `VERIFY_TECHNICALS_ISOLATION_20261130.md` mục 3c.
 ## Entry 737: Evidence cuối — 103/103 DB-test OK (2026-11-30)
 
 - Sau PR #674 (patch test 1) vẫn 1 fail ở test bulk thứ 2 — cùng root cause (audit H.4 dự báo). PR #675 patch test thứ 2 → `manage.py test ... --noinput --keepdb` trên staging: **Ran 103 tests — OK**.
