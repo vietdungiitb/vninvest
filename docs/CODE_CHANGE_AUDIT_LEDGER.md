@@ -29,6 +29,11 @@
 - Ledger: them LF giua Entry 721 va 720 (gate quet ^## Entry).
 - Khong code, khong build impact. Gate 36 PASS.
 
+## Entry 744: Deploy S3 — fallback VCI xác nhận trên staging (2026-11-30)
+
+- PR #686 merge, deploy staging xanh. Giả KBS circuit mở, gọi adapter batch `source='KBS'` ⇒ fallback VCI trả **1 kết quả TPB, source=VCI, close=12050, latency 2.29s**.
+- B8 PASS sau khi sửa provider row `'VCI'`→`'vci'` (HALF_OPEN test 1/1 SQLite `--nomigrations`). 4 SimpleTestCase + HALF_OPEN 1/1 + gate 36 PASS.
+- CHƯA CHẠY: đo quota/latency dài hạn nhiều lần fallback — không suy ra. Evidence `VERIFY_REALTIME_S3_20261130.md`.
 ## Entry 743: S3 fallback provider — probe xác minh, code xong (2026-11-30)
 
 - Điều kiện ship: sau S1, adapter VCI trên 1.498 symbol trả **1497/1498**, health closed; HTTP ticker 200. Probe 1.942 chưa lọc fail ⇒ S3 chỉ ship sau S1.
