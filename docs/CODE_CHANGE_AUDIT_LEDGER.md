@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 ## Entry 750: Coordinator chot phien 2026-11-30 — merge 8 PR, dong 8 claim, gate queue (2026-11-30)
 
 - Agent coordinator (chuyen gia ky thuat thay Owner) - doc-only, worktree s7-registry branch merge-s7-1130; khong sua runtime, khong backfill, khong --no-verify.
@@ -15,6 +16,16 @@
 - Bai hoc: khong dem bang Get-Content -Tail (tra 4/25 sai), phai .map(trim) (bo trim tra 0 dong doi ma van exit 0); file hon tap EOL -> khong round-trip qua PowerShell. So dong CLAIMS.md: 2171 -> 2171.
 - numstat: CLAIMS.md 38/38, MASTER_TRACKING_2026Q4.md 1/0 (them 1 dong snapshot tro toi HANDOFF_2026-11-30_SESSION_CLOSE.md + PROGRESS_FOLLOWUP_20261130.md, giu nguyen moc 91bad0440), D4_D5_VERIFICATION_20261129.md 1/1 (thay 1 chuoi U+00E2 U+0080 U+0094 = mojibake cua em-dash bang U+2014 o dong 15).
 - Gates: check-multi-agent exit 0 (0 loi; nhieu warning stale path duoc chap nhan) · check-ledger-entry PASS (duong dan that docs/audit-uiux/scripts/check-ledger-entry.mjs) · normalize-eol exit 0 sau --fix · check-lessons exit 0 · git diff --check exit 0. Luu y: packages/web/scripts/check-ledger-entry.mjs KHONG TON TAI (duong dan trong brief sai).
+=======
+## Entry 748: Audit phản biện độc lập sau chốt phiên 2026-11-30 (2026-11-30)
+
+- Agent independent-audit-followup - read-only, origin/dev @ 8a78c001e; KHÔNG sửa runtime, KHÔNG chạy gate ghi.
+- **PHẢN BIỆN P0**: handoff :8 "cvd_analytics gate over_coverage" REFUTED — views.py:164,232 tính cờ rồi bỏ rơi, cvd_analytics.py:71-78 không nhận param; fail-closed thật ở session_facts_engine.py:393-394.
+- **PHẢN BIỆN P0**: views.py:237-260 .values() thiếu over_coverage_detected ⇒ payload :916/:950 luôn False ⇒ handoff :21 "over_coverage_detected=false" là false-green.
+- **P1**: D-5 SSOT mâu thuẫn D4_D5:22 (đã xong) vs Q2_FULL:25 (chưa xác minh); ledger max=747/head=733; 39 claim in-progress (38 stale, 1 live); beat 15:15 trước writer 17:05 (settings.py:670 vs 784-789).
+- Quyết định RA-1..RA-10 + kế hoạch giám sát tại docs/AUDIT_INDEPENDENT_FOLLOWUP_20261130.md. Giữ khóa backfill + redeploy cho tới RA-2/3/4/5 xong và re-audit.
+- Gate: KHÔNG tự chạy (vai trò giám sát). check-ledger-entry --next-entry = 748 (chạy thật).
+
 ## Entry 733: D-4/D-5 verification - I-3 doc lap, retention claim sai (2026-11-29)
 
 - Agent d4-d5-verify - read-only VPS.
