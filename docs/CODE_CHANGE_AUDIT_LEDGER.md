@@ -1,3 +1,20 @@
+## Entry 750: Coordinator chot phien 2026-11-30 — merge 8 PR, dong 8 claim, gate queue (2026-11-30)
+
+- Agent coordinator (chuyen gia ky thuat thay Owner) - doc-only, worktree s7-registry branch merge-s7-1130; khong sua runtime, khong backfill, khong --no-verify.
+- Merge vao dev: PR #692 (S1 D-3 flag), #693 (S2 SSOT D-5), #694 (S4 beat 17:30), #695 (S6 atc SSOT), #696 (S5 E2E bars), #697 (S9 crontab sync), #698 (S3 full BE gate), #699 (S7 registry). Merge-commit, khong squash; rebase tung branch len origin/dev + gate 36 PASS sau rebase (L-003).
+- Dong claim: 8 dòng in-progress cua 8 slice doi thanh done (cell[5], 8/8, 0 bad), giu lai 1 claim live stock-slow-load (docs/allsymbols-close-claims). Lenh: node temp/close_claims_8.js.
+- Full BE (S3): chay tren VPS 14.225.255.47, DB tam final_full_be_1130_v2, image vninvest-core-api:cutover, REDIS_URL dung -> 3888 tests / 62 fail / 235 err / 7 skip, exit 1. Code VPS 1efaa7e00 KHONG co 8 PR -> baseline truoc deploy, KHONG phai validation code moi. A=env da xu ly, B=pre-existing (0 hit thuoc cvd/coverage/reconcil/session_fact/ohlcv/bars/pat_tenant/beat/crontab/atc), C=0.
+- Quyet dinh QD-8..QD-11 ghi tai docs/DECISION_HANDOFF_20261130.md. CHUA CHAY / khong tu lam: deploy staging, full BE sau deploy, 5 probe staging (S1/S2/S4-S9/S5/S6), backfill (khoa Owner quota). Khong bao PASS cho cac muc nay.
+- Entry 748 = audit followup, 749 = S7 registry, 750 = entry nay (lay tu --next-entry). Khong trung.
+
+## Entry 749: S7 registry hygiene - supersede 38 stale claims, snapshot tracker, normalize D4/D5 encoding (2026-11-30)
+
+- Agent s7-registry - doc-only, worktree D:/Mujoco Projects/wt/s7-registry, branch feat/s7-registry, claim commit 39ff1aa68. Khong sua runtime/migration/package.json/AGENTS.md/.env; khong commit; khong Docker/npm install.
+- RA-F6 (QĐ-1) CLAIMS.md: 39 dong in-progress (DA LOAI claim cua chinh slice) -> 38 stale = 12 branch mat tren remote + 26 da merge vao origin/dev; 1 live = docs/allsymbols-close-claims (branch con, chua merge). Chi doi 1 tu o cell[5]: in-progress -> superseded. KHONG xoa dong, KHONG doi noi dung khac.
+- Lenh tai tao: Node spawnSync, split('|').map(trim), c[2]=branch (bo backtick va ' -> dev'), c[5].toLowerCase()==='in-progress'; STALE neu git rev-parse --verify refs/remotes/origin/<branch> that HOAC git merge-base --is-ancestor <sha> origin/dev exit 0. Output: IN_PROGRESS_EXCL_SELF=39 / MISSING_BRANCH=12 / MERGED=26 / STALE=38 / LIVE=1.
+- Bai hoc: khong dem bang Get-Content -Tail (tra 4/25 sai), phai .map(trim) (bo trim tra 0 dong doi ma van exit 0); file hon tap EOL -> khong round-trip qua PowerShell. So dong CLAIMS.md: 2171 -> 2171.
+- numstat: CLAIMS.md 38/38, MASTER_TRACKING_2026Q4.md 1/0 (them 1 dong snapshot tro toi HANDOFF_2026-11-30_SESSION_CLOSE.md + PROGRESS_FOLLOWUP_20261130.md, giu nguyen moc 91bad0440), D4_D5_VERIFICATION_20261129.md 1/1 (thay 1 chuoi U+00E2 U+0080 U+0094 = mojibake cua em-dash bang U+2014 o dong 15).
+- Gates: check-multi-agent exit 0 (0 loi; nhieu warning stale path duoc chap nhan) · check-ledger-entry PASS (duong dan that docs/audit-uiux/scripts/check-ledger-entry.mjs) · normalize-eol exit 0 sau --fix · check-lessons exit 0 · git diff --check exit 0. Luu y: packages/web/scripts/check-ledger-entry.mjs KHONG TON TAI (duong dan trong brief sai).
 ## Entry 733: D-4/D-5 verification - I-3 doc lap, retention claim sai (2026-11-29)
 
 - Agent d4-d5-verify - read-only VPS.
