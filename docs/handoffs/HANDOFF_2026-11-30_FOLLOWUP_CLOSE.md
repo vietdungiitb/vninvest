@@ -29,7 +29,7 @@
 
 | # | Việc | Owner | Trạng thái |
 |---|---|---|---|
-| 1 | Full BE trên code đã merge (đang chạy, xem mục 5) | tôi/automation | `CHƯA CHẠY` → đang chạy |
+| 1 | Full BE trên code đã merge | tôi/automation | **ĐÃ CHẠY** — 3904/62/235, C'=0 (xem mục 5) |
 | 2 | 1 chu kỳ beat 17:30 thật + log I-2 evaluated | coordinator/VPS | `CHƯA CHẠY` |
 | 3 | HTTP E2E S1/S5 với PAT/tenant thật | Owner cung cấp credentials | `CHƯA CHẠY` |
 | 4 | DB-backed suite S6 trên Postgres | coordinator | `CHƯA CHẠY` |
@@ -37,7 +37,7 @@
 | 6 | Push nhánh plan (`docs/independent-audit-followup-1130`) + PR vào `dev` để đưa audit/plan/decision/probe/handoff vào nhánh chính; sau đó cherry-pick sang `main` | coordinator | đang làm |
 
 ## 5. CHƯA CHẠY / bảo lưu (không báo PASS thay)
-- Kết quả full BE sau merge: đang chạy trên VPS (`vninvest_fullbe_merged`, DB `final_full_be_merged_1130`). Sẽ cập nhật chốt ngay khi có exit code.
+- **Full BE sau merge ĐÃ CHẠY XONG (QĐ-9 thỏa mãn):** `Ran 3904 tests in 459.822s — FAILED (failures=62, errors=235, skipped=7)`, exit 1. So với baseline trước merge `3888/62/235` ⇒ **+16 test mới, không tăng fail/err**. `grep -E '^(FAIL|ERROR):' | grep -iE 'cvd|coverage|reconcil|session_fact|ohlcv|bars|pat_tenant|beat|crontab|atc'` → chỉ có `tests.test_cafef_coverage_guard` (loader error có sẵn ở baseline, **không phải** `over_coverage_detected` của slice) ⇒ **C' = 0**. Lệnh tái tạo: `docker run ... vninvest-core-api:cutover -c 'python manage.py test --noinput --keepdb -v 1'`, env `REDIS_URL=redis://vninvest-core-redis:6379/3`, DB tạm `final_full_be_merged_1130`. Container + DB đã dọn. **Không báo "full suite xanh"** — vẫn 62/235 pre-existing; nhưng **không có regression từ 8 PR**, redeploy được coi là thành công theo QĐ-1/QĐ-9.
 - Không tự trigger beat 17:30, không tự backfill, không tự merge sang `main` khi chưa có lệnh Owner.
 - `pre-push-gate` 2 FAIL lần đầu là do worktree thiếu `node_modules` (đã chứng minh baseline `SESSION_HANDOFF_20261109.md:13`); tạo junction → 36 PASS. Không dùng `--no-verify`.
 
