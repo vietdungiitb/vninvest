@@ -122,8 +122,8 @@ def reconcile_beat_schedule(dry_run: bool = False) -> dict:
                 re_enabled.append(job_key)
 
         # Corrective live-measured: đồng bộ interval số (vd price-board 60→180s).
-        # Chỉ xử lý schedule số (interval); crontab giữ nguyên. Reconcile trước đây không
-        # đụng interval nên đổi settings không lan xuống DB.
+        # Reconcile trước đây không đụng interval nên đổi settings không lan xuống DB.
+        # Crontab được đồng bộ ở đoạn ngay sau đây (S9).
         desired_schedule = schedule_def.get("schedule")
         if isinstance(desired_schedule, (int, float)) and desired_schedule > 0:
             try:
@@ -142,6 +142,69 @@ def reconcile_beat_schedule(dry_run: bool = False) -> dict:
                         queue_fixed.append(f"{job_key}: interval -> {int(desired_schedule)}s")
             except Exception as e:
                 logger.warning("[reconcile] Failed to sync interval for %s: %s", job_key, e)
+
+        # S9 (QĐ-5): đồng bộ lịch crontab từ settings xuống DB. Nhánh exists trước đây
+        # chỉ sửa interval số ⇒ đổi lịch trong settings.py không lan xuống PeriodicTask,
+        # trong khi entrypoint.sh dùng DatabaseScheduler (đọc lịch runtime từ DB).
+        # Dùng CrontabSchedule.from_schedule như nhánh create (:66-85) để nhất quán timezone.
+        from celery.schedules import crontab as celery_crontab
+
+        if isinstance(desired_schedule, celery_crontab):
+            def _ct_key(value):
+                """Chuẩn hoá field celery (int/set/str) và Django CharField về string so sánh."""
+                if value is None or value == "":
+                    return "*"
+                if isinstance(value, (set, frozenset, list, tuple)):
+                    return ",".join(str(v) for v in sorted(value, key=str))
+                return str(value)
+
+            try:
+                desired_crontab = CrontabSchedule.from_schedule(desired_schedule)
+                if str(getattr(desired_crontab, "timezone", "") or "") != "Asia/Ho_Chi_Minh":
+                    desired_crontab.timezone = "Asia/Ho_Chi_Minh"
+
+                ct_fields = ("minute", "hour", "day_of_week", "day_of_month", "month_of_year")
+                current = pt.crontab
+                differs = (
+                    current is None
+                    or str(getattr(current, "timezone", "") or "") != "Asia/Ho_Chi_Minh"
+                )
+                if not differs:
+                    differs = any(
+                        _ct_key(getattr(desired_crontab, field)) != _ct_key(getattr(current, field))
+                        for field in ct_fields
+                    )
+                if differs:
+                    current_hm = (
+                        f"{_ct_key(getattr(current, 'hour', None))}:"
+                        f"{_ct_key(getattr(current, 'minute', None))}"
+                        if current is not None else "none"
+                    )
+                    desired_hm = (
+                        f"{_ct_key(getattr(desired_crontab, 'hour'))}:"
+                        f"{_ct_key(getattr(desired_crontab, 'minute'))}"
+                    )
+                    if dry_run:
+                        queue_fixed.append(f"{job_key}: crontab {current_hm} -> {desired_hm}")
+                    else:
+                        if desired_crontab.pk is None:
+                            desired_crontab, _ = CrontabSchedule.objects.get_or_create(
+                                minute=getattr(desired_crontab, "minute"),
+                                hour=getattr(desired_crontab, "hour"),
+                                day_of_week=getattr(desired_crontab, "day_of_week"),
+                                day_of_month=getattr(desired_crontab, "day_of_month"),
+                                month_of_year=getattr(desired_crontab, "month_of_year"),
+                                timezone="Asia/Ho_Chi_Minh",
+                            )
+                        elif str(getattr(desired_crontab, "timezone", "")) != "Asia/Ho_Chi_Minh":
+                            CrontabSchedule.objects.filter(pk=desired_crontab.pk).update(
+                                timezone="Asia/Ho_Chi_Minh")
+                            desired_crontab.refresh_from_db()
+                        pt.crontab = desired_crontab
+                        pt.save(update_fields=["crontab"])
+                        queue_fixed.append(f"{job_key}: crontab -> {desired_hm}")
+            except Exception as e:
+                logger.warning("[reconcile] Failed to sync crontab for %s: %s", job_key, e)
 
         # Fix queue
         desired_queue = (schedule_def.get("options") or {}).get("queue")

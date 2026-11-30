@@ -1,4 +1,4 @@
-"""Celery task: đối soát 6 bất biến cuối phiên 15:15 ICT (S6 / REQ-BE-M09)."""
+"""Celery task: đối soát 6 bất biến cuối phiên 17:30 ICT (S6 / REQ-BE-M09)."""
 from __future__ import annotations
 
 import logging
@@ -45,7 +45,7 @@ def _build_payload(symbol: str, session_date: date) -> dict:
         symbol=symbol, session_date=session_date,
     ).values('market_buy_value', 'market_sell_value', 'whale_buy_value',
              'whale_sell_value', 'bucket_ts'))
-    # N1 (re-audit v2): I-2 phai so BAR va DAILY CUNG Mot ngay. Beat 15:15 chay
+    # N1 (re-audit v2): I-2 phai so BAR va DAILY CUNG Mot ngay. Beat 17:30 chay
     # truoc writer DailyPrice 17:05, nen chon ngay gan nhat co CA HAI (bar+daily).
     paired_volume = 0
     paired_date = None
@@ -137,7 +137,7 @@ def reconcile_market_data_invariants(symbol: str, session_date: str) -> dict:
 
 @shared_task(name='market_serving.reconcile_market_data_invariants_daily')
 def reconcile_market_data_invariants_daily() -> dict:
-    """Beat 15:15 ICT — quet cac symbol active cua phien hien tai."""
+    """Beat 17:30 ICT — quet cac symbol active cua phien hien tai."""
     from django.utils import timezone
 
     from market_data.models import GlobalSymbolRegistry
