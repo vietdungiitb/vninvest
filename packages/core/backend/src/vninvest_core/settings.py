@@ -664,10 +664,12 @@ CELERY_BEAT_SCHEDULE = {
         'schedule': crontab(hour=8, minute=40, day_of_week='1-5'),  # 08:40 ICT = pre-open -20m
         'options': {'queue': SCHEDULER_QUEUE_MAP['materialize-pre-open-snapshots-20m']},
     },
-    # S6 / REQ-BE-M09: doi soat 6 bat bien luc 15:15 ICT (ngay thuong).
+    # S6 / REQ-BE-M09: doi soat 6 bat bien luc 17:30 ICT (ngay thuong), sau writer
+    # DailyPrice 17:05 (:784). Key gi nguyen '...-1515' vi con reference trong
+    # docs/evidence/market-data-integrity/s6-gates.md:13 — doi key se vo contract.
     'reconcile-market-data-invariants-1515': {
         'task': 'market_serving.reconcile_market_data_invariants_daily',
-        'schedule': crontab(hour=15, minute=15, day_of_week='1-5'),
+        'schedule': crontab(hour=17, minute=30, day_of_week='1-5'),
         'options': {'queue': SCHEDULER_QUEUE_MAP.get('reconcile-market-data-invariants-1515', 'enrichment_offhours')},
     },
     'materialize-session-facts-5m': {
