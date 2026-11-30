@@ -1,0 +1,37 @@
+# HANDOFF — Session close 2026-11-30 (tech leader)
+
+- Pham vi: deploy staging + Q-2..Q-10 theo audit doc lap (Entry 725). Khong mo PR code Master Plan ngoai pham vi da liet ke.
+- dev @ 3ff6d424c · main @ c7ac2ca7b (handoff nay).
+
+## Da thuc hien (PR merged vao dev)
+- Deploy staging that: core-api/beat/worker rebuild, healthy, migration applied, over_coverage_detected column co.
+- Q-2: reconciliation _atc_window unify <15:00; cvd_analytics gate over_coverage; views _c1_data_quality + gate + _get_materialized select field. 9 test pass Postgres. Entry 734/735? (PR #662/#671).
+- D-3: field + migration 0010 + fail-closed classify. Entry 730 (PR #666).
+- D-4: I-3 strict = 0 (join dung). D-5: refuted retention claim; 100% fallback la stale materialization. Entry 733 (PR #672).
+- D-7: AGENTS.md widget SSOT, dedup claims, ledger newline. Entry 726 (PR #668).
+- D-8: basis label theo du lieu (chon b). Entry 732 (PR #671).
+- D-1/D-6: recovery command safety (preserve UserAlertDelivery, expect-count, purge-ticks separate, A8/A9). Entry 729 (PR #662).
+- Independent audit + 10 directives: Entry 725 (PR #655).
+- Staging verify + Q2 canary/full rollout + handoff: Entry 718-724.
+
+## Gates
+- pre-push-gate: 36 PASS / 0 FAIL moi PR.
+- tsc --noEmit (clean origin/dev): exit 0. Build: exit 0 (22.24s).
+- BE subset staging: 19/19 pass. Full BE suite CHUA CHAY (env/pre-existing).
+- I-3 strict = 0. Coverage that 11.5-46.3%, over_coverage_detected=false.
+
+## CHUA CHAY / CHUA DAT
+- Full BE suite (3865): CHUA CHAY. Baseline 60 fail/234 err (Entry 719).
+- Beat reconciliation 15:15 ICT that: CHUA CHAY. Can doi 17:30 (Q-4) truoc.
+- HTTP E2E /bars/ voi tenant/PAT that: CHUA CHAY (probe chi helper noi bo).
+- Backfill IntradayTick: khoa (Owner gate).
+
+## Blocker con lai
+1. Owner gate backfill IntradayTick (D-5 da dong).
+2. D-8 da chot (b). FE trust badge chua lam (follow-up nho).
+3. Beat reconciliation can doi 17:30 trong 1 PR rieng.
+
+## Next steps
+- Owner quyet dinh backfill canary VIC/FPT/VNM (snapshot san).
+- Coordinator chay full BE suite sau khi set CORE_AD_SIGNING_SECRET.
+- D-4/D-5 verification da dong; D-3 FE trust badge la slice nho tiep theo.
