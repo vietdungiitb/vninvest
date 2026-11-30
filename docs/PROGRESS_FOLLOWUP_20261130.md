@@ -15,7 +15,7 @@
 | S5 E2E `/bars/` | `feat/s5-bars-e2e` · **PR #696** | `49a732f88` | AGREE có bảo lưu (QĐ-7) | `in-progress` | pre-push 36 PASS |
 | S9 crontab sync (QĐ-5) | `feat/s9-beat-crontab-sync` · **PR #697** | (xem git log) | AGREE có bảo lưu | `in-progress` | pre-push 36 PASS |
 | S3 full BE / waiver | `feat/s3-full-be` claim `b74b8e9d1` | `5ba50215b` | C=0, waiver có điều kiện | `in-progress` | 3888/62/235, xem mục 1c/6 |
-| S7 registry hygiene | chưa mở (chờ merge để tránh hunk CLAIMS.md chồng) | — | — | — | — |
+| S7 registry hygiene | `feat/s7-registry` · PR (đang tạo) | `2955662b7` | **AGREE** (không bảo lưu) | `in-progress` | multi 0, ledger 0, eol 0, diff 0, lessons 0 |
 | S8 canary backfill | 🔒 khóa | — | — | — | cần Owner quota |
 | S10 baseline gate (mới) | xong một phần | — | 36 PASS baseline | — | — |
 
@@ -53,6 +53,9 @@ Lần 1: container thiếu `REDIS_URL` ⇒ 1237 dòng retry, `Ran 3888 tests ...
 6. DB-backed suite S6 (SQLite dựng DB rồi `array_agg` lỗi — cần Postgres).
 7. Backfill IntradayTick (S8) — khóa Owner + quota.
 8. Redeploy staging — không trước S3.
+
+## 4b. S7 xong (2026-11-30)
+`docs/CLAIMS.md`: 39 → 38 stale `superseded` (12 branch mất + 26 đã merge), **1 claim live `docs/allsymbols-close-claims` giữ nguyên**. Byte-level: 2172→2172 dòng, 38 đổi, 38/38 đúng cell status, 0 bad. Entry ledger **749** (748 nhường cho audit ban hành trước — tránh trùng khi merge 2 nhánh). `D4_D5_VERIFICATION` mojibake → em-dash, 0 U+FFFD. Re-audit AGREE, commit `2955662b7`. ⚠ Phát hiện brief của tôi sai đường dẫn gate ledger (`packages/web/scripts/check-ledger-entry.mjs` không tồn tại) — dùng `docs/audit-uiux/scripts/check-ledger-entry.mjs`.
 
 ## 5. Kế hoạch ngay tiếp theo
 
