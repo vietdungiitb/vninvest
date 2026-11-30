@@ -29,6 +29,12 @@
 - Ledger: them LF giua Entry 721 va 720 (gate quet ^## Entry).
 - Khong code, khong build impact. Gate 36 PASS.
 
+## Entry 747: Chot phien 2026-11-30 — handoff SSOT price + realtime S1/S2/S3
+
+- Pham vi: xoa cot close / bo key close payload / 18 FE test baseline / dieu tra realtime / S1 loc symbol / S2 stale+market_status / S3 fallback / S4 tier probe / probe trong gio. PR #643-#689, Entry 681-746.
+- Gate: `pre-push-gate` 36 PASS moi PR; B3/B8 audit PASS (S1S2 3 vong, S3 2 vong); DB-test S2 6/6, S1 3/3, S3 4/4 + HALF_OPEN 1/1, FE 1391/0/0.
+- **CHUA CHAY / owner**: worker tu doi gia khi provider bien dong (khong can thap); long-run quota fallback; queue backpressure `depth≈1900 > 20` la ticket ops. Khong bao PASS cho cac muc nay.
+- Handoff: `docs/handoffs/HANDOFF_2026-11-30_SSOT_REALTIME_S1S3.md` (duoc merge sang `main` truoc khi dong phien). Khong doi runtime trong entry nay.
 ## Entry 746: Probe trong gio giao dich — lan truyen gia 12250 -> 12200 (2026-11-30)
 
 - Thoi diem 14:42-14:54 ICT (Monday, phien chieu). Provider VCI/KBS doi 12250 -> 12200; sau `materialize` snapshot DB + HTTP `/core/v1/realtime/ticker/TPB/` deu theo **12200**.
