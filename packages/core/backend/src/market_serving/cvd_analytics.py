@@ -77,6 +77,7 @@ def compute_cvd_analytics(
     cvd_source: str | list[str],
     coverage_ratio: float | list[float],
     window: str,
+    over_coverage_detected: bool | list[bool] | None = None,
 ) -> list[dict[str, Any]]:
     """Tra 1 dict/bar; khong bao gio doc chuoi CVD da reset."""
     n = len(bars)
@@ -103,6 +104,16 @@ def compute_cvd_analytics(
     for item, source, coverage in zip(result, sources, coverages):
         if source != 'full_tick' or float(coverage or 0) < 0.80:
             item['analytics_status'] = 'skipped_low_coverage'
+    # S1/D-3: co che chan theo TUNG BAR — flag cua bar nao chi anh huong bar do.
+    if over_coverage_detected is None:
+        over_coverages = [False] * n
+    elif isinstance(over_coverage_detected, (bool, int, float)):
+        over_coverages = [bool(over_coverage_detected)] * n
+    else:
+        over_coverages = [bool(x) for x in list(over_coverage_detected)[-n:]]
+    for item, flagged in zip(result, over_coverages):
+        if flagged:
+            item['analytics_status'] = 'over_coverage_blocked'
 
     series = [float(x) for x in continuous_cvd][-n:]
     deltas_f = [float(x) for x in deltas][-n:]
@@ -113,7 +124,7 @@ def compute_cvd_analytics(
 
     for i in range(n):
         item = result[i]
-        if item['analytics_status'] == 'skipped_low_coverage':
+        if item['analytics_status'] in ('skipped_low_coverage', 'over_coverage_blocked'):
             continue
         history = ranges[max(0, i - _WARMUP):i]
         median_range = statistics.median(history) if history else 0.0

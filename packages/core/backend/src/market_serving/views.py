@@ -161,7 +161,6 @@ def _analytics_for_rows(symbol: str, window: str, rows: list[dict], metric: str 
         return [{**stub, 'analytics_status': 'unsupported_window'} for _ in rows]
     source = str(rows[0].get('cvd_source') or 'whale_fallback_only')
     coverage = float(rows[0].get('coverage_ratio') or 0.0)
-    over_coverage = bool(rows[0].get('over_coverage_detected', False))
     if source != 'full_tick' or coverage < 0.80:
         return [{**stub, 'analytics_status': 'skipped_low_coverage'} for _ in rows]
 
@@ -206,6 +205,7 @@ def _analytics_for_rows(symbol: str, window: str, rows: list[dict], metric: str 
     warm_rows = list(reversed(list(warm_qs.values(
         'bucket_ts', 'market_buy_value', 'market_sell_value',
         'buy_volume', 'sell_volume', 'cvd_source', 'coverage_ratio',
+        'over_coverage_detected',
     ))))
     all_rows = warm_rows + rows
 
@@ -230,7 +230,9 @@ def _analytics_for_rows(symbol: str, window: str, rows: list[dict], metric: str 
     sources = [str(r.get('cvd_source') or 'whale_fallback_only') for r in all_rows]
     coverages = [float(r.get('coverage_ratio') or 0.0) for r in all_rows]
     over_coverages = [bool(r.get('over_coverage_detected', False)) for r in all_rows]
-    result = compute_cvd_analytics(continuous, deltas, bars, sources, coverages, window)
+    result = compute_cvd_analytics(
+        continuous, deltas, bars, sources, coverages, window, over_coverages,
+    )
     return result[-n:]
 
 
@@ -257,6 +259,7 @@ def _get_materialized_session_fact_buckets(facts: SessionFacts, window: str) -> 
             'trade_count',
             'cvd_source',
             'coverage_ratio',
+            'over_coverage_detected',
         )
     )
 
@@ -919,6 +922,7 @@ class SessionFactsCvdView(APIView):
         _analytics = _analytics_for_rows(symbol, window, [{
             'bucket_ts': r['_raw_ts'], 'delta': r['_delta'],
             'cvd_source': r['cvd_source'], 'coverage_ratio': r['coverage_ratio'],
+            'over_coverage_detected': r['over_coverage_detected'],
         } for r in _series], metric=self._metric)
         for item, analytics in zip(_series, _analytics):
             item.pop('_raw_ts', None)
