@@ -12,6 +12,12 @@ from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from identity_access.models import (
+    CorePATCredential,
+    CoreServiceAccount,
+    CoreTenant,
+    TenantMember,
+)
 from market_data.models import AdjFactor, DailyPrice, IntradayBar, StockProfile
 from market_data.tests.envelope import unwrapped_json
 
@@ -555,3 +561,117 @@ class OHLCVBarsWeeklyAdjustedTestCase(TestCase):
         bars = unwrapped_json(resp)['bars']
         self.assertEqual(len(bars), 1)
         self.assertIn('adj_close', bars[0])
+
+
+class OHLCVBarsPATTestCase(TestCase):
+    """S5 — machine PAT + tenant binding + scope cho endpoint /bars/."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner_a = User.objects.create_user(
+            username='s5-bars-owner-a',
+            email='s5-bars-owner-a@test.local',
+            password='pass123',
+        )
+        cls.tenant_a = CoreTenant.objects.create(
+            public_id='s5-bars-tenant-a',
+            tenant_code='s5barsa',
+            display_name='S5 Bars Tenant A',
+            owner_user=cls.owner_a,
+            status=CoreTenant.StatusChoices.ACTIVE,
+            plan=CoreTenant.PlanChoices.PRO,
+        )
+        TenantMember.objects.create(
+            tenant=cls.tenant_a, user=cls.owner_a,
+            role=TenantMember.RoleChoices.OWNER,
+        )
+
+        cls.owner_b = User.objects.create_user(
+            username='s5-bars-owner-b',
+            email='s5-bars-owner-b@test.local',
+            password='pass123',
+        )
+        cls.tenant_b = CoreTenant.objects.create(
+            public_id='s5-bars-tenant-b',
+            tenant_code='s5barsb',
+            display_name='S5 Bars Tenant B',
+            owner_user=cls.owner_b,
+            status=CoreTenant.StatusChoices.ACTIVE,
+            plan=CoreTenant.PlanChoices.PRO,
+        )
+        TenantMember.objects.create(
+            tenant=cls.tenant_b, user=cls.owner_b,
+            role=TenantMember.RoleChoices.OWNER,
+        )
+
+        cls.sa_a = CoreServiceAccount.objects.create(
+            tenant=cls.tenant_a,
+            name='S5_BARS_SA_A',
+            status=CoreServiceAccount.StatusChoices.ACTIVE,
+            scopes=['market:read'],
+        )
+        _, cls.pat_scoped = CorePATCredential.issue_for_service_account(
+            service_account=cls.sa_a,
+            scopes=['market:read'],
+            label='s5-bars:scoped',
+            audit_reason='test',
+            is_human_session=False,
+        )
+        _, cls.pat_no_scope = CorePATCredential.issue_for_service_account(
+            service_account=cls.sa_a,
+            scopes=[],
+            label='s5-bars:noscope',
+            audit_reason='test',
+            is_human_session=False,
+        )
+
+        StockProfile.objects.create(
+            symbol='TCB',
+            company_name='Techcombank',
+            exchange=StockProfile.ExchangeChoices.HOSE,
+            industry='Banking',
+            status=StockProfile.StatusChoices.ACTIVE,
+        )
+        # Bar có basis điều chỉnh thật — test dương tính chứng minh
+        # price_basis không phải default 'raw' mù (L-V04).
+        DailyPrice.objects.create(
+            symbol='TCB',
+            date=date(2024, 1, 2),
+            open=Decimal('10.0'), high=Decimal('10.5'),
+            low=Decimal('9.9'), close=Decimal('10.2'),
+            adj_close=Decimal('9.8'), adj_factor=Decimal('0.98'),
+            volume=1000,
+            source='core', price_source='cafef',
+        )
+
+    def _pat_client(self, token, tenant_public_id):
+        client = APIClient()
+        client.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {token}',
+            HTTP_X_TENANT_ID=str(tenant_public_id),
+        )
+        return client
+
+    def test_pat_wrong_tenant_returns_403(self):
+        resp = self._pat_client(
+            self.pat_scoped, self.tenant_b.public_id
+        ).get(_URL.format(symbol='TCB'), {'timeframe': 'D'})
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(resp.json().get('error'), 'pat_tenant_mismatch')
+
+    def test_pat_missing_market_read_scope_returns_403(self):
+        resp = self._pat_client(
+            self.pat_no_scope, self.tenant_a.public_id
+        ).get(_URL.format(symbol='TCB'), {'timeframe': 'D'})
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIn('market:read', str(resp.json()))
+
+    def test_pat_with_market_read_scope_returns_200_with_real_price_basis(self):
+        resp = self._pat_client(
+            self.pat_scoped, self.tenant_a.public_id
+        ).get(_URL.format(symbol='TCB'), {'timeframe': 'D'})
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        data = unwrapped_json(resp)
+        self.assertTrue(data['bars'])
+        self.assertTrue(data['adjusted'])
+        self.assertEqual(data['price_basis'], 'adjusted')
