@@ -30,7 +30,7 @@ class M5ChartPointTests(SimpleTestCase):
         )
         self.assertNotIn('close', point)
         self.assertEqual(point['adj_close'], 17940.0)
-        self.assertEqual(point['adj_factor'], 0.4199)
+        self.assertNotIn('adj_factor', point)  # S4
         self.assertEqual(point['price_source'], 'cafef')
 
     def test_intraday_point_has_null_adjustment_metadata_but_keeps_price(self):
@@ -40,7 +40,7 @@ class M5ChartPointTests(SimpleTestCase):
         # IntradayBar chỉ có cột close: đổi tên key, giữ nguyên giá trị.
         self.assertNotIn('close', point)
         self.assertEqual(point['adj_close'], 42750.0)
-        self.assertIsNone(point['adj_factor'])
+        self.assertNotIn('adj_factor', point)
         self.assertIsNone(point['price_source'])
 
     def test_weekly_bucket_uses_last_session_adjustment(self):
@@ -52,14 +52,14 @@ class M5ChartPointTests(SimpleTestCase):
         self.assertEqual(len(points), 1)
         self.assertNotIn('close', points[0])
         self.assertEqual(points[0]['adj_close'], 18080.0)  # adj = phiên cuối, KHÔNG aggregate
-        self.assertEqual(points[0]['adj_factor'], 0.4195)
+        self.assertNotIn('adj_factor', points[0])  # S4
         self.assertEqual(points[0]['price_source'], 'cafef')
 
     @patch.dict('os.environ', {'CORPORATE_ACTIONS_ENABLED': 'true'})
     def test_bars_daily_exposes_factor_and_source_when_flag_on(self):
         bar = _ohlcv_bar_from_daily(_row('2022-06-13'))
         self.assertEqual(bar['adj_close'], 17940.0)
-        self.assertEqual(bar['adj_factor'], 0.4199)
+        self.assertNotIn('adj_factor', bar)  # S4
         self.assertEqual(bar['price_source'], 'cafef')
 
     @patch.dict('os.environ', {'CORPORATE_ACTIONS_ENABLED': 'true'})
@@ -72,5 +72,5 @@ class M5ChartPointTests(SimpleTestCase):
         self.assertEqual(len(bars), 1)
         self.assertNotIn('close', bars[0])
         self.assertEqual(bars[0]['adj_close'], 18080.0)  # giá hệ thống = adj của phiên cuối
-        self.assertEqual(bars[0]['adj_factor'], 0.4195)
+        self.assertNotIn('adj_factor', bars[0])  # S4
         self.assertEqual(bars[0]['price_source'], 'cafef')

@@ -17,6 +17,16 @@ def _to_decimal(value):
     return Decimal(str(value)).quantize(Decimal('0.01'))
 
 
+def is_materialized(old):
+    if not old:
+        return False
+    try:
+        return (str(old.get('price_source') or '').lower() == 'cafef'
+                and str(old.get('adj_factor')) == '1')
+    except Exception:
+        return False
+
+
 def classify_row(old: dict | None, new: dict | None, source: str = 'cafef') -> dict:
     """Trả plan cho 1 cặp (symbol,date). `old` = DailyPrice, `new` = CafefDailyPrice."""
     if old is not None and new is not None:
