@@ -69,6 +69,7 @@ Khi ≥ 2 agent song song: đọc thêm skill `multi-agent-workflow` + `docs/AGE
 ### B9. Bàn giao
 - Claim → `done`. Prepend 1 `## Entry N` vào `docs/CODE_CHANGE_AUDIT_LEDGER.md` + commit riêng.
 - Commit message ghi rõ đã chạy gì + `CHƯA CHẠY` gì. Push → `pwsh -File scripts/agent-pr.ps1` → PR merge-commit (không squash).
+- Viết handoff cho phiên sau: `docs/handoffs/HANDOFF_<YYYY-MM-DD>_<SLUG>.md` (trạng thái, việc dở, next step, ai giữ) — slice nhỏ được ghi mục Next trong Entry thay cho file riêng.
 - Sau merge: `pwsh -File scripts/agent-cleanup.ps1 -Branch <b> -Execute`, xóa junction trước khi xóa cây.
 
 ## 2. Sáu luật cứng (5 giữ từ erp-dev-loop + 1 vninvest, Owner chốt 2026-10-24)
