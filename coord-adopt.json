@@ -17,11 +17,12 @@
     "package.json",
     ".github/workflows/coord-gates.yml",
     "docs/CLAIMS.md",
-    "docs/CODE_CHANGE_AUDIT_LEDGER.md"
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md",
+    "scripts/check-experiment-env.mjs"
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-02T03:21:35.808Z",
-  "heartbeat": "2026-12-02T03:30:35.475Z",
+  "heartbeat": "2026-12-02T03:45:36.315Z",
   "ttlMinutes": 120,
   "status": "in-progress",
   "note": "B5: cai vnsc-coord-template v2, C16 CHUA DAT chuyen coordinator"
