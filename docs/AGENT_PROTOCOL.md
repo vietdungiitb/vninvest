@@ -245,6 +245,10 @@ Gate đã có **test âm tính** (tiêm lỗi → exit 1), tương tự `check-a
 - [ ] Không chạy `npm install`/`pip install` khi chưa hỏi
 - [ ] Claim của tôi đã đổi `in-progress` → `done`
 - [ ] Báo coordinator: commit hash + danh sách file + gate đã chạy + cái **chưa** verify
+- [ ] Nhật ký đã append: `docs/CODE_CHANGE_AUDIT_LEDGER.md` có `## Entry N` mới của tôi (date/type/branch/gates/next)
+- [ ] Handoff đã viết: `docs/handoffs/HANDOFF_<YYYY-MM-DD>_<SLUG>.md` cho phiên sau (trạng thái + việc dở + next step + ai giữ); slice nhỏ được miễn file riêng nếu đã ghi mục Next trong Entry
+- [ ] Worktree/DB tạm đã dọn (xoá junction `node_modules` TRƯỚC khi xoá cây; DB tạm VPS đã DROP) — hoặc ghi rõ `KHÔNG CÓ worktree/DB tạm`
+- [ ] PR đã mở (merge-commit, không squash); claim → `done` khi PR ready, `released` sau merge
 
 ---
 

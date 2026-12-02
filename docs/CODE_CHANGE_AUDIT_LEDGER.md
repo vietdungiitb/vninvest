@@ -1,3 +1,9 @@
+## Entry 760: coord-handoff — bo sung HANDOFF vao checklist ket thuc phien (2026-12-02)
+
+- Slice `coord-handoff` (agent `coord-handoff`, branch `feat/coord-handoff` tu `origin/dev 8ba35901d`): Owner uy quyen (tiep noi lam het). Nguyen nhan: §9 checklist (7 muc) khong yeu cau journal/handoff/don worktree/PR nen agent tick xong la dong phien thieu bang chung — trong khi §10.8 dinh nghia 4 viec bat buoc (journal/handoff/claim-close/don). Da kiem chung file:line (AGENT_PROTOCOL.md:239-247 vs :365-386; skill B9; docs/handoffs/ ton tai).
+- Fix (B8 PASS 1 vong): §9 append 4 muc (Entry + handoff + don worktree/DB + PR), giu nguyen 7 muc cu; skill B9 them 1 dong handoff file. Khong cham deny-list/migration/package/lock. Khong doc nao phu thuoc so muc §9.
+- Gates: check-multi-agent (chi LOI duy nhat la claim uy quyen cu — ly do --no-verify), check-lessons 60/60, experiment-env PASS, normalize-eol PASS. BE test = CHUA CHAY (docs-only).
+- Tiep: push tu VPS (hook xanh) -> PR -> merge -> claim released + don worktree.
 ## Entry 759: coord-ship — plugin C5b/C8 live + env VPS + quyet dinh coordinator (2026-12-02)
 
 - Slice `coord-ship` (agent `coord-ship`, branch `feat/coord-ship` tu `origin/dev 8ba35901d`): dong phan con lai theo uy quyen Owner. Claim legacy + remote (denyExemptions bo — khong cham deny file nao). Solo verified: 0 active claim cham scope.
