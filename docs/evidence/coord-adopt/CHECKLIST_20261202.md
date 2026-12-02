@@ -16,9 +16,9 @@ Claim legacy: `docs/CLAIMS.md` dòng coord-adopt (commit `bacd2b88b`) · Claim c
 | C7 | Merge gate | PR có claim active trùng file | CHƯA CHẠY full — `coord-gates.yml` đã copy nhưng **dormant** (Actions tắt billing, chỉ `secret-scan.yml` active); cổng thật = pre-push merged + `ci:local` (C7 partial PASS ở local) |
 | C8 | VPS slot (tripwire) | `ssh` khi không giữ lock | CHƯA CHẠY — chưa nối plugin adapter; lock thật dùng `staging:lock` (C14); bảo vệ thật ở server perms (F-05) |
 | C9 | Rollback | gỡ plugin + hooks | PASS logic — chưa cần chạy: rollback = `git worktree remove ... --force` + `git branch -D feat/coord-adopt` (+ `git push origin --delete vnsc-claims` nếu đã push) + xoá `.git/vnsc/claims`; `docs/claims/` local untracked KHÔNG commit vào dev |
-| C10 | Fetch + so SHA | `git fetch origin dev` → `git rev-parse HEAD` vs `origin/dev` | PASS — HEAD `bacd2b88b` (claim commit) chứa `origin/dev 13c7b389d` (ci-local: `up-to-date-origin-dev` PASS) |
+| C10 | Fetch + so SHA | `git fetch origin dev` → `git rev-parse HEAD` vs `origin/dev` | PASS — `ci:local --fast` tại `60e188843`: `up-to-date-origin-dev` PASS (HEAD includes `origin/dev a34a870db` sau rebase 7/7 từ `13c7b389d`, PR #710) |
 | C11 | Fix trong branch đích | `git merge-base --is-ancestor <SHA> origin/dev` | PASS (phương pháp) — mọi số trong checklist gắn commit `bacd2b88b`/`13c7b389d`; không cherry-pick/merge thừa |
-| C12 | Số liệu gắn commit | pass/fail + SHA + timestamp + lệnh | PASS — xem SUMMARY của `ci:local --fast` (`timestamp=... commit=bacd2b88b origin/dev=13c7b389d`) |
+| C12 | Số liệu gắn commit | pass/fail + SHA + timestamp + lệnh | PASS — SUMMARY `ci:local --fast` mới nhất: `timestamp=2026-12-02T03:28:04Z commit=60e188843 origin/dev=a34a870db` (11 PASS / 1 FAIL-false-positive / 3 CHUA-CHAY) |
 | C13 | Chống race liên máy CAS | `node scripts/coord-claim.cjs --self-test` | PASS 7/7 (overlap 2 clone, CAS retry, diffFiles sau merge origin/dev) + live: `new`→ CAS tạo `origin/vnsc-claims b0f0446`, `sync` total=1 active=1 |
 | C14 | Lock liên máy | clone A `request --resource staging-deploy`, clone B `request` | PASS logic (self-test case 4: lockHolder xuyên clone); LIVE CHƯA CHẠY — tránh làm bẩn registry dùng chung bằng lock thử |
 | C15 | Fallback CI hết quota | `node scripts/coord-ci-local.cjs --self-test` + `--fast` | HỖN HỢP (trung thực) — self-test 7/7 PASS; `--fast` 11-12 PASS + 3 CHUA-CHAY, exit 1 do `experiment-env` FALSE POSITIVE trên `.opencode/coord.json:15-17` (deny-list JSON bị đọc nhầm thành lệnh docker — xem PLAN §2; pre-push-gate không chứa gate này nên push không bị chặn; chuyển coordinator miễn `.opencode/coord.json`) |
@@ -41,3 +41,9 @@ Claim legacy: `docs/CLAIMS.md` dòng coord-adopt (commit `bacd2b88b`) · Claim c
 
 - `git diff --numstat` khớp số dòng sửa sau mỗi lần ghi (L-T01) — đã kiểm: claim +1/-0; hooks +20/+31; package.json +14.
 - `git status --short` không có file ngoài SCOPE; `docs/claims/coord-adopt.json` untracked = live mirror, KHÔNG stage/commit vào dev.
+
+## Vòng 2 (sau B8 NEED_REVISION: O1 blocker + O2 minor)
+
+- O1 (pre-commit `$ROOT` chưa định nghĩa → khối coord chết im): đã sửa ở commit `60e188843` (định nghĩa `ROOT` như pre-merge-commit:7) + probe thật: stage `scripts/probe-outside-scope.tmp` → hook exit 1 (`[coord] CHAN: ... khong thuoc claim nao dang mo`), đã dọn fixture, tree sạch.
+- O2 (C10–C12 SHA stale): đã cập nhật về `60e188843`/`a34a870db` (mục C10/C12 phía trên).
+- Rebase `origin/dev 13c7b389d → a34a870db` (PR #710) sạch 7/7, không conflict; gates chạy lại sau rebase (L-003): `ci:local --fast` 11 PASS / 1 FAIL (experiment-env false-positive đã ghi nhận) / 3 CHUA-CHAY.
