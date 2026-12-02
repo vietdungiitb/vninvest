@@ -132,6 +132,8 @@ def _compute_session_facts_from_rows(
     rows: list[dict],
     bucket_minutes: int = _BUCKET_MINUTES,
     include_series: bool = False,
+    symbol: str | None = None,
+    session_date: date | None = None,
 ) -> dict | None:
     if not rows:
         return None
@@ -190,6 +192,40 @@ def _compute_session_facts_from_rows(
     bucket_values_history: list[float] = []
     buy_strength_series: list[float] = []
     inst_strength_series: list[float] = []
+
+    # BE-S3: 1D needs prior history or median([x])==x => buy_strength 50.0.
+    if bucket_minutes >= 1440 and symbol and session_date:
+        try:
+            from market_serving.models import SessionFactsBucket as _SFB
+
+            prior = list(
+                _SFB.objects.filter(
+                    symbol=symbol.upper(), window='1D', session_date__lt=session_date,
+                )
+                .order_by('-session_date')[:20]
+                .values('buy_volume', 'sell_volume')
+            )
+            for pb in reversed(prior):
+                bv = float(pb.get('buy_volume') or 0)
+                sv = float(pb.get('sell_volume') or 0)
+                tv = max(bv + sv, 0.0)
+                baseline = statistics.median(bucket_values_history[-_BASELINE_WINDOW:]) if bucket_values_history else max(tv, 1.0)
+                imbalance = abs((bv - sv) / (bv + sv + _EPS))
+                raw_strength = 0.6 * imbalance + 0.4 * math.log1p(tv / (baseline + _EPS))
+                raw_sample = raw_strength_history[-_BASELINE_WINDOW:] + [raw_strength]
+                midpoint = statistics.median(raw_sample)
+                whale_v = 0.0
+                delta_v = bv - sv
+                whale_ratio = whale_v / (tv + _EPS)
+                dark_ratio = abs(delta_v) / (tv + _EPS)
+                whale_mult = whale_v / (baseline + _EPS)
+                raw_inst = 0.45 * whale_ratio + 0.35 * dark_ratio + 0.20 * math.log1p(whale_mult)
+                inst_sample = raw_inst_history[-_BASELINE_WINDOW:] + [raw_inst]
+                raw_strength_history.append(raw_strength)
+                raw_inst_history.append(raw_inst)
+                bucket_values_history.append(tv)
+        except Exception:
+            pass
 
     for _, bucket in sorted_buckets:
         buy_v = bucket['buy']
@@ -266,6 +302,8 @@ def _build_bucket_rows(
     tick_rows: list[dict] | None = None,
     daily_volume: int | None = None,
     ref_close: float | None = None,
+    symbol: str | None = None,
+    session_date: date | None = None,
 ) -> list[dict]:
     payload = []
     market_buckets = (market or {}).get('buckets') or {}
@@ -295,6 +333,8 @@ def _build_bucket_rows(
             rows,
             bucket_minutes=bucket_minutes,
             include_series=True,
+            symbol=symbol,
+            session_date=session_date,
         )
         whale_by_ts: dict[datetime, dict] = {}
         if result is not None:
@@ -394,6 +434,8 @@ def compute_session_facts(
         rows,
         bucket_minutes=bucket_minutes,
         include_series=include_series,
+        symbol=symbol,
+        session_date=session_date,
     )
 
 
@@ -634,7 +676,7 @@ def compute_session_facts_for_all_active(
                 skipped += 1
                 continue
 
-            result = _compute_session_facts_from_rows(rows, bucket_minutes=_BUCKET_MINUTES)
+            result = _compute_session_facts_from_rows(rows, bucket_minutes=_BUCKET_MINUTES, symbol=symbol, session_date=target_date)
             if result is None:
                 # S5: ngay co tick nhung khong co whale canonical van phai materialize.
                 total_buy = market['market_buy_value']
@@ -680,6 +722,7 @@ def compute_session_facts_for_all_active(
             bucket_rows = _build_bucket_rows(
                 rows, market=market, tick_rows=tick_rows,
                 daily_volume=_dv, ref_close=_rc,
+                symbol=symbol, session_date=target_date,
             )
             if bucket_rows:
                 SessionFactsBucket.objects.bulk_create([
