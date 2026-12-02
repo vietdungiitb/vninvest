@@ -33,7 +33,10 @@ class BarsBasisContract(TestCase):
         row = _row(date(2022, 1, 4), 42750, 17940, 0.4196491228, 'cafef')
         bar = _ohlcv_bar_from_daily(row)
         self.assertEqual(bar['adj_close'], 17940.0)
-        self.assertEqual(bar['adj_factor'], 0.4196491228)
+        # S4: bar chỉ mang adj_close (đã scale O/H/L tại BE); không lộ
+        # adj_factor để FE khỏi scale lại lần 2.
+        self.assertNotIn('adj_factor', bar)
+        self.assertNotIn('raw_close', bar)
 
     def test_mixed_bars_are_not_labelled_adjusted(self):
         bars = [

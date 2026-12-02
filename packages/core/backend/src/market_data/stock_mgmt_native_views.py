@@ -1016,12 +1016,12 @@ def _display_adj_close(row):
     return _adj_close_of(row)
 
 def _display_ohlc(row):
-    \"\"\"O/H/L cùng basis với `adj_close` (SSOT).
+    """O/H/L cùng basis với `adj_close` (SSOT).
 
     Chỉ scale khi dòng khai báo O/H/L còn ở basis raw (adj_factor != 1).
     Dòng provider đã adjusted (factor=1) và dòng không có factor ⇒ giữ nguyên,
     không scale lần 2 (đúng mô hình Owner: giá đã điều chỉnh tại nguồn).
-    \"\"\"
+    """
     if isinstance(row, Mapping):
         o = row.get('open'); h = row.get('high'); l = row.get('low')
         factor = row.get('adj_factor')
@@ -4412,10 +4412,7 @@ def _aggregate_daily_to_ohlcv_bars(rows, timeframe, adjusted=False):
             'volume': b['volume'],
         }
         bar['price_source'] = b['price_source']
-        if b['adj_close'] is not None and b['adj_factor'] is not None:
-            # b['adj_close'] là metadata nguồn; giá payload đã lấy từ b['price']
-            # (= effective_ohlc) — không ghi đè.
-            bar['adj_factor'] = _to_float(b['adj_factor'])
+        # S4: adj_factor không còn trong payload (BE chủ sở hữu basis).
         result.append(bar)
     return result
 

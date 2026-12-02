@@ -23,8 +23,10 @@ Q4 = Decimal('0.0001')
 
 
 def _as_date(value):
-    if hasattr(value, 'date') and not isinstance(value, date):
+    try:
         return value.date()
+    except AttributeError:
+        pass
     if isinstance(value, date):
         return value
     return date.fromisoformat(str(value)[:10])

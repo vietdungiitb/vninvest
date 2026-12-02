@@ -17,7 +17,7 @@ from market_data.models import DailyPrice
 
 BACKUP_TABLE = 'market_data_cafef_ohlc_backup_20261201'
 WRITE_FIELDS = ('open', 'high', 'low', 'adj_factor')
-EXPECTED_ROWS = 519978
+EXPECTED_ROWS = 519979  # do staging 2026-12-02 (audit 2026-12-01 ghi 519978; +1 dòng mới)
 Q2 = Decimal('0.01')
 
 
