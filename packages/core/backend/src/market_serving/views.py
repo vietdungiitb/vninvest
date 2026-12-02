@@ -159,9 +159,11 @@ def _analytics_for_rows(symbol: str, window: str, rows: list[dict], metric: str 
     }
     if window not in ('1D', '1h'):
         return [{**stub, 'analytics_status': 'unsupported_window'} for _ in rows]
-    source = str(rows[0].get('cvd_source') or 'whale_fallback_only')
-    coverage = float(rows[0].get('coverage_ratio') or 0.0)
-    if source != 'full_tick' or coverage < 0.80:
+    # BE-S3: do not short-circuit on rows[0]; compute_cvd_analytics gates per-bar via sources/coverages.
+    sources = [str(r.get('cvd_source') or 'whale_fallback_only') for r in rows]
+    coverages = [float(r.get('coverage_ratio') or 0.0) for r in rows]
+    over_coverages = [bool(r.get('over_coverage_detected') or False) for r in rows]
+    if not any(s == 'full_tick' and c >= 0.80 for s, c in zip(sources, coverages)):
         return [{**stub, 'analytics_status': 'skipped_low_coverage'} for _ in rows]
 
     def _bar(ts):
