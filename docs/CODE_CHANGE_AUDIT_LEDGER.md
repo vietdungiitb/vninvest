@@ -1,3 +1,9 @@
+## Entry 758: PR #713 merged + PR #714 dong slice coord-finish (2026-12-02)
+
+- PR #713 (5 commit: claim, AGENTS.md C16, Entry 757, plan v4 + audit 5 vong) merged --merge vao dev (Owner uy quyen). Gates tai push: pre-push-gate 35 PASS / 1 SKIP / 0 FAIL tren VPS; check-multi-agent PASS ngoai tru claim uy quyen cua slice (LỖI duy nhat, co ly do).
+- Claim `coord-finish`: in-progress -> done (truoc PR #713) -> released (tai day, sau merge). Remote `origin/vnsc-claims`: dong (`close`) ngay sau push #713. C16 HOAN TAT: AGENTS.md co section 4 buoc; plugin global da cai tren may dev (C1-C3; C2 live-fire cho session moi); env openapi giu SKIP dung thiet ke.
+- Con lai chuyen phien sau/coordinator: mien openapi-budget/system-design READ bang venv backend day du (can apt dev headers + build toolchain) hoac giu SKIP; nang cap plugin (C5b/C8 TODO).
+- Don dep: worktree local `wt/coord-finish` + VPS `/tmp/wt-coord-adopt`, `/tmp/wt-coord-finish`, `/tmp/wt-coord-rel`, bundle/log tam, giu `origin/vnsc-claims` + env VPS da sua.
 ## Entry 757: coord-finish — C16 AGENTS.md + plugin global + env openapi VPS (2026-12-02)
 
 - Slice `coord-finish` (agent `coord-finish`, branch `feat/coord-finish` tu `origin/dev 6a80d5ff1`), Owner uy quyen lam het session 2026-12-02 (deny-list AGENTS.md + --no-verify co ly do; tien le Q-01/ledger exception). Solo verified: main tree stale, origin/dev chi dich boi PR #711/#712, 0 active claim cham AGENTS.md (quet 1045 dong CLAIMS.md + gate deny-check exit 0; chi tiet PLAN §0.5).
