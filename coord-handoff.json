@@ -1,0 +1,22 @@
+{
+  "slice": "coord-handoff",
+  "agent": "coord-handoff",
+  "branch": "feat/coord-handoff",
+  "worktrees": {
+    "repo": "D:/Mujoco Projects/wt/coord-handoff"
+  },
+  "files": [
+    "docs/AGENT_PROTOCOL.md",
+    ".opencode/skills/workflow-dev-loop/SKILL.md",
+    "docs/PLAN_VNSC_COORD_HANDOFF_20261202.md",
+    "docs/evidence/coord-handoff/AUDIT_PLAN_20261202.md",
+    "docs/CLAIMS.md",
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md"
+  ],
+  "denyExemptions": [],
+  "startedAt": "2026-12-02T06:16:04.578Z",
+  "heartbeat": "2026-12-02T06:16:04.579Z",
+  "ttlMinutes": 120,
+  "status": "in-progress",
+  "note": "Owner uy quyen. Solo verified."
+}
