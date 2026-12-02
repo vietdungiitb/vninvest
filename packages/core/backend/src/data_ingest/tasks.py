@@ -411,13 +411,19 @@ def _build_intraday_bar_payloads(symbol: str, normalized_trades: list[dict], tim
     return bars_by_key
 
 
-def _fetch_tape_with_timeout(symbol: str, symbol_page_size: int, timeout_seconds: int | None) -> dict:
-    """Fetch tape với per-symbol timeout (Slice C). Timeout → orphan thread tự thoát khi
-    provider xong (chỉ network+Redis, không ORM) — main flow đi tiếp, symbol vào failed để bù sau."""
+def _fetch_tape_with_timeout(
+    symbol: str,
+    symbol_page_size: int,
+    timeout_seconds: int | None,
+    bypass_cache: bool = False,
+) -> dict:
+    """Fetch tape voi per-symbol timeout (Slice C)."""
     if not timeout_seconds or timeout_seconds <= 0:
-        return fetch_intraday_tape(symbol, page_size=symbol_page_size)
+        return fetch_intraday_tape(symbol, page_size=symbol_page_size, bypass_cache=bypass_cache)
     executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f'warm-tape-{symbol}')
-    future = executor.submit(fetch_intraday_tape, symbol, page_size=symbol_page_size)
+    future = executor.submit(
+        fetch_intraday_tape, symbol, page_size=symbol_page_size, bypass_cache=bypass_cache,
+    )
     try:
         return future.result(timeout=timeout_seconds)
     except FuturesTimeoutError:
@@ -434,6 +440,7 @@ def _hydrate_intraday_symbols(
     target_datasets: list[str],
     page_size: int = 50,
     per_symbol_timeout_seconds: int | None = None,
+    bypass_cache: bool = True,
 ) -> dict:
     from market_data.models import IntradayBar, IntradayTick
 
@@ -454,9 +461,9 @@ def _hydrate_intraday_symbols(
         if _circuit_open(symbol):
             skipped_circuit += 1
             continue
-        symbol_page_size = max(int(plan_item.get('page_size') or page_size), 1)
+        symbol_page_size = max(int(plan_item.get('page_size') or page_size), 500)
         try:
-            tape_result = _fetch_tape_with_timeout(symbol, symbol_page_size, per_symbol_timeout_seconds)
+            tape_result = _fetch_tape_with_timeout(symbol, symbol_page_size, per_symbol_timeout_seconds, bypass_cache=bypass_cache)
             if tape_result.get('_timed_out'):
                 timed_out_symbols.append(symbol)
                 failed_symbols.append(symbol)
@@ -2593,7 +2600,8 @@ def backfill_intraday_tick_system(self, *, symbol: str, trade_date: str) -> dict
             return {'status': 'aborted', 'reason': 'no_system_credentials', 'symbol': symbol_upper, 'date': trade_date}
         api_key, api_secret = creds  # không log
 
-    # §14.5: Presence check trước bulk_create using fast range query
+    # Presence/coverage check truoc bulk_create.
+    # BE-S1/AC-3: khong skip nhi phan khi ngay chi co partial_tick; cho phep bo sung full tape.
     try:
         from datetime import datetime, time
 
@@ -2601,22 +2609,51 @@ def backfill_intraday_tick_system(self, *, symbol: str, trade_date: str) -> dict
         from django.utils.timezone import make_aware
 
         tz = pytz.timezone('Asia/Ho_Chi_Minh')
-        dt_parsed = datetime.strptime(trade_date, '%Y-%m-%d')
-        start_dt = make_aware(datetime.combine(dt_parsed, time.min), tz)
-        end_dt = make_aware(datetime.combine(dt_parsed, time.max), tz)
+        dt_parsed_dt = datetime.strptime(trade_date, '%Y-%m-%d')
+        dt_parsed = dt_parsed_dt.date()
+        start_dt = make_aware(datetime.combine(dt_parsed_dt, time.min), tz)
+        end_dt = make_aware(datetime.combine(dt_parsed_dt, time.max), tz)
 
-        existing = IntradayTick.objects.filter(
+        existing_qs = IntradayTick.objects.filter(
             symbol=symbol_upper,
             timestamp__gte=start_dt,
-            timestamp__lte=end_dt
-        ).exists()
+            timestamp__lte=end_dt,
+        )
+        existing = existing_qs.exists()
     except Exception as exc:
         logger.error('backfill_intraday_tick_system: DB check error: %s', exc)
         return {'status': 'error', 'reason': str(exc), 'symbol': symbol_upper, 'date': trade_date}
 
-    if existing:
-        logger.info('backfill_intraday_tick_system: skip (data exists) symbol=%s date=%s', symbol_upper, trade_date)
-        return {'status': 'skipped', 'reason': 'already_exists', 'symbol': symbol_upper, 'date': trade_date}
+    if existing and not force:
+        has_full_tick = False
+        try:
+            from market_serving.models import SessionFactsBucket
+
+            has_full_tick = SessionFactsBucket.objects.filter(
+                symbol=symbol_upper,
+                session_date=dt_parsed,
+                cvd_source='full_tick',
+            ).exists()
+        except Exception:
+            has_full_tick = False
+
+        coverage_ok = has_full_tick
+        if not coverage_ok:
+            try:
+                from django.db.models import Sum
+                from market_data.models import DailyPrice
+
+                tick_shares = int(existing_qs.aggregate(total=Sum('volume')).get('total') or 0)
+                daily = DailyPrice.objects.filter(symbol=symbol_upper, date=dt_parsed).first()
+                daily_volume = int(daily.volume or 0) if daily else 0
+                coverage_ok = bool(daily_volume > 0 and tick_shares / daily_volume >= 0.85)
+            except Exception:
+                coverage_ok = False
+
+        if coverage_ok:
+            logger.info('backfill_intraday_tick_system: skip (full coverage) symbol=%s date=%s', symbol_upper, trade_date)
+            return {'status': 'skipped', 'reason': 'already_exists', 'symbol': symbol_upper, 'date': trade_date}
+        logger.info('backfill_intraday_tick_system: partial tick detected, continue backfill symbol=%s date=%s', symbol_upper, trade_date)
 
     try:
         ticks = fetch_intraday_tape_history(
@@ -2957,6 +2994,33 @@ def enqueue_dnse_quarterly_backfill(
         logger.warning('enqueue_dnse_quarterly_backfill: presence query failed: %s', exc)
         # Nếu lỗi presence check — abort để tránh over-queue
         return {'status': 'error', 'reason': 'presence_check_failed', 'detail': str(exc)}
+
+    # BE-S1/BE-02: re-queue partial_tick days (co data nhung chua full coverage).
+    try:
+        from market_serving.models import SessionFactsBucket
+
+        if sorted_dates:
+            partial_pairs = set(
+                (s, d.isoformat() if hasattr(d, 'isoformat') else str(d))
+                for s, d in SessionFactsBucket.objects.filter(
+                    symbol__in=symbols,
+                    session_date__gte=min_date,
+                    session_date__lte=max_date,
+                    cvd_source='partial_tick',
+                ).values_list('symbol', 'session_date').distinct()
+            )
+            full_pairs = set(
+                (s, d.isoformat() if hasattr(d, 'isoformat') else str(d))
+                for s, d in SessionFactsBucket.objects.filter(
+                    symbol__in=symbols,
+                    session_date__gte=min_date,
+                    session_date__lte=max_date,
+                    cvd_source='full_tick',
+                ).values_list('symbol', 'session_date').distinct()
+            )
+            existing_pairs -= (partial_pairs - full_pairs)
+    except Exception as exc:
+        logger.warning('enqueue_dnse_quarterly_backfill: partial_tick lookup failed: %s', exc)
 
     # 4. Queue missing slots
     total_slots = len(symbols) * len(trade_dates)

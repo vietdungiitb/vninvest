@@ -264,16 +264,22 @@ def _build_bucket_rows(
     rows: list[dict],
     market: dict | None = None,
     tick_rows: list[dict] | None = None,
+    daily_volume: int | None = None,
+    ref_close: float | None = None,
 ) -> list[dict]:
     payload = []
     market_buckets = (market or {}).get('buckets') or {}
     if tick_rows is not None:
         # F1: mac dinh 15m, se duoc thay theo tung window o duoi.
-        market_buckets = _aggregate_market_from_rows(tick_rows, 15).get('buckets') or {}
+        market_buckets = _aggregate_market_from_rows(
+            tick_rows, 15, daily_volume=daily_volume, ref_close=ref_close,
+        ).get('buckets') or {}
     base_rows = rows
     for window, bucket_minutes in _SERIES_WINDOWS_BY_LABEL.items():
         if tick_rows is not None:
-            window_market = _aggregate_market_from_rows(tick_rows, bucket_minutes)
+            window_market = _aggregate_market_from_rows(
+                tick_rows, bucket_minutes, daily_volume=daily_volume, ref_close=ref_close,
+            )
             market_buckets = window_market.get('buckets') or {}
         # N5 (re-audit S5 v2): synthetic rows phai dung bucket CUA WINDOW, khong 15m.
         if not base_rows and market_buckets:
@@ -290,22 +296,49 @@ def _build_bucket_rows(
             bucket_minutes=bucket_minutes,
             include_series=True,
         )
-        if result is None:
+        whale_by_ts: dict[datetime, dict] = {}
+        if result is not None:
+            for bucket in result.get('cvd_series', []):
+                bts = datetime.fromisoformat(bucket['bucket_ts'])
+                whale_by_ts[_floor_bucket(bts, bucket_minutes)] = bucket
+
+        all_keys = sorted(set(whale_by_ts.keys()) | set(market_buckets.keys()))
+        if not all_keys:
             continue
-        for bucket in result.get('cvd_series', []):
-            bucket_ts = datetime.fromisoformat(bucket['bucket_ts'])
-            # S5: lay market CVD theo bucket tu IntradayTick neu co (full_tick).
-            market_key = _floor_bucket(bucket_ts, bucket_minutes)
-            market_row = market_buckets.get(market_key) or {}
+
+        carry_cvd = 0.0
+        market_source = (market or {}).get('cvd_source') or 'whale_fallback_only'
+        market_cov = float((market or {}).get('coverage_ratio') or 0.0)
+        market_over = bool((market or {}).get('over_coverage_detected') or False)
+        for key in all_keys:
+            bucket = whale_by_ts.get(key)
+            market_row = market_buckets.get(key) or {}
+            if bucket is not None:
+                bucket_ts = datetime.fromisoformat(bucket['bucket_ts'])
+                cumulative_cvd = float(bucket.get('cumulative_cvd') or 0.0)
+                buy_strength = float(bucket.get('buy_strength') or 0.0)
+                inst_strength = float(bucket.get('institutional_strength') or 0.0)
+                buy_volume = int(bucket.get('buy_volume') or 0)
+                sell_volume = int(bucket.get('sell_volume') or 0)
+                carry_cvd = cumulative_cvd
+            else:
+                # I-8: market-only bucket - carry forward whale cumulative, zero whale metrics.
+                bucket_ts = key
+                cumulative_cvd = carry_cvd
+                buy_strength = 0.0
+                inst_strength = 0.0
+                buy_volume = 0
+                sell_volume = 0
+
             payload.append({
                 'window': window,
                 'bucket_minutes': bucket_minutes,
                 'bucket_ts': bucket_ts,
-                'cumulative_cvd': float(bucket.get('cumulative_cvd') or 0.0),
-                'buy_strength': float(bucket.get('buy_strength') or 0.0),
-                'institutional_strength': float(bucket.get('institutional_strength') or 0.0),
-                'buy_volume': int(bucket.get('buy_volume') or 0),
-                'sell_volume': int(bucket.get('sell_volume') or 0),
+                'cumulative_cvd': cumulative_cvd,
+                'buy_strength': buy_strength,
+                'institutional_strength': inst_strength,
+                'buy_volume': buy_volume,
+                'sell_volume': sell_volume,
                 'market_buy_value': int(market_row.get('market_buy_value') or 0),
                 'market_sell_value': int(market_row.get('market_sell_value') or 0),
                 'market_buy_shares': int(market_row.get('market_buy_shares') or 0),
@@ -317,14 +350,11 @@ def _build_bucket_rows(
                 'trade_count': int(market_row.get('trade_count') or 0),
                 'whale_buy_value': int(market_row.get('whale_buy_value') or 0),
                 'whale_sell_value': int(market_row.get('whale_sell_value') or 0),
-                'cvd_source': (market or {}).get('cvd_source') or 'whale_fallback_only',
-                'coverage_ratio': float((market or {}).get('coverage_ratio') or 0.0),
-                'over_coverage_detected': bool((market or {}).get('over_coverage_detected') or False),
+                'cvd_source': market_source,
+                'coverage_ratio': market_cov,
+                'over_coverage_detected': market_over,
             })
     return payload
-
-
-# ─── Engine chính ─────────────────────────────────────────
 
 def compute_session_facts(
     symbol: str,
@@ -640,12 +670,17 @@ def compute_session_facts_for_all_active(
             SessionFactsBucket.objects.filter(session_facts=facts_obj).delete()
             from market_data.models import DailyPrice
             _daily = DailyPrice.objects.filter(symbol=symbol, date=target_date).first()
+            _dv = int(_daily.volume or 0) if _daily else 0
+            _rc = _ref_close(_daily)
             market = _aggregate_market_from_rows(
                 tick_rows, 15,
-                daily_volume=int(_daily.volume or 0) if _daily else 0,
-                ref_close=_ref_close(_daily),
+                daily_volume=_dv,
+                ref_close=_rc,
             )
-            bucket_rows = _build_bucket_rows(rows, market=market, tick_rows=tick_rows)
+            bucket_rows = _build_bucket_rows(
+                rows, market=market, tick_rows=tick_rows,
+                daily_volume=_dv, ref_close=_rc,
+            )
             if bucket_rows:
                 SessionFactsBucket.objects.bulk_create([
                     SessionFactsBucket(
