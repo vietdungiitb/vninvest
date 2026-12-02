@@ -2561,7 +2561,7 @@ def _resolve_system_backfill_provider() -> str:
     time_limit=600,
     soft_time_limit=540,
 )
-def backfill_intraday_tick_system(self, *, symbol: str, trade_date: str) -> dict:
+def backfill_intraday_tick_system(self, *, symbol: str, trade_date: str, force: bool = False) -> dict:
     """
     System backfill: fetch DNSE tape cho một symbol/date và upsert vào IntradayTick.
 
