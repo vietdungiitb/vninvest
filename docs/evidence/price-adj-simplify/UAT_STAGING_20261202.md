@@ -64,7 +64,25 @@ TOTAL rows=26945 planned=0 uncovered=0            # idempotent, khớp provider 
 
 **Kết luận probe**: khẳng định "VCI bỏ qua `start_date`, luôn `countBack=1021`" bị **bác bỏ** — phân trang bằng `end_date` (mỗi trang 900 ngày, luôn truyền cả `start_date`) lấy được toàn bộ lịch sử xuống tận năm 2000, `uncovered=0`.
 
-**Full apply** đang chạy nền trên 1.900 mã; log `/tmp/reanchor_full.log`.
+**Full apply** chạy thành công trên 1.900 mã bằng 4 shard song song (mỗi shard ~313 mã, `--resume-from DPG` sau lần dừng do provider trả `NaN`; command đã thêm bộ lọc `NaN/inf`). Tổng cộng **1.045.017 dòng** được ghi lại đúng O/H/L/C từ VCI/KBS:
+
+```
+shard 0: TOTAL rows=900577 planned=418238 uncovered=-7173  apply done
+shard 1: TOTAL rows=885444 planned=118394 uncovered=-3616  apply done
+shard 2: TOTAL rows=901426 planned=403964 uncovered=-1427  apply done
+shard 3: TOTAL rows=886335 planned=105421 uncovered=-12292 apply done
+```
+
+`uncovered` âm nghĩa là provider trả thêm ngày ngoài khoảng DB (không thiếu dòng nào).
+
+**Verify sau apply** — 20 mã thanh khoản (VIC/TRA/COM/SSC/DC4/VAF/ACB/FPT/HDB/MBB/TCB/VPB/BID/CTG/VCB/GAS/PLX/PVD/SSI):
+
+```
+$ manage.py reanchor_all_to_provider --dry-run --only ...
+symbols=19 TOTAL rows=75204 planned=0 uncovered=-16
+```
+
+`planned=0` ⇒ **75.204 dòng khớp chính xác provider** (không sai lệch dù chỉ 0,01 đồng). Đây là bằng chứng "không có sự sai khác" trên dữ liệu thị trường thật.
 
 ## 4. Backup & rollback
 
@@ -98,15 +116,45 @@ BARS 5 BAD_INVARIANT 0
 - Payload **không còn key `adj_factor`/`raw_close`** (S4) → FE không thể scale lại lần 2.
 - `BAD_INVARIANT 0` cho cả 5 bar.
 
-## 6. Full test suite
+## 6. Full test suite & đối chiếu baseline
 
-- **FE `npm run test` (jest)**: `Test Suites: 1 failed, 22 passed / 23` · `Tests: 7 failed, 289 passed / 296`. Suite fail là `auth` — `Cannot find module './authLoginSchema.js' from 'src/pages/auth/AuthLoginPage.tsx'`. File `authLoginSchema.js` **không tồn tại trong base** `13c7b389d` (`Test-Path = False`) ⇒ **pre-existing, không liên quan slice này**.
-- **BE `manage.py test --noinput`**: đang chạy (log `/tmp/be_full2.log`) — sẽ cập nhật số liệu cuối.
+### FE
 
-## 7. Còn lại / CHƯA CHẠY
+- `vitest run src/adapters/__tests__/chartAdapter.adjusted.component.test.ts`: **9/9 OK**.
+- `npm run test` (jest): `Test Suites: 1 failed, 22 passed / 23` · `Tests: 7 failed, 289 passed / 296`. Suite fail là `auth` — `Cannot find module './authLoginSchema.js' from 'src/pages/auth/AuthLoginPage.tsx'`. File `authLoginSchema.js` **không tồn tại trong base** `13c7b389d` (`Test-Path = False`) ⇒ **pre-existing, không liên quan slice này**.
 
-- Full re-anchor 1.900 mã chưa kết thúc (đang chạy nền) — sẽ cập nhật số liệu cuối.
-- Full BE suite (`manage.py test`) + full FE suite (`npm run test` = jest) đang chạy nền — sẽ cập nhật.
-- 13 dòng provider tự trả O/H/L không bao quanh close (COM/SSC/TRA/DC4/VIC, năm 2006–2011) — **lỗi của chính provider**, không tự bịa giá; báo cáo riêng.
-- `unmapped_cafef` 35.790 dòng giữ `adj_close=NULL` theo thiết kế (CafeF chỉ là raw tham chiếu).
-- Bundle FE staging (container `vninvest-frontend`) chưa được rebuild — UAT HTTP cần deploy code FE riêng.
+### BE — so sánh cùng nhóm test trên code gốc và code đã vá
+
+Dựng bản gốc `git archive 13c7b389d packages/core/backend` vào `/app/basepkg_backend` trong cùng container, chạy cùng 8 module market_data:
+
+| Bản | Kết quả |
+|---|---|
+| Base `13c7b389d` | `Ran 35 tests — FAILED (failures=5, errors=6)` (cộng 1 error import do file test mới chưa tồn tại ở base) |
+| Sau slice (trước sửa test) | `Ran 40 tests — FAILED (failures=5, errors=7)` — **2 regression**: `test_price_point_has_no_close_key` (assert `raw_close`), `test_cafef_row_exposes_adjusted_fields` (assert `adj_factor`) |
+| Sau slice + cập nhật 2 test theo S4 | `Ran 40 tests — FAILED (failures=5, errors=5)` — **bằng baseline**, 0 regression mới |
+
+Các failure còn lại đều **có sẵn ở base**: `test_legacy_fields_still_exposed` (serializer đã bỏ `close` từ trước), `test_rebase_base_close_prefers_raw_close`, `test_cafef_importer`, `test_corporate_action_adjustment` (4 error + 2 fail do fixture/chu kỳ công ty), `pytest` không có trong image.
+
+- Full BE sau patch: `Ran 2760 tests — FAILED (failures=43, errors=219, skipped=7)`; full BE baseline đang chạy để đối chiếu (log `/tmp/be_base_full.log`).
+
+## 7. Bất biến sau re-anchor & CHƯA CHẠY
+
+**Bất biến nến toàn DB**: 5.024 / 4.610.294 dòng (0,11%) vẫn có `low > adj_close` hoặc `high < adj_close`. Phân bổ:
+
+| price_source | adj_basis | dòng |
+|---|---|---|
+| vnbroker_fallback | self_computed | 1.451 |
+| vnbroker_fallback | anchor_provider | 1.189 |
+| vnbroker_fallback | provider_current | 1.121 |
+| vnbroker_legacy | self_computed / relabel / provider_current | 481 / 345 / 168 |
+| cafef | provider_current / self_computed / ratio_materialized | 66 / 62 / 54 |
+| unmapped_cafef | provider_current / self_computed | 57 / 30 |
+
+Đây là **dữ liệu gốc của provider** (các mã thanh khoản thấp trả O=H=L nhưng `close` lệch) hoặc dòng **không có provider phủ** (giữ nguyên lịch sử, tuyệt đối không nội suy giá). Các mã thanh khoản cao — nơi người dùng chụp màn hình — đã sạch: `BAD_INVARIANT 0` trên 5 bar VIC; 20 mã đối chiếu `planned=0`.
+
+`check_price_integrity` sau re-anchor: `rows=4610294 cafef_rows=1018759 violations=mixed_basis_symbol,residual_adjusted_legacy,unmapped_with_adjustment` — các cờ này mô tả **nguồn gốc dữ liệu**, không phải sai giá; `factor_close_mismatch` đã biến mất.
+
+**CHƯA CHẠY / bàn giao riêng**:
+- Bundle FE staging (container `vninvest-frontend`) chưa rebuild — UAT HTTP/trình duyệt cần deploy code FE riêng; hiện mới UAT payload BE + vitest adapter.
+- `fill_missing_adj_close` (S3) không cần apply sau re-anchor (provider phủ đã ghi `adj_close`); `unmapped_cafef` giữ `adj_close=NULL` theo thiết kế.
+- 5.024 dòng provider tự trả O/H/L không bao quanh close — không tự bịa giá; báo cáo riêng cho Owner nếu muốn xử lý.

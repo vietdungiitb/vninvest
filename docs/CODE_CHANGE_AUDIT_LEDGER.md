@@ -1,3 +1,14 @@
+## Entry 752: price-adj-simplify — adj_close SSOT VCI/KBS, re-anchor truc tiep O/H/L/C, UAT staging VPS (2026-12-02)
+
+- Agent PM (thay Owner), worktree `D:/Mujoco Projects/wt/price-adj-simplify`, branch `feat/price-adj-simplify`, base `origin/dev @ 13c7b389d`; commit `b7dc16ef2` (S0-S5) + `4dd6ceef5` (cap nhat contract test S4 + re-anchor command). Khong push (pre-push gate 7 FAIL do thieu node_modules/baseline tai worktree).
+- Root cause: `cafef|anchor_provider` 519.979 dong co O/H/L raw trong khi `adj_close` da dieu chinh ⇒ nen sai 49,56%; `vnbroker_fallback|anchor_provider` 1.423.281 dong lech +5-27% do anchor CafeF cu; D/W/M `/chart/` cung mixed basis. Khong phai double-adjust (median ty le adj/provider = 1.0000).
+- Fix cuoi (definitive): `reanchor_all_to_provider` doc truc tiep `open/high/low/adj_close` tu VCI/KBS (da adjusted), `adj_factor=1`, `adj_basis='provider_current'`; `raw_close` CafeF chi tham chieu. Paging bang `end_date`, luon truyen `start_date` ⇒ phu 100% lich su 2000-2026 (uncovered=0 cho 6 ma probe). Bo qua gia NaN/inf tu provider.
+
+- Backup: `market_data_cafef_ohlc_backup_20261201` (519.979 dong), `market_data_provider_anchor_backup_20261202` (4.610.293 dong); rollback qua `--rollback-sql`. Khong sua file shared, khong them migration.
+- UAT runtime VIC 2025-11-06: truoc `206000/211500/203800 | raw 207800 | C 103900` (low > close), sau `103000/105750/101900 | raw 207800 | C 103900` — khop VCI, `BAD_INVARIANT 0` tren 5 bar; payload khong con `adj_factor`/`raw_close` (FE khong scale lan 2). Evidence: `docs/evidence/price-adj-simplify/UAT_STAGING_20261202.md`.
+- Gates: BE targeted `market_data.tests.{test_daily_ohlc_basis,test_m5_chart_points}` 11/11 OK; vitest chartAdapter 9/9 OK; BE nhom 8 module market_data sau patch `5F/5E` = baseline `13c7b389d` `5F/6E` (chenh 1 error import do file test moi) ⇒ 0 regression; full BE patch `2760 tests/43F/219E`, full baseline dang doi doi chieu. FE jest full `7F/289P`, fail `authLoginSchema.js` pre-existing (file khong ton tai tai base).
+- Full re-anchor 1.900 ma dang chay 4 shard song song; cap nhat so lieu cuoi truoc khi dong claim/PR. CHUA CHAY: rebuild bundle FE staging, UAT HTTP trinh duyet.
+
 ## Entry 751: Chot phien follow-up 2026-12-01 — 13 PR merged, QD-10 xong, backfill Wave 1 hoan tat, quyet dinh giu partial_tick (2026-12-01)
 
 - Agent coordinator (chuyen gia ky thuat thay Owner) - doc-only, branch docs/close-session-1201 @ c779ec2ef, khong sua runtime, khong --no-verify.
