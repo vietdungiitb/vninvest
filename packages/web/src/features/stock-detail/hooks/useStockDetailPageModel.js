@@ -81,7 +81,7 @@ export function useStockDetailPageModel({ env = DEFAULT_ENV, initialSymbol } = {
   // C4: dual-mode Whale/Market + anchor (mac dinh whale theo Q-C4).
   const [cvdMetric, setCvdMetric] = useState("market"); // Q-1 LOCKED; rollout gate BE-S1+BE-S2 staging pass
   const [cvdAnchor, setCvdAnchor] = useState("none");
-  const [marketCvdData, setMarketCvdDaily] = useState(null);
+  const [marketCvdData, setMarketCvdData] = useState(null);
 
   const mountedRef = useRef(true);
   const realtimeTimeoutRef = useRef(null);
