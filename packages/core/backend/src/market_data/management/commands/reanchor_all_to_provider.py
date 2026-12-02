@@ -109,6 +109,8 @@ class Command(BaseCommand):
         parser.add_argument('--resume-from', type=str, default='')
         parser.add_argument('--only', type=str, default='',
                             help='Danh sách mã cách nhau bằng dấu phẩy.')
+        parser.add_argument('--shard-index', type=int, default=0)
+        parser.add_argument('--shard-count', type=int, default=1)
         parser.add_argument('--min-coverage', type=float, default=0.0)
 
     def handle(self, *args, **opts):
@@ -121,9 +123,14 @@ class Command(BaseCommand):
             syms = [s for s in syms if s in wanted]
         if opts['resume_from']:
             syms = [s for s in syms if s >= opts['resume_from']]
+        if opts['shard_count'] > 1:
+            syms = [s for i, s in enumerate(syms)
+                    if i % opts['shard_count'] == opts['shard_index']]
         if opts['symbols']:
             syms = syms[:opts['symbols']]
-        self.stdout.write(f'symbols={len(syms)}')
+        self.stdout.write(
+            f'symbols={len(syms)} shard={opts["shard_index"]}/{opts["shard_count"]}'
+        )
 
         if opts['rollback_sql']:
             self.stdout.write(
