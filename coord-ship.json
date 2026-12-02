@@ -12,8 +12,9 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-02T05:49:45.670Z",
-  "heartbeat": "2026-12-02T05:49:45.671Z",
+  "heartbeat": "2026-12-02T06:05:17.665Z",
   "ttlMinutes": 120,
-  "status": "in-progress",
-  "note": "Owner uy quyen; scope docs-only (AGENTS.md da merge #713, khong cham)"
+  "status": "done",
+  "note": "Owner uy quyen; scope docs-only (AGENTS.md da merge #713, khong cham)",
+  "closedAt": "2026-12-02T06:05:17.664Z"
 }
