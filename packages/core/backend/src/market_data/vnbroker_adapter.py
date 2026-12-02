@@ -1162,9 +1162,21 @@ def fetch_intraday_tape_history(
 
             raw_match = row.get('match_type')
             side, _phase = normalize_tick_side(row.get('side'), utc_ts, raw_match)
+            price_val = float(row.get('price') or 0)
+            # AUD-01 SR-04: normalize thousand-VND unit to VND when ref_close known.
+            ref_close = None
+            try:
+                from market_data.models import DailyPrice
+                _dp = DailyPrice.objects.filter(symbol=symbol_upper).order_by('-date').values_list('close', flat=True).first()
+                if _dp is not None:
+                    ref_close = float(_dp)
+            except Exception:
+                ref_close = None
+            if ref_close is not None and ref_close >= 5000 and 0 < price_val < 1000:
+                price_val = price_val * 1000
             results.append({
                 'timestamp': utc_ts,
-                'price': float(row.get('price') or 0),
+                'price': price_val,
                 'volume': int(row.get('volume') or 0),
                 'side': side.lower(),
                 'match_type': raw_match or resolve_session_phase(utc_ts, raw_match),

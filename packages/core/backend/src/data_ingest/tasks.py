@@ -339,7 +339,7 @@ def _normalize_intraday_side(side_value: str | None) -> str:
     return 'UNKNOWN'
 
 
-def _normalize_intraday_trade_row(symbol: str, trade: dict) -> dict | None:
+def _normalize_intraday_trade_row(symbol: str, trade: dict, ref_close: float | None = None) -> dict | None:
     timestamp_value = trade.get('timestamp') or trade.get('datetime') or trade.get('time')
     timestamp = parse_datetime(str(timestamp_value or '')) if timestamp_value else None
     if timestamp is None:
@@ -350,6 +350,10 @@ def _normalize_intraday_trade_row(symbol: str, trade: dict) -> dict | None:
         volume = int(trade.get('volume') or 0)
     except (ArithmeticError, TypeError, ValueError):
         return None
+
+    # AUD-01 SR-04 belt-and-suspenders: normalize thousand-VND unit to VND.
+    if ref_close is not None and ref_close >= 5000 and 0 < float(price) < 1000:
+        price = price * Decimal('1000')
 
     from market_data.session_phase import normalize_tick_side, resolve_session_phase
 
@@ -382,9 +386,21 @@ def _floor_intraday_bucket(timestamp: datetime, timeframe: str) -> datetime:
 
 def _build_intraday_bar_payloads(symbol: str, normalized_trades: list[dict], timeframes: tuple[str, ...] = _INTRADAY_BAR_TIMEFRAMES) -> dict[tuple[str, datetime], dict]:
     bars_by_key: dict[tuple[str, datetime], dict] = {}
+    # AUD-01: ref_close guard to reject mixed-unit 1000x corruption
+    ref_close = None
+    try:
+        from market_data.models import DailyPrice
+        _dp = DailyPrice.objects.filter(symbol=symbol).order_by("-date").values_list("close", flat=True).first()
+        if _dp is not None:
+            ref_close = float(_dp)
+    except Exception:
+        ref_close = None
     for trade in sorted(normalized_trades, key=lambda row: row['timestamp']):
         trade_price = trade['price']
         trade_volume = trade['volume']
+        # AUD-01: skip clearly corrupted 1000x-down ticks (thousand-VND vs VND)
+        if ref_close is not None and ref_close >= 5000 and 0 < float(trade_price) < 1000:
+            trade_price = type(trade_price)(Decimal(str(trade_price)) * Decimal('1000')) if not isinstance(trade_price, Decimal) else trade_price * Decimal('1000')
         for timeframe in timeframes:
             bucket_ts = _floor_intraday_bucket(trade['timestamp'], timeframe)
             key = (timeframe, bucket_ts)
@@ -474,10 +490,20 @@ def _hydrate_intraday_symbols(
             if source and source not in sources:
                 sources.append(source)
 
+            # AUD-01: resolve ref_close for SR-04 1000x normalization
+            ref_close = None
+            try:
+                from market_data.models import DailyPrice
+                _dp = DailyPrice.objects.filter(symbol=symbol).order_by("-date").values_list("close", flat=True).first()
+                if _dp is not None:
+                    ref_close = float(_dp)
+            except Exception:
+                ref_close = None
+
             normalized_trades = [
                 trade_row
                 for trade_row in (
-                    _normalize_intraday_trade_row(symbol, trade)
+                    _normalize_intraday_trade_row(symbol, trade, ref_close=ref_close)
                     for trade in raw_trades
                 )
                 if trade_row is not None
