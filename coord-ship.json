@@ -15,8 +15,9 @@
     "AGENTS.md"
   ],
   "startedAt": "2026-12-02T05:48:25.250Z",
-  "heartbeat": "2026-12-02T05:48:25.251Z",
+  "heartbeat": "2026-12-02T05:49:40.273Z",
   "ttlMinutes": 120,
-  "status": "in-progress",
-  "note": "Owner uy quyen; solo verified; khong cham deny khac"
+  "status": "done",
+  "note": "Owner uy quyen; solo verified; khong cham deny khac",
+  "closedAt": "2026-12-02T05:49:40.272Z"
 }
