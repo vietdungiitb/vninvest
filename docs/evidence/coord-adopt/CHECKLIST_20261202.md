@@ -47,3 +47,16 @@ Claim legacy: `docs/CLAIMS.md` dòng coord-adopt (commit `bacd2b88b`) · Claim c
 - O1 (pre-commit `$ROOT` chưa định nghĩa → khối coord chết im): đã sửa ở commit `60e188843` (định nghĩa `ROOT` như pre-merge-commit:7) + probe thật: stage `scripts/probe-outside-scope.tmp` → hook exit 1 (`[coord] CHAN: ... khong thuoc claim nao dang mo`), đã dọn fixture, tree sạch.
 - O2 (C10–C12 SHA stale): đã cập nhật về `60e188843`/`a34a870db` (mục C10/C12 phía trên).
 - Rebase `origin/dev 13c7b389d → a34a870db` (PR #710) sạch 7/7, không conflict; gates chạy lại sau rebase (L-003): `ci:local --fast` 11 PASS / 1 FAIL (experiment-env false-positive đã ghi nhận) / 3 CHUA-CHAY.
+
+## B9 BLOCKER — push bị chặn bởi pre-push-gate (try 1/3, dừng theo quy tắc 3 lần)
+
+`git push -u origin feat/coord-adopt` → pre-push-gate **8 FAIL / 28 PASS** → CHẶN PUSH. Phân loại đủ 8 (bằng chứng trong `ppg.log`, không FAIL nào chạm 17 file của slice):
+
+- `tsc --noEmit` — "khong tim thay node_modules/typescript/bin/tsc": worktree mới không có junction install; main tree cũng KHÔNG có (`Test-Path .../packages/web/node_modules` = False ×3) nên junction vô ích; tsconfig `packages/web` scope `["src"]`, slice không chạm `.ts/.tsx` nào (numstat). ⇒ môi trường.
+- `admin-ux`, `envelope-contract`, `openapi-budget` — "Python was not found" (chỉ có stub WindowsApps). ⇒ môi trường.
+- `system-design --check` — 5 sub-check đều PASS (inventory 44, freshness, doc-links 44/34/220, duplicates, claims 6); verdict DRIFT từ bước chạy bằng python (vắng). ⇒ môi trường.
+- `i18n-strict-selftest` — "khong tim thay i18next-scanner". ⇒ môi trường (thiếu install).
+- `global-config-drift` — DRIFT tại `../tools/opencode-global/*` (ngoài repo, tooling global theo máy). ⇒ ngoài scope (L-M07).
+- `check-experiment-env` — FALSE POSITIVE đã chứng minh (PLAN §2): deny-list JSON bị đọc nhầm lệnh docker. Pre-push-gate CÓ chứa gate này nên VPS push cũng chặn y hệt cho tới khi được miễn.
+
+Không dùng `--no-verify` đơn phương: các cổng chưa từng xanh ở đâu cho diff này (không toolchain để chứng minh), và bypass ảnh hưởng `dev` dùng chung — quyết định thuộc coordinator/Owner. Hướng xử lý chuyển coordinator: (1) miễn `.opencode/coord.json` khỏi `check-experiment-env` (config khai báo, như `docs/`); (2) chạy full gates + push từ VPS staging (toolchain đầy đủ, hook chạy thật); (3) sau merge: claim `done`, dọn worktree. Nhánh sẵn sàng: 10 commit trên `a34a870db`, mọi cổng trong scope đều xanh.
