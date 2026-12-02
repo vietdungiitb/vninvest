@@ -1,3 +1,10 @@
+## Entry 756: PR #711 merged — vnsc-coord-template v2 live tren dev, dong slice coord-adopt (2026-12-02)
+
+- Merge commit `bc735430c` (merge --merge, khong squash): 14 commit tu `feat/coord-adopt` vao `dev`. PR #711 mo + merge theo uy quyen Owner (lam het cho xong, chot phien). CI billing tat nen khong cho Actions; thay bang gates chay that tren VPS staging worktree.
+- Gates tai merge: pre-push-gate **35 PASS / 1 SKIP (`openapi-budget` — thieu runtime Django, dung thiet ke SKIP) / 0 FAIL**; `check-multi-agent` 0; `check-lessons` 60/60; `coord-claim --self-test` 7/7; `ci:local --fast` 11-12 PASS / 3 CHUA-CHAY.
+- Claim `coord-adopt` (legacy `docs/CLAIMS.md` + remote `origin/vnsc-claims`): `in-progress` -> `done` (truoc PR) -> `released` (sau merge, entry nay). Registry remote giu lai lam SSOT lien may cho slice sau.
+- Con lai chuyen phien sau / coordinator: chèn AGENTS-SNIPPET vao AGENTS.md (+6 nguon deny con lai, Q-01); cai plugin global per-machine (C1–C3); mien `.opencode/coord.json` da xong (commit `371c25dd0`); mien `openapi-budget`/`system-design READ` can venv backend day du hoac mien co dieu kien; `staging:lock`/`staging:unlock` san dung.
+- Don dep: worktree local `wt/coord-adopt` + VPS `/tmp/wt-coord-adopt`, `/tmp/wt-coord-close`, `/tmp/wt-base-check` (da xoa), bundle/log tam, giu `origin/vnsc-claims` + `.git/vnsc/claims` (registry song).
 ## Entry 755: Cai vnsc-coord-template v2 (song song legacy) — B8 PASS, cho push/PR (2026-12-02)
 
 - Branch `feat/coord-adopt` (worktree `D:/Mujoco Projects/wt/coord-adopt`), base `origin/dev a34a870db` (rebase 7/7 sach tu `13c7b389d`, PR #710). 8 commit: claim `bacd2b88b` + scripts/config + hooks + root package.json + plan/audit/checklist + FP note + B8-O1 fix + checklist v2.
