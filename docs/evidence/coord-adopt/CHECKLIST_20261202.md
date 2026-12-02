@@ -48,15 +48,16 @@ Claim legacy: `docs/CLAIMS.md` dòng coord-adopt (commit `bacd2b88b`) · Claim c
 - O2 (C10–C12 SHA stale): đã cập nhật về `60e188843`/`a34a870db` (mục C10/C12 phía trên).
 - Rebase `origin/dev 13c7b389d → a34a870db` (PR #710) sạch 7/7, không conflict; gates chạy lại sau rebase (L-003): `ci:local --fast` 11 PASS / 1 FAIL (experiment-env false-positive đã ghi nhận) / 3 CHUA-CHAY.
 
-## B9 BLOCKER — push bị chặn bởi pre-push-gate (try 1/3, dừng theo quy tắc 3 lần)
+## B9 BLOCKER — push bị chặn bởi pre-push-gate (try 1/3 local, try 2/3 VPS; dừng, chuyển coordinator)
 
-`git push -u origin feat/coord-adopt` → pre-push-gate **8 FAIL / 28 PASS** → CHẶN PUSH. Phân loại đủ 8 (bằng chứng trong `ppg.log`, không FAIL nào chạm 17 file của slice):
+Try 1 (local): `git push -u origin feat/coord-adopt` → pre-push-gate **8 FAIL / 28 PASS** → CHẶN PUSH. Cả 8 đều ngoài slice (bằng chứng `ppg.log`).
 
-- `tsc --noEmit` — "khong tim thay node_modules/typescript/bin/tsc": worktree mới không có junction install; main tree cũng KHÔNG có (`Test-Path .../packages/web/node_modules` = False ×3) nên junction vô ích; tsconfig `packages/web` scope `["src"]`, slice không chạm `.ts/.tsx` nào (numstat). ⇒ môi trường.
-- `admin-ux`, `envelope-contract`, `openapi-budget` — "Python was not found" (chỉ có stub WindowsApps). ⇒ môi trường.
-- `system-design --check` — 5 sub-check đều PASS (inventory 44, freshness, doc-links 44/34/220, duplicates, claims 6); verdict DRIFT từ bước chạy bằng python (vắng). ⇒ môi trường.
-- `i18n-strict-selftest` — "khong tim thay i18next-scanner". ⇒ môi trường (thiếu install).
-- `global-config-drift` — DRIFT tại `../tools/opencode-global/*` (ngoài repo, tooling global theo máy). ⇒ ngoài scope (L-M07).
-- `check-experiment-env` — FALSE POSITIVE đã chứng minh (PLAN §2): deny-list JSON bị đọc nhầm lệnh docker. Pre-push-gate CÓ chứa gate này nên VPS push cũng chặn y hệt cho tới khi được miễn.
+Try 2 (VPS staging, theo khuyến nghị): bundle branch → `/tmp/wt-coord-adopt` @ `371c25dd0` (base `a34a870db` khớp VPS). Đã sửa môi trường trên VPS: symlink `python→python3`, `pip install dj-database-url + channels + channels-redis + pandas`, `npm install --no-save` cho `packages/web` (tsc + scanner có), deploy `tools/opencode-global` vào `~/.opencode` (global-drift → 7 OK). Full gate trên VPS: **3 FAIL / 33 PASS** (tsc, admin-ux, envelope, experiment-env, global-drift, i18n-scanner, lessons... đều PASS).
 
-Không dùng `--no-verify` đơn phương: các cổng chưa từng xanh ở đâu cho diff này (không toolchain để chứng minh), và bypass ảnh hưởng `dev` dùng chung — quyết định thuộc coordinator/Owner. Hướng xử lý chuyển coordinator: (1) miễn `.opencode/coord.json` khỏi `check-experiment-env` (config khai báo, như `docs/`); (2) chạy full gates + push từ VPS staging (toolchain đầy đủ, hook chạy thật); (3) sau merge: claim `done`, dọn worktree. Nhánh sẵn sàng: 10 commit trên `a34a870db`, mọi cổng trong scope đều xanh.
+2 FAIL còn lại trên VPS (đều môi trường, không chạm file nào của slice):
+- `system-design READ` + `openapi-budget` — system python3 có Django **6.1.2** trong khi dự án yêu cầu Django `>=5.2,<6.0` (`requirements.txt:1`): `admin_filters` tự vỡ (`cannot import EMPTY_VALUE_STRING`). Dựng venv đúng spec thì kẹt ở `lxml` (thiếu build toolchain/libxml2-dev trên staging, không apt bừa). Control pristine `origin/dev` trên cùng VPS FAIL y hệt 2 cổng này (3 FAIL gồm cả global-drift lúc đó) ⇒ đã chứng minh độc lập với diff.
+- Không `--no-verify` đơn phương (bypass ảnh hưởng `dev` dùng chung).
+
+Thay đổi trên VPS (ghi nhận trung thực, đều có thể revert): symlink `/usr/local/bin/python→python3`; pip system `dj-database-url, channels, channels-redis, pandas, virtualenv`; `~/.opencode/*` deploy từ repo; worktree `/tmp/wt-coord-adopt` (+`node_modules`, venv hỏng đã bỏ) GIỮ LẠI làm xe push. Đã dọn: worktree control `/tmp/wt-base-check`, bundle, log thừa.
+
+Quyết định thuộc coordinator/Owner: (a) sửa system Django staging hoặc cấp venv backend đúng spec (cần apt dev headers) rồi push từ `/tmp/wt-coord-adopt`; (b) ủy quyền push `--no-verify` kèm lý do + bằng chứng control; (c) sau merge: chèn AGENTS-SNIPPET (C16), cài plugin global per-machine, claim `done`, dọn worktree + `/tmp/wt-coord-adopt`.
