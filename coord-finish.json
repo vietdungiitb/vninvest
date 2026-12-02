@@ -1,0 +1,23 @@
+{
+  "slice": "coord-finish",
+  "agent": "coord-finish",
+  "branch": "feat/coord-finish",
+  "worktrees": {
+    "repo": "D:/Mujoco Projects/wt/coord-finish"
+  },
+  "files": [
+    "AGENTS.md",
+    "docs/PLAN_VNSC_COORD_FINISH_20261202.md",
+    "docs/evidence/coord-finish/**",
+    "docs/CLAIMS.md",
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md"
+  ],
+  "denyExemptions": [
+    "AGENTS.md"
+  ],
+  "startedAt": "2026-12-02T05:18:25.628Z",
+  "heartbeat": "2026-12-02T05:18:25.629Z",
+  "ttlMinutes": 120,
+  "status": "in-progress",
+  "note": "Owner uy quyen C16 AGENTS.md (deny-list, session 2026-12-02). Solo verified."
+}
