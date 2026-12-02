@@ -1,3 +1,9 @@
+## Entry 754: price-adj-simplify — claim done, chuan bi push/PR/merge (2026-12-02)
+
+- Claim `price-adj-simplify` (docs/CLAIMS.md:2181) `in-progress` -> `done`. Hoan tat moi muc Next Move: re-anchor full 1.045.017 dong (4 shard), verify 20 ma 75.204 dong planned=0, full BE patch 3910 tests fail/error IDENTICAL baseline 3904 (diff rong, +6 test moi pass), vitest 9/9, jest pre-existing fail da doi chieu.
+- Chua push: pre-push gate 7 FAIL tai worktree local (thieu node_modules/baseline, khong co Node/Python local). Huong xu ly: chuyen branch sang VPS (toolchain day du) -> chay gate that -> push tu VPS (hook chay that, khong --no-verify) -> PR -> merge vao dev -> deploy staging -> verify -> don worktree/branch.
+- Chu y ky thuat: PowerShell .NET tren may nay doc file CRLF lech 51.030 byte so voi git/blob (strip CR); moi sua CLAIMS.md phai qua Git-Bash sed theo dong, KHONG dung .NET IO.
+
 ## Entry 753: price-adj-simplify — chot so lieu cuoi, 0 regression, cho push/PR (2026-12-02)
 
 - Tiep Entry 752. Full BE baseline `Ran 3904/59F/235E/7skip` vs full BE sau patch `Ran 3910/59F/235E/7skip`; tap FAIL/ERROR sort-diff **rong ca 2 chieu** (294/294); +6 test moi pass ⇒ **0 regression**. FE jest `7F/289P` (fail `authLoginSchema.js` pre-existing, file khong ton tai tai base).
