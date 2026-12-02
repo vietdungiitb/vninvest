@@ -98,6 +98,18 @@ File mới `packages/core/backend/src/market_data/tests/test_daily_ohlc_basis.py
 4. `test_points_and_bars_agree` — cùng rows, `_aggregate_daily_rows(rows,'D')` và `_aggregate_daily_to_ohlcv_bars(rows,'D')` cho cùng O/H/L/C.
 5. `test_unmapped_cafef_still_rendered` — không bị loại âm thầm (chống hồi quy 43.262 dòng).
 
+## 2b. Kết quả staging thực tế (2026-12-02, PM thay Owner chạy trên VPS)
+
+- **S1**: apply 519.979 dòng (`expected 519979`, backup khớp); post-check `count(adj_factor<>1)=0`. VIC 2025-11-06 đúng như §3.2.
+  Phát hiện trong lúc chạy: 725 dòng `cafef` factor=1 nhưng `low ≤ adj_close` vẫn vi phạm — O/H/L đã ở basis adjusted, không được scale. Đã khôi phục từ backup và chuyển sang chiến lược re-anchor trực tiếp (dưới).
+- **S2 (thay thế bằng `reanchor_all_to_provider.py`)**: ghi trực tiếp O/H/L/C từ VCI/KBS, `adj_factor=1`, `adj_basis='provider_current'` cho mọi dòng provider phủ — thay vì nhân `ratio` theo cohort cũ. 4 shard song song trên 1.900 mã: shard `planned` = 418.238 / 118.394 / 403.964 / 105.421 (tổng **1.045.017 dòng**), `uncovered` âm (provider trả thừa ngày, không thiếu).
+  Giả định cũ "provider bỏ qua `start_date`" bị **bác bỏ**: phân trang bằng `end_date` + luôn truyền `start_date` lấy đủ lịch sử 2000–2026, probe 6 mã `uncovered=0`.
+  Verify 20 mã thanh khoản (75.204 dòng): dry-run `planned=0` ⇒ **khớp provider chính xác 100%**.
+  Lỗi gặp: provider đôi khi trả `NaN` → `Decimal('NaN')` bị Django từ chối → đã thêm bộ lọc `NaN/inf`; job từng dừng giữa chừng vì SSH mất kết nối → chạy lại bằng `setsid` + `--resume-from DPG` + 4 shard.
+- **S3**: không cần apply sau re-anchor (provider phủ đã ghi `adj_close`); `unmapped_cafef` giữ `adj_close=NULL` theo thiết kế.
+- **Bất biến toàn DB sau cùng**: 5.024/4.610.294 dòng (0,11%) còn vi phạm — là dữ liệu gốc provider (mã kém thanh khoản, O=H=L nhưng close lệch) hoặc dòng không provider phủ; không bịa giá. `factor_close_mismatch` biến mất khỏi `check_price_integrity`.
+- **Test**: targeted 11/11 + vitest 9/9 OK; full BE patch `3910 tests/59F/235E/7skip` vs baseline `3904/59F/235E/7skip`, tập FAIL/ERROR **giống hệt** (diff rỗng) ⇒ 0 regression. FE jest `7F/289P`, fail `authLoginSchema.js` pre-existing. Chi tiết: `docs/evidence/price-adj-simplify/UAT_STAGING_20261202.md`.
+
 ## 3. Thứ tự thực thi & deploy
 
 1. S5 (test đỏ) → S0.1 → S0.2 → S4 (cùng PR, code-only).

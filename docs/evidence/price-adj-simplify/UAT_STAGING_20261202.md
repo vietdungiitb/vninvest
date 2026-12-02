@@ -135,7 +135,10 @@ Dựng bản gốc `git archive 13c7b389d packages/core/backend` vào `/app/base
 
 Các failure còn lại đều **có sẵn ở base**: `test_legacy_fields_still_exposed` (serializer đã bỏ `close` từ trước), `test_rebase_base_close_prefers_raw_close`, `test_cafef_importer`, `test_corporate_action_adjustment` (4 error + 2 fail do fixture/chu kỳ công ty), `pytest` không có trong image.
 
-- Full BE sau patch: `Ran 2760 tests — FAILED (failures=43, errors=219, skipped=7)`; full BE baseline đang chạy để đối chiếu (log `/tmp/be_base_full.log`).
+- Full BE baseline (`13c7b389d`, log `/tmp/be_base_full.log`): `Ran 3904 tests in 562.303s — FAILED (failures=59, errors=235, skipped=7)`.
+- Full BE sau patch (base + toàn bộ file slice, log `/tmp/be_patched_full.log`): `Ran 3910 tests in 458.600s — FAILED (failures=59, errors=235, skipped=7)`.
+- So sánh tập `FAIL:/ERROR:` đã sắp xếp giữa 2 log: **giống hệt nhau, diff rỗng cả 2 chiều** (294/294). **+6 test mới đều pass** (file `test_daily_ohlc_basis.py`), **0 regression**.
+- (Lần chạy patch trước đó chỉ `Ran 2760` vì image `/app/src` thiếu test — đã chạy lại đúng trên bản đầy đủ để so sánh công bằng.)
 
 ## 7. Bất biến sau re-anchor & CHƯA CHẠY
 
@@ -154,7 +157,12 @@ Các failure còn lại đều **có sẵn ở base**: `test_legacy_fields_still
 
 `check_price_integrity` sau re-anchor: `rows=4610294 cafef_rows=1018759 violations=mixed_basis_symbol,residual_adjusted_legacy,unmapped_with_adjustment` — các cờ này mô tả **nguồn gốc dữ liệu**, không phải sai giá; `factor_close_mismatch` đã biến mất.
 
+**Trạng thái container staging** (để deploy đúng sau này):
+- `vninvest-core-api` (`/app/src`) đang giữ code patch **chưa merge** (copy từ worktree); file gốc được backup tại `/app/src/_price_adj_orig/`. Deploy chuẩn = merge PR → `bash scripts/deploy-staging.sh` (sẽ ghi đè container bằng code từ repo, đúng quy trình).
+- DB staging giữ nguyên dữ liệu đã re-anchor (volume persist, deploy lại container không mất).
+
 **CHƯA CHẠY / bàn giao riêng**:
 - Bundle FE staging (container `vninvest-frontend`) chưa rebuild — UAT HTTP/trình duyệt cần deploy code FE riêng; hiện mới UAT payload BE + vitest adapter.
+- Push branch `feat/price-adj-simplify` + PR: **chưa làm** — pre-push gate báo 7 FAIL tại worktree local (thiếu node_modules/baseline, không có Node/Python local để chạy). Không dùng `--no-verify`. Cần chạy từ máy có toolchain đầy đủ hoặc sau khi merge mới deploy staging.
 - `fill_missing_adj_close` (S3) không cần apply sau re-anchor (provider phủ đã ghi `adj_close`); `unmapped_cafef` giữ `adj_close=NULL` theo thiết kế.
 - 5.024 dòng provider tự trả O/H/L không bao quanh close — không tự bịa giá; báo cáo riêng cho Owner nếu muốn xử lý.
