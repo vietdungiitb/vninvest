@@ -127,7 +127,7 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
     setCvdMetric,
     cvdAnchor,
     setCvdAnchor,
-    marketCvdDaily,
+    marketCvdData,
     loadMoreWhaleFeed,
     news,
     financials,
@@ -169,7 +169,7 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
   const chartOrderFlowData = useMemo(() => {
     const resolved = resolveChartOrderFlowData({
       isDailyOrWeeklyChart, cvdMetric, activeTimeframe,
-      marketCvdDaily, darkMoneyData, orderFlowData,
+      marketCvdData, darkMoneyData, orderFlowData,
     });
     const base = resolved.data ? { ...resolved.data } : {};
     // R2: giu nguyen hanh vi intraday — khong them dark_flow* tu darkMoneyData.
@@ -191,7 +191,7 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
       base.dark_flow_strength = df.strength;
     }
     return base;
-  }, [isDailyOrWeeklyChart, darkMoneyData, orderFlowData, cvdMetric, marketCvdDaily, activeTimeframe]);
+  }, [isDailyOrWeeklyChart, darkMoneyData, orderFlowData, cvdMetric, marketCvdData, activeTimeframe]);
 
   // S6: Load watchlists, resolve default, sync isWatched state.
   useEffect(() => {

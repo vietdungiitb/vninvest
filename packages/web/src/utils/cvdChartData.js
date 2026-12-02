@@ -1,32 +1,35 @@
 /**
- * C4: quyet dinh cvd_series nao duoc render — thuan, de test khong can DOM.
- * 1D+market -> API Market CVD; 1W+market -> van Whale CVD (PLAN §151).
+ * C4/WEB-S1: quyet dinh cvd_series nao duoc render - thuan, de test khong can DOM.
+ * Market metric: dung cho ca intraday va 1D (khong 1W). Whale metric: giu hanh vi cu.
  */
 export function resolveChartOrderFlowData({
   isDailyOrWeeklyChart,
   cvdMetric = 'whale',
   activeTimeframe = '1D',
+  marketCvdData = null,
   marketCvdDaily = null,
   darkMoneyData = null,
   orderFlowData = null,
 }) {
-  if (!isDailyOrWeeklyChart) return { data: orderFlowData, source: 'intraday' };
-
+  const marketData = marketCvdData ?? marketCvdDaily;
   const tf = String(activeTimeframe || '').toLowerCase();
   const isWeekly = tf === 'w' || tf === '1w';
-  if (cvdMetric === 'market' && !isWeekly && marketCvdDaily?.cvd_series) {
+
+  if (cvdMetric === 'market' && !isWeekly && marketData?.cvd_series) {
     const base = orderFlowData ? { ...orderFlowData } : {};
     return {
       data: {
         ...base,
-        cvd_series: marketCvdDaily.cvd_series,
-        _cvd_source: marketCvdDaily.cvd_source || 'market_tick_aggregate',
-        _cvd_coverage: marketCvdDaily.coverage_ratio,
+        cvd_series: marketData.cvd_series,
+        _cvd_source: marketData.cvd_source || 'market_tick_aggregate',
+        _cvd_coverage: marketData.coverage_ratio,
         _cvd_metric: 'market',
       },
       source: 'market',
     };
   }
+
+  if (!isDailyOrWeeklyChart) return { data: orderFlowData, source: 'intraday' };
 
   const base = orderFlowData ? { ...orderFlowData } : {};
   if (!darkMoneyData?.cvd_series) return { data: orderFlowData, source: isWeekly ? 'whale_weekly' : 'whale' };
