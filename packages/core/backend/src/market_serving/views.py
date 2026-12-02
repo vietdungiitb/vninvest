@@ -871,7 +871,12 @@ class SessionFactsCvdView(APIView):
             return Response(empty_payload)
 
         top_level_delta = sum(
-            int(row['buy_volume']) - int(row['sell_volume']) for row in bucket_rows
+            (
+                int(row['market_buy_value']) - int(row['market_sell_value'])
+                if self._metric == 'market'
+                else int(row['buy_volume']) - int(row['sell_volume'])
+            )
+            for row in bucket_rows
         )
         # C2: tinh CVD candle tuần tự trong 1 session (open cua bucket sau = close bucket truoc).
         from .cvd_analytics import anchor_key
@@ -903,7 +908,7 @@ class SessionFactsCvdView(APIView):
                 '_raw_ts': bucket_row['bucket_ts'],
                 '_delta': delta,
                 'bucket_ts': dj_timezone.localtime(bucket_row['bucket_ts']).isoformat(),
-                'cumulative_cvd': bucket_row['cumulative_cvd'],
+                'cumulative_cvd': round(_running, 2),
                 **candle,
                 'buy_strength': bucket_row['buy_strength'],
                 'institutional_strength': bucket_row['institutional_strength'],

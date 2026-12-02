@@ -1022,27 +1022,28 @@ def fetch_intraday_ohlcv(symbol: str, timeframe: str = '1H', days: int = 180) ->
     }
 
 
-def fetch_intraday_tape(symbol: str, page_size: int = 50) -> dict[str, Any]:
+def fetch_intraday_tape(symbol: str, page_size: int = 50, bypass_cache: bool = False) -> dict[str, Any]:
     """
     Fetch intraday tick trades from Redis cache (5 min TTL) or DB fallback.
     Phase 2: Native storage with caching.
-    
+
     Note: Cache is keyed by symbol only. For different page_sizes,
     the cached result will contain whatever was cached first.
     """
     symbol_upper = symbol.upper()
     cache_key = f'intraday_tape:{symbol_upper}'
-    
+
     # Try Redis cache first
-    cached = cache.get(cache_key)
-    if cached:
-        logger.debug(f"Cache HIT for {cache_key}")
-        cached_data = cached if isinstance(cached, dict) else json.loads(cached)
-        # If cached data has more items than requested page_size,
-        # return the last page_size items (most recent)
-        if len(cached_data['trades']) > page_size:
-            cached_data['trades'] = cached_data['trades'][-page_size:]
-        return cached_data
+    if not bypass_cache:
+        cached = cache.get(cache_key)
+        if cached:
+            logger.debug(f"Cache HIT for {cache_key}")
+            cached_data = cached if isinstance(cached, dict) else json.loads(cached)
+            # If cached data has more items than requested page_size,
+            # return the last page_size items (most recent)
+            if len(cached_data['trades']) > page_size:
+                cached_data['trades'] = cached_data['trades'][-page_size:]
+            return cached_data
     
     # Cache miss — query native vnbroker and persist the response in Redis.
     logger.debug(f"Cache MISS for {cache_key} — fetching native intraday frame")
