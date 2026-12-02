@@ -14,10 +14,9 @@
     "docs/CODE_CHANGE_AUDIT_LEDGER.md"
   ],
   "denyExemptions": [],
-  "startedAt": "2026-12-02T06:16:04.578Z",
-  "heartbeat": "2026-12-02T06:16:18.150Z",
+  "startedAt": "2026-12-02T06:16:23.458Z",
+  "heartbeat": "2026-12-02T06:16:23.459Z",
   "ttlMinutes": 120,
-  "status": "done",
-  "note": "Owner uy quyen. Solo verified.",
-  "closedAt": "2026-12-02T06:16:18.149Z"
+  "status": "in-progress",
+  "note": "Owner uy quyen. Solo verified."
 }
