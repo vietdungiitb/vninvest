@@ -490,7 +490,7 @@ def _hydrate_intraday_symbols(
         if _circuit_open(symbol):
             skipped_circuit += 1
             continue
-        symbol_page_size = max(int(plan_item.get('page_size') or page_size), 500)
+        symbol_page_size = max(int(plan_item.get('page_size') or page_size), 1000)
         try:
             tape_result = _fetch_tape_with_timeout(symbol, symbol_page_size, per_symbol_timeout_seconds, bypass_cache=bypass_cache)
             if tape_result.get('_timed_out'):
@@ -2732,6 +2732,7 @@ def backfill_intraday_tick_system(self, *, symbol: str, trade_date: str, force: 
     if not ticks:
         return {'status': 'empty', 'symbol': symbol_upper, 'date': trade_date, 'ticks': 0}
 
+    from django.db import transaction
     from market_data.tick_dedup import assign_dedup_keys
     objs = [
         IntradayTick(
@@ -2748,10 +2749,15 @@ def backfill_intraday_tick_system(self, *, symbol: str, trade_date: str, force: 
     ]
 
     created = 0
-    for i in range(0, len(objs), _BACKFILL_BATCH_SIZE):
-        batch = objs[i:i + _BACKFILL_BATCH_SIZE]
-        IntradayTick.objects.bulk_create(batch, ignore_conflicts=True)
-        created += len(batch)
+    with transaction.atomic():
+        # Purge partial vnbroker_intraday whenever full DNSE tape arrives (prevent mixed double-counting).
+        existing_qs.filter(source='vnbroker_intraday').delete()
+        if force:
+            existing_qs.filter(source='dnse_system').delete()
+        for i in range(0, len(objs), _BACKFILL_BATCH_SIZE):
+            batch = objs[i:i + _BACKFILL_BATCH_SIZE]
+            IntradayTick.objects.bulk_create(batch, ignore_conflicts=True)
+            created += len(batch)
 
     logger.info('backfill_intraday_tick_system: done symbol=%s date=%s created=%d', symbol_upper, trade_date, created)
 
@@ -3123,6 +3129,22 @@ def enqueue_dnse_quarterly_backfill(
     return _result
 
 
+@shared_task(
+    bind=True,
+    name='data_ingest.tasks.reconcile_eod_full_tape_daily',
+    queue='enrichment_offhours',
+    time_limit=600,
+    soft_time_limit=500,
+)
+def reconcile_eod_full_tape_daily(self, *, days_back: int = 1, symbols_group: str = 'global') -> dict:
+    """BE-02: chay 15:20 ICT T2-T6 de queue backfill full tape DNSE cho ngay giao dich hien tai."""
+    return enqueue_dnse_quarterly_backfill(
+        days_back=max(1, min(int(days_back or 1), 5)),
+        symbols_group=symbols_group,
+        _scheduler_job_key='reconcile-eod-full-tape-1520',
+    )
+
+
 # ---------------------------------------------------------------------------
 # D06: Synthesize IntradayBar từ IntradayTick đã có trong DB
 # ---------------------------------------------------------------------------
@@ -3153,6 +3175,9 @@ def _synthesize_bars_from_db_ticks(symbol: str, trade_date: str) -> dict:
         ).values('timestamp', 'price', 'volume', 'side', 'match_type', 'source')
         .order_by('timestamp')
     )
+    dnse_rows = [r for r in tick_rows if str(r.get('source') or '') in ('dnse_system', 'dnse_user')]
+    if dnse_rows:
+        tick_rows = dnse_rows
     if not tick_rows:
         return {
             'status': 'empty',

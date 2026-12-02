@@ -41,7 +41,9 @@ def recompute_bar_payloads_from_ticks(
     - Những bucket không nằm trong `affected_keys` bị bỏ qua (tránh ghi đè bucket khác).
     """
     buckets: dict[_BucketKey, dict[str, Any]] = {}
-    ordered = sorted(tick_rows, key=lambda row: row['timestamp'])
+    materialized = list(tick_rows)
+    dnse_only = [row for row in materialized if str(row.get('source') or '') in ('dnse_system', 'dnse_user')]
+    ordered = sorted(dnse_only if dnse_only else materialized, key=lambda row: row['timestamp'])
 
     for row in ordered:
         timestamp = row['timestamp']
