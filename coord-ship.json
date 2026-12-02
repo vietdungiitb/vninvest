@@ -1,0 +1,22 @@
+{
+  "slice": "coord-ship",
+  "agent": "coord-ship",
+  "branch": "feat/coord-ship",
+  "worktrees": {
+    "repo": "D:/Mujoco Projects/wt/coord-ship"
+  },
+  "files": [
+    "AGENTS.md",
+    "docs/CLAIMS.md",
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md",
+    "docs/evidence/coord-ship/**"
+  ],
+  "denyExemptions": [
+    "AGENTS.md"
+  ],
+  "startedAt": "2026-12-02T05:48:25.250Z",
+  "heartbeat": "2026-12-02T05:48:25.251Z",
+  "ttlMinutes": 120,
+  "status": "in-progress",
+  "note": "Owner uy quyen; solo verified; khong cham deny khac"
+}
