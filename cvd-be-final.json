@@ -1,0 +1,26 @@
+{
+  "slice": "cvd-be-final",
+  "agent": "cvd-be-final",
+  "branch": "feat/cvd-be-final",
+  "worktrees": {
+    "repo": "D:/Mujoco Projects/wt/cvd-be-final"
+  },
+  "files": [
+    "packages/core/backend/src/market_data/vnbroker_adapter.py",
+    "packages/core/backend/src/data_ingest/tasks.py",
+    "packages/core/backend/src/data_ingest/intraday_bar_recompute.py",
+    "packages/core/backend/src/market_serving/session_facts_engine.py",
+    "packages/core/backend/src/market_serving/views.py",
+    "packages/core/backend/src/market_serving/native_views.py",
+    "packages/core/backend/src/vninvest_core/settings.py",
+    "packages/core/backend/src/vninvest_core/queue_policy.py",
+    "packages/core/backend/src/market_serving/tests/test_cvd_be_s3_and_dnse_units.py",
+    "docs/CLAIMS.md",
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md"
+  ],
+  "denyExemptions": [],
+  "startedAt": "2026-12-02T12:02:05.661Z",
+  "heartbeat": "2026-12-02T12:02:05.662Z",
+  "ttlMinutes": 120,
+  "status": "in-progress"
+}
