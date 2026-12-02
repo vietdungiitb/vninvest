@@ -21,7 +21,7 @@ Claim legacy: `docs/CLAIMS.md` dòng coord-adopt (commit `bacd2b88b`) · Claim c
 | C12 | Số liệu gắn commit | pass/fail + SHA + timestamp + lệnh | PASS — xem SUMMARY của `ci:local --fast` (`timestamp=... commit=bacd2b88b origin/dev=13c7b389d`) |
 | C13 | Chống race liên máy CAS | `node scripts/coord-claim.cjs --self-test` | PASS 7/7 (overlap 2 clone, CAS retry, diffFiles sau merge origin/dev) + live: `new`→ CAS tạo `origin/vnsc-claims b0f0446`, `sync` total=1 active=1 |
 | C14 | Lock liên máy | clone A `request --resource staging-deploy`, clone B `request` | PASS logic (self-test case 4: lockHolder xuyên clone); LIVE CHƯA CHẠY — tránh làm bẩn registry dùng chung bằng lock thử |
-| C15 | Fallback CI hết quota | `node scripts/coord-ci-local.cjs --self-test` + `--fast` | PASS — self-test 7/7; `--fast` exit 0: 12 PASS / 0 FAIL / 3 CHUA-CHAY (build/type-check/test skip theo `--fast`, full chỉ trên VPS §12) |
+| C15 | Fallback CI hết quota | `node scripts/coord-ci-local.cjs --self-test` + `--fast` | HỖN HỢP (trung thực) — self-test 7/7 PASS; `--fast` 11-12 PASS + 3 CHUA-CHAY, exit 1 do `experiment-env` FALSE POSITIVE trên `.opencode/coord.json:15-17` (deny-list JSON bị đọc nhầm thành lệnh docker — xem PLAN §2; pre-push-gate không chứa gate này nên push không bị chặn; chuyển coordinator miễn `.opencode/coord.json`) |
 | C16 | Tự động hoá AGENTS.md | đọc `AGENTS.md` + root `package.json` | CHƯA ĐẠT (chuyển coordinator) — root `package.json` đủ 12 scripts + `.opencode/coord.json` đủ 4 bước; `AGENTS.md` KHÔNG sửa trong slice (deny-list + Q-01 7 nguồn) |
 
 ## Self-tests (lệnh + exit)
