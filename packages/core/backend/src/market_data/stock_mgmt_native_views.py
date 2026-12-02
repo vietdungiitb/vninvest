@@ -24,7 +24,6 @@ from django.db.models import Q
 from market_data.pricing import (
     DAILY_PRICE_VALUE_FIELDS,
     effective_close,
-    effective_ohlc,
     pilot_adjusted_enabled,
 )
 from django.utils import timezone
@@ -402,7 +401,7 @@ def _to_float(value):
 _BULK_TECHNICALS_CACHE_TTL_S = 300
 # Slice bỏ key close: payload technicals đổi từ `close` sang `adj_close` —
 # bump version để không trả lại entry cache cũ (rsi=None) từ contract trước.
-_BULK_TECHNICALS_CACHE_VERSION = 'v3'
+_BULK_TECHNICALS_CACHE_VERSION = 'v4'
 
 
 def _bulk_technicals_cache_key(symbols, day):
@@ -1016,6 +1015,29 @@ def _display_adj_close(row):
         return None
     return _adj_close_of(row)
 
+def _display_ohlc(row):
+    """O/H/L cùng basis với `adj_close` (SSOT).
+
+    Chỉ scale khi dòng khai báo O/H/L còn ở basis raw (adj_factor != 1).
+    Dòng provider đã adjusted (factor=1) và dòng không có factor ⇒ giữ nguyên,
+    không scale lần 2 (đúng mô hình Owner: giá đã điều chỉnh tại nguồn).
+    """
+    if isinstance(row, Mapping):
+        o = row.get('open'); h = row.get('high'); l = row.get('low')
+        factor = row.get('adj_factor')
+    else:
+        o = getattr(row, 'open', None); h = getattr(row, 'high', None)
+        l = getattr(row, 'low', None); factor = getattr(row, 'adj_factor', None)
+    f = _to_float(factor)
+    if f is not None and f != 1.0:
+        of = _to_float(o); hf = _to_float(h); lf = _to_float(l)
+        return (
+            of * f if of is not None else None,
+            hf * f if hf is not None else None,
+            lf * f if lf is not None else None,
+        )
+    return _to_float(o), _to_float(h), _to_float(l)
+
 
 def _serialize_price_point(point_dt, open_price, high_price, low_price, close_price, volume,
                            adj_close=None, adj_factor=None, price_source=None, raw_close=None):
@@ -1031,10 +1053,8 @@ def _serialize_price_point(point_dt, open_price, high_price, low_price, close_pr
         'low': _to_float(low_price),
         'adj_close': _to_float(close_price),
         'volume': _to_float(volume),
-        # M5a: field điều chỉnh để FE scale O/H/L/C theo adj_factor.
-        # Intraday không có các field này ⇒ None (FE fallback hành vi cũ).
-        'adj_factor': _to_float(adj_factor) if adj_factor is not None else None,
-        'raw_close': _to_float(raw_close) if raw_close is not None else None,
+        # S4: adj_factor/raw_close không còn trong payload — BE là chủ sở hữu
+        # duy nhất của basis (giá đã điều chỉnh tại nguồn). FE không scale lại.
         'price_source': price_source,
     }
     return point
@@ -1042,17 +1062,20 @@ def _serialize_price_point(point_dt, open_price, high_price, low_price, close_pr
 
 def _aggregate_daily_rows(rows, timeframe):
     if timeframe == 'D':
-        return [
-            _serialize_price_point(
-                datetime.combine(row.date, time.min), row.open, row.high, row.low,
-                _display_adj_close(row), row.volume,
+        out = []
+        for row in rows:
+            o, h, l = _display_ohlc(row)
+            if isinstance(row, Mapping):
+                price_source = row.get('price_source')
+            else:
+                price_source = getattr(row, 'price_source', None)
+            out.append(_serialize_price_point(
+                datetime.combine(row.date, time.min), o, h, l,
+                _display_adj_close(row), row.volume if not isinstance(row, Mapping) else row.get('volume'),
                 adj_close=_display_adj_close(row),
-                adj_factor=getattr(row, 'adj_factor', None),
-                price_source=getattr(row, 'price_source', None),
-                raw_close=getattr(row, 'raw_close', None),
-            )
-            for row in rows
-        ]
+                price_source=price_source,
+            ))
+        return out
 
     buckets = []
     current_bucket = None
@@ -1064,13 +1087,14 @@ def _aggregate_daily_rows(rows, timeframe):
         else:
             bucket_key = (row.date.year,)
 
+        _o, _h, _l = _display_ohlc(row)
         if current_bucket is None or current_bucket['key'] != bucket_key:
             current_bucket = {
                 'key': bucket_key,
                 'date': row.date,
-                'open': row.open,
-                'high': row.high,
-                'low': row.low,
+                'open': _o,
+                'high': _h,
+                'low': _l,
                 'price': _display_adj_close(row),
                 'volume': _to_int(row.volume) or 0,
                 # Reservation 5: mang field điều chỉnh từ phiên cuối bucket.
@@ -1082,9 +1106,10 @@ def _aggregate_daily_rows(rows, timeframe):
             buckets.append(current_bucket)
             continue
 
+        _o2, _h2, _l2 = _display_ohlc(row)
         current_bucket['date'] = row.date
-        current_bucket['high'] = max(current_bucket['high'], row.high)
-        current_bucket['low'] = min(current_bucket['low'], row.low)
+        current_bucket['high'] = max(current_bucket['high'], _h2)
+        current_bucket['low'] = min(current_bucket['low'], _l2)
         current_bucket['price'] = _display_adj_close(row)
         current_bucket['volume'] += _to_int(row.volume) or 0
         # Mỗi phiên mới là phiên cuối hiện tại ⇒ cập nhật field điều chỉnh.
@@ -1102,9 +1127,7 @@ def _aggregate_daily_rows(rows, timeframe):
             bucket['price'],
             bucket['volume'],
             adj_close=bucket['adj_close'],
-            adj_factor=bucket['adj_factor'],
             price_source=bucket['price_source'],
-            raw_close=bucket['raw_close'],
         )
         for bucket in buckets
     ]
@@ -1708,16 +1731,16 @@ class StockManagementTechnicalsView(APIView):
             symbol_history_desc = history_by_symbol.get(sym, [])
             latest_daily = symbol_history_desc[0] if symbol_history_desc else None
             previous_daily = symbol_history_desc[1] if len(symbol_history_desc) > 1 else None
-            symbol_points = [
-                {
-                    'open': row.get('open'),
-                    'high': row.get('high'),
-                    'low': row.get('low'),
+            symbol_points = []
+            for row in reversed(symbol_history_desc[:60]):
+                o, h, l = _display_ohlc(row)
+                symbol_points.append({
+                    'open': o,
+                    'high': h,
+                    'low': l,
                     'adj_close': _display_adj_close(row),
-                    'volume': row.get('volume'),
-                }
-                for row in reversed(symbol_history_desc[:60])
-            ]
+                    'volume': row.get('volume') if isinstance(row, Mapping) else getattr(row, 'volume', None),
+                })
             technical_payload = (
                 _compute_chart_technical_payload(symbol_points)
                 if symbol_points
@@ -4302,13 +4325,13 @@ def _bars_adjustment_metadata(bars, partial_dates):
         return {'adjusted': False, 'note': 'Chưa có hệ số điều chỉnh cho mã này.'}
     sources = {bar.get('price_source') for bar in bars}
     all_adjusted = all(
-        bar.get('adj_close') is not None and bar.get('adj_factor') is not None
+        bar.get('adj_close') is not None
         for bar in bars
     )
     if all_adjusted:
         return {'adjusted': True, 'note': None}
     if any(
-        bar.get('adj_close') is not None and bar.get('adj_factor') is not None
+        bar.get('adj_close') is not None
         for bar in bars
     ):
         return {
@@ -4320,18 +4343,16 @@ def _bars_adjustment_metadata(bars, partial_dates):
 
 def _ohlcv_bar_from_daily(row):
     dt = datetime.combine(row.date, time.min).replace(tzinfo=dt_timezone.utc)
+    o, h, l = _display_ohlc(row)
     bar = {
         'timestamp': _dt_to_unix_ms(dt),
-        'open': _to_float(row.open),
-        'high': _to_float(row.high),
-        'low': _to_float(row.low),
+        'open': _to_float(o),
+        'high': _to_float(h),
+        'low': _to_float(l),
         'adj_close': _to_float(_display_adj_close(row)),
         'volume': _to_int(row.volume) or 0,
     }
     bar['price_source'] = getattr(row, 'price_source', None)
-    if _has_adjustment(row):
-        # `adj_close` ở trên là SSOT (không fallback raw) — KHÔNG ghi đè.
-        bar['adj_factor'] = _to_float(row.adj_factor)
     return bar
 
 
@@ -4351,10 +4372,8 @@ def _aggregate_daily_to_ohlcv_bars(rows, timeframe, adjusted=False):
         adj = _display_adj_close(row)
         if adj is None:
             continue
-        eff = effective_ohlc(row, enabled=adjusted)
-        if eff is None:
-            continue
-        o, h, l, _ = (_to_float(v) for v in eff)
+        o, h, l = _display_ohlc(row)
+        o = _to_float(o); h = _to_float(h); l = _to_float(l)
         c = _to_float(adj)
         if any(v is None for v in (o, h, l, c)):
             continue
@@ -4393,10 +4412,7 @@ def _aggregate_daily_to_ohlcv_bars(rows, timeframe, adjusted=False):
             'volume': b['volume'],
         }
         bar['price_source'] = b['price_source']
-        if b['adj_close'] is not None and b['adj_factor'] is not None:
-            # b['adj_close'] là metadata nguồn; giá payload đã lấy từ b['price']
-            # (= effective_ohlc) — không ghi đè.
-            bar['adj_factor'] = _to_float(b['adj_factor'])
+        # S4: adj_factor không còn trong payload (BE chủ sở hữu basis).
         result.append(bar)
     return result
 

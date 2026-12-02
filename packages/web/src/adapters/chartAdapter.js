@@ -45,20 +45,13 @@ function mapToBar(p, i, adjusted = false, intraday = false) {
   // Không còn key `close` ở cả 2 nhánh — intraday đọc cùng p.adj_close.
   const close = Number(p.adj_close);
   if (!Number.isFinite(close) || close <= 0) return null;
-  // Factor từ adj_factor hoặc raw_close — KHÔNG suy từ key `close` (đã bỏ).
-  const stated = Number(p.adj_factor);
-  const raw = Number(p.raw_close);
-  const base = Number.isFinite(raw) && raw > 0 ? raw : NaN;
-  const derived = Number.isFinite(base) && base > 0 ? close / base : 1;
-  const factor = Number.isFinite(stated) && stated > 0 ? stated : derived;
-  // close lấy từ adj_close ⇒ O/H/L PHẢI cùng factor, kể cả khi flag off
-  // (nếu không, cùng một nến có open raw / close adjusted).
-  const scale = factor;
+  // S4: BE là chủ sở hữu duy nhất của basis — payload O/H/L đã ở basis adjusted.
+  // FE KHÔNG scale lại (tránh double-scale). Không đọc adj_factor/raw_close nữa.
   return {
     date,
-    open: Number(p.open ?? close) * scale,
-    high: Number(p.high ?? close) * scale,
-    low: Number(p.low ?? close) * scale,
+    open: Number(p.open ?? close),
+    high: Number(p.high ?? close),
+    low: Number(p.low ?? close),
     close,
     volume: Number(p.volume ?? 0),
     index: i,
@@ -72,7 +65,7 @@ export function parseBars(payload, state) {
   // Chỉ lọc theo adj_close khi payload THỰC SỰ mang metadata adjusted.
   // IntradayBar không có field này — nếu lọc sẽ làm chart 1m/5m/1H rỗng.
   const hasAdjMetadata = rawPoints.some(
-    (p) => p.adj_close != null || p.adj_factor != null || p.price_source != null,
+    (p) => p.adj_close != null || p.price_source != null,
   );
   const missingAdjusted = hasAdjMetadata
     && rawPoints.some((p) => !(Number.isFinite(Number(p.adj_close)) && Number(p.adj_close) > 0));
@@ -93,13 +86,7 @@ export function parseBars(payload, state) {
   let note;
   const visible = sorted;
   if (hasAdjMetadata && sorted.length > 0) {
-    const withFactor = sorted.filter(
-      (p) => p.adj_factor != null && Number(p.adj_factor) > 0,
-    );
     basis = 'adjusted';
-    if (withFactor.length < sorted.length) {
-      note = 'mixed_sources_partial_adjustment_basis';
-    }
   }
   // Basis do BE khai báo (SSOT) — FE không tự suy từ price_source nữa.
   if (payload?.price_basis) basis = payload.price_basis;

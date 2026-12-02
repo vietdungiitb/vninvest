@@ -26,8 +26,8 @@ describe('chartAdapter — adj_close là giá hệ thống', () => {
     const bars = parseBars({ points: rows, adjusted_display: false }, state);
     expect(bars).toHaveLength(2);
     expect(bars[0].close).toBe(17940);
-    // close lấy từ adj_close ⇒ O/H/L phải cùng factor, kể cả flag off
-    expect(bars[0].open).toBe(18044.9122804);
+    // S4: FE không scale; payload O/H/L đã ở basis adjusted (BE chủ sở hữu)
+    expect(bars[0].open).toBe(43000);
     expect(bars[1].close).toBe(17630);
     expect(state.priceBasis).toBe('adjusted'); // D-8: giá lấy adj_close ⇒ nhãn adjusted dù flag off
   });
@@ -37,9 +37,10 @@ describe('chartAdapter — adj_close là giá hệ thống', () => {
     const bars = parseBars({ points: rows, adjusted_display: true }, state);
     expect(bars).toHaveLength(2);
     expect(bars[0].close).toBeCloseTo(17940, 2);
-    expect(bars[0].open).toBeCloseTo(43000 * 0.4196491228, 2);
-    expect(bars[0].high).toBeCloseTo(43500 * 0.4196491228, 2);
-    expect(bars[0].low).toBeCloseTo(42000 * 0.4196491228, 2);
+    // S4: payload O/H/L đã ở basis adjusted, FE không scale
+    expect(bars[0].open).toBeCloseTo(43000, 2);
+    expect(bars[0].high).toBeCloseTo(43500, 2);
+    expect(bars[0].low).toBeCloseTo(42000, 2);
     expect(bars[1].close).toBeCloseTo(17630, 2);
     expect(state.priceBasis).toBe('adjusted');
     expect(state.basisNote).toBe('missing_adjusted'); // Option 2: dòng thiếu adj bị bỏ + nhãn
@@ -66,9 +67,8 @@ describe('chartAdapter — adj_close là giá hệ thống', () => {
     }, state);
     expect(bars).toHaveLength(1);
     expect(bars[0].close).toBe(50);
-    expect(bars[0].open).toBe(100); // không có raw_close/adj_factor ⇒ không scale
+    expect(bars[0].open).toBe(100); // S4: FE không scale
     expect(state.priceBasis).toBe('adjusted');
-    expect(state.basisNote).toBe('mixed_sources_partial_adjustment_basis');
   });
 
   it('Option 2: daily có raw_close nhưng thiếu adj_close → vẫn bỏ nến, không fallback p.close', () => {
@@ -97,7 +97,7 @@ describe('chartAdapter — adj_close là giá hệ thống', () => {
     }, state);
     expect(bars).toHaveLength(1);
     expect(bars[0].close).toBe(5595.35);
-    expect(bars[0].open).toBeCloseTo(5900 * 5595.35 / 6000, 2);
+    expect(bars[0].open).toBeCloseTo(5900, 2); // S4: FE không scale
   });
 
   it('intraday: payload chỉ có adj_close (từ bar.close) → render đúng giá', () => {

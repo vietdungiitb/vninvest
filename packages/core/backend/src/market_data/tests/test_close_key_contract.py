@@ -27,7 +27,10 @@ class CloseKeyContractTests(SimpleTestCase):
         point = self._point()
         self.assertNotIn('close', point)
         self.assertEqual(point['adj_close'], Decimal('17940'))
-        self.assertEqual(point['raw_close'], Decimal('42750'))
+        # S4: BE là chủ sở hữu basis — payload chỉ có 1 key giá (adj_close).
+        # FE không nhận adj_factor/raw_close nên không thể scale lại lần 2.
+        self.assertNotIn('adj_factor', point)
+        self.assertNotIn('raw_close', point)
 
     def test_adj_close_helper_supports_dict_rows(self):
         # history_rows là dict từ .values() — getattr trả None, phải dùng Mapping.

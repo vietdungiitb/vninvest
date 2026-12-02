@@ -129,7 +129,9 @@ def audit_rows(rows: Iterable[dict], min_coverage: Decimal | None = None) -> dic
         elif has_adj and factor is not None:
             if not (MIN_FACTOR <= factor <= MAX_FACTOR):
                 mark('factor_out_of_bounds')
-            if base_close is not None and base_close != 0:
+            if base_close is not None and base_close != 0 and factor != Decimal('1'):
+                # S1: dòng đã materialize (adj_factor=1) là basis đã đồng nhất —
+                # ratio adj/raw không còn là bất biến phải khớp factor.
                 if _diff_ratio(adj_close / base_close, factor) > TOLERANCE:
                     mark('factor_close_mismatch')
 
