@@ -1,3 +1,10 @@
+## Entry 753: price-adj-simplify — chot so lieu cuoi, 0 regression, cho push/PR (2026-12-02)
+
+- Tiep Entry 752. Full BE baseline `Ran 3904/59F/235E/7skip` vs full BE sau patch `Ran 3910/59F/235E/7skip`; tap FAIL/ERROR sort-diff **rong ca 2 chieu** (294/294); +6 test moi pass ⇒ **0 regression**. FE jest `7F/289P` (fail `authLoginSchema.js` pre-existing, file khong ton tai tai base).
+- Re-anchor xong 1.900 ma / 1.045.017 dong (4 shard); verify 20 ma thanh khoan 75.204 dong `planned=0` (khop provider 100%); bat bien toan DB 5.024/4.610.294 (0,11%) la du lieu goc provider hoac dong khong phu — khong bia gia. `factor_close_mismatch` bien mat.
+- Commit moi: `5c18aa971` (shard song song), `0353f480a` (docs chot so lieu + §2b trong PLAN). Chua push/PR: pre-push gate 7 FAIL tai worktree local (thieu node_modules/baseline, khong co Node/Python local); KHONG `--no-verify`. Container staging giu code patch + backup goc `/app/src/_price_adj_orig/`; deploy chuan sau merge PR.
+- Claim `price-adj-simplify` giu `in-progress` den khi PR merge theo quy trinh.
+
 ## Entry 752: price-adj-simplify — adj_close SSOT VCI/KBS, re-anchor truc tiep O/H/L/C, UAT staging VPS (2026-12-02)
 
 - Agent PM (thay Owner), worktree `D:/Mujoco Projects/wt/price-adj-simplify`, branch `feat/price-adj-simplify`, base `origin/dev @ 13c7b389d`; commit `b7dc16ef2` (S0-S5) + `4dd6ceef5` (cap nhat contract test S4 + re-anchor command). Khong push (pre-push gate 7 FAIL do thieu node_modules/baseline tai worktree).
