@@ -1,0 +1,48 @@
+{
+  "enabled": true,
+  "baseBranch": "dev",
+  "remoteBranch": "vnsc-claims",
+  "claimsDir": ".git/vnsc/claims",
+  "claimsDirNote": "Local mirror qua `git rev-parse --git-common-dir` (F-03), ket hop voi orphan branch `origin/vnsc-claims` (CAS lien may, khong commit docs/claims/*.json vao dev).",
+  "heartbeatMinutes": 15,
+  "heartbeatNote": "Guard chi xet claim in-progress + con han (heartbeat + ttlMinutes). Qua han = stale = khong chan ai (F-02).",
+  "denyList": [
+    "AGENTS.md",
+    "packages/web/package.json",
+    "pyproject.toml",
+    "requirements.txt",
+    "package-lock.json",
+    "docker-compose.yml",
+    "docker-compose.dev.yml",
+    "docker-compose.prod.yml",
+    ".env",
+    ".env.example",
+    "compose.dev.env",
+    "compose.prod.env",
+    "compose.saas-prod.env"
+  ],
+  "denyExemptions": [],
+  "denyListNote": "Mirror `.githooks/pre-commit` DENY + `docs/AGENT_PROTOCOL.md` §2 (13 entries). Root `package.json` KHONG nam trong deny (nhe, khong tranh chap) — scripts claim:/ci:local: dat o root. `packages/web/package.json` van deny.",
+  "resources": [
+    "staging-deploy"
+  ],
+  "ciLocal": {
+    "staticGates": [
+      { "name": "multi-agent", "args": ["packages/web/scripts/check-multi-agent.mjs"] },
+      { "name": "lessons", "args": ["scripts/check-lessons.mjs"] },
+      { "name": "eol", "args": ["scripts/normalize-eol.mjs"] },
+      { "name": "experiment-env", "args": ["scripts/check-experiment-env.mjs"] }
+    ],
+    "installGates": [
+      { "name": "build", "npmArgs": ["run", "build"] },
+      { "name": "type-check", "npmArgs": ["run", "type-check"] },
+      { "name": "test", "npmArgs": ["test"] }
+    ],
+    "installGatesNote": "`--fast` skip installGates (ghi CHUA-CHAY). Full gates nang (build/test BE-FE) CHI chay tren VPS staging (`docs/STAGING_VPS_RUNBOOK.md` §12, `docs/AGENT_PROTOCOL.md` §12) — CAM local Docker."
+  },
+  "vps": {
+    "host": "14.225.255.47",
+    "protectedPaths": ["/opt/vninvest"],
+    "note": "Guard client chi la tripwire (F-05, INSTALL.md §5). Bao ve that nam o phia server (user/quyen rieng, khong dung chung root). Staging runbook: docs/STAGING_VPS_RUNBOOK.md."
+  }
+}

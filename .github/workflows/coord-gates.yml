@@ -1,0 +1,44 @@
+# coord-gates.yml — CONG THAT cho merge (F-04, Tang 1.5 lien may)
+# Nguon su that lien may: orphan branch origin/vnsc-claims (CAS Git plumbing).
+# Dat file nay vao <repo>/.github/workflows/coord-gates.yml.
+#
+# Neu repo dung private GitHub Packages (@scope/*), them o top-level:
+#   permissions:
+#     contents: read
+#     packages: read
+# va o actions/setup-node@v4:
+#   registry-url: 'https://npm.pkg.github.com'
+#   scope: '@your-scope'
+# cung `env: { NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }} }` tren `npm ci`
+# (luu y: package thuoc repo khac can bat Manage Actions access -> Add repository).
+name: coord-gates
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+permissions:
+  contents: read
+jobs:
+  claims:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: fetch distributed claims registry (vnsc-claims)
+        run: git fetch origin refs/heads/vnsc-claims:refs/remotes/origin/vnsc-claims || echo "vnsc-claims not yet initialized"
+      - name: claim & local-ci self-tests
+        run: |
+          node scripts/coord-registry.cjs --self-test
+          node scripts/coord-claim.cjs --self-test
+          node scripts/coord-guard.cjs
+          node scripts/coord-ci-local.cjs --self-test
+      - name: no overlapping active remote claims
+        run: node scripts/coord-claim.cjs check --all --remote
+      - name: every PR commit covered by a remote claim
+        if: github.event_name == 'pull_request'
+        run: node scripts/coord-claim.cjs check --history --range "origin/${{ github.base_ref }}..HEAD" --remote
