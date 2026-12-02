@@ -112,6 +112,10 @@ fi
 # script => THAT (exit 2, install hong, phai sua).
 # Quy tac exit (`.githooks/pre-commit:63-65`): gate output phai capture vao bien
 # truoc, CẤM `node ... | sed` (exit cua pipeline la cua sed, luon 0).
+# B8-O1: hook chay voi cwd = repo root nhung `$ROOT` chua tung duoc dinh nghia
+# trong file nay (luon rong => dieu kien sai => gate chet im). Dinh nghia nhu
+# pre-merge-commit:7.
+ROOT="$(git rev-parse --show-toplevel)" || exit 0
 if [ -f "$ROOT/.opencode/coord.json" ]; then
   if [ ! -f "$ROOT/scripts/coord-claim.cjs" ]; then
     echo "[coord] CHAN: da adopt (.opencode/coord.json) nhung thieu scripts/coord-claim.cjs" >&2
