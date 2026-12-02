@@ -22,6 +22,17 @@ Owner chốt 2026-10-13. Mọi việc **"chạy thử / test / staging"** của 
 
 Mọi nhiệm vụ liên quan code (tính năng, sửa lỗi, refactor, test, PR, solo hay song song) chạy vòng kín 9 bước của skill [`workflow-dev-loop`](.opencode/skills/workflow-dev-loop/SKILL.md) — học từ `erp-dev-loop` của ERP-Edusuccess, hiệu chỉnh cho tooling vninvest (`docs/AGENT_PROTOCOL.md`, `docs/CLAIMS.md`, `project-lessons`, `check-multi-agent`, VPS staging). Gọi skill **trước dòng code đầu tiên**. Skill repo thắng skill global cùng tên; file repo (`AGENTS.md`, `AGENT_PROTOCOL.md`, `CLAIMS.md`) thắng skill khi xung đột.
 
+## Đồng bộ liên máy / liên tài khoản & Fallback CI (BẮT BUỘC)
+
+Nguồn sự thật claim & resource lock (`staging-deploy`): `.git/vnsc/claims` (local) + orphan branch `origin/vnsc-claims` (Git plumbing CAS; **CẤM** commit `docs/claims/*.json` mới vào nhánh chính). Registry legacy (`docs/CLAIMS.md` + `check-multi-agent`) vẫn hiệu lực song song. Mọi agent trên mọi máy/tài khoản PHẢI làm đúng 4 bước (scripts ở **root** `package.json`, baseBranch `dev`):
+
+1. **Sync trước khi chạm code:** `git fetch origin dev` + `npm run claim:sync` → tạo slice & worktree mới từ `origin/dev`: `npm run claim:new -- --slice <ID> --agent <tên> --files "<glob>" --worktree` (tự CAS lên `origin/vnsc-claims`, chặn overlap & giữ lock liên máy).
+2. **Chỉ làm việc trong worktree riêng:** commit từ checkout chính bị `pre-commit` chặn; `pre-push` tự fetch `origin/vnsc-claims` + kiểm overlap liên máy; file dùng chung (`denyList` trong `.opencode/coord.json`) cần coordinator.
+3. **Trước khi mở PR / khi CI hết quota:** chạy `npm run ci:local` (hoặc `npm run ci:local:fast` khi thiếu `node_modules`) — tự kiểm tra `HEAD` chứa `origin/dev`, `origin/vnsc-claims`, và các cổng chất lượng. `coord-gates.yml` hiện dormant (CI tắt billing) → cổng thật là pre-push + `ci:local`; heavy gates (build/test BE-FE) chỉ chạy trên VPS staging `14.225.255.47` (§12).
+4. **Sau merge:** `npm run claim:close -- --slice <ID>` (đồng bộ `"status": "done"` lên `origin/vnsc-claims`) + dọn worktree + xoá branch đã merge.
+
+- Kiểm tra claim trên origin: `git show origin/vnsc-claims:<ID>.json` (hoặc `npm run claim:sync`).
+
 ## Multi-agent (bắt buộc khi ≥ 2 agent cùng làm việc)
 
 **Đọc `docs/AGENT_PROTOCOL.md` trước khi sửa gì.** Quy trình đầy đủ ở §10.
