@@ -16,8 +16,9 @@
     "AGENTS.md"
   ],
   "startedAt": "2026-12-02T05:18:25.628Z",
-  "heartbeat": "2026-12-02T05:18:25.629Z",
+  "heartbeat": "2026-12-02T05:37:19.572Z",
   "ttlMinutes": 120,
-  "status": "in-progress",
-  "note": "Owner uy quyen C16 AGENTS.md (deny-list, session 2026-12-02). Solo verified."
+  "status": "done",
+  "note": "Owner uy quyen C16 AGENTS.md (deny-list, session 2026-12-02). Solo verified.",
+  "closedAt": "2026-12-02T05:37:19.572Z"
 }
