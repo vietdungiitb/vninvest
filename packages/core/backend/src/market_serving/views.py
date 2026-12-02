@@ -572,7 +572,7 @@ class SessionFactsCvdView(APIView):
         # S5 (O5 prior audit): cache key PHAI chua metric — neu khong ?metric=market
         # va ?metric=whale tra cung 1 payload. Bump v4 -> v5 de invalidate.
         cache_key = (
-            f'core:cvd_series:v6:{symbol}:{window}:{period}:{self._metric}:{self._anchor}:'
+            f'core:cvd_series:v7:{symbol}:{window}:{period}:{self._metric}:{self._anchor}:'
             f'{start_date.isoformat()}:{end_date.isoformat()}:{revision}'
         )
 
@@ -636,7 +636,18 @@ class SessionFactsCvdView(APIView):
             empty['_source'] = 'no-data'
             return Response(empty)
 
-        coverage_from = min(by_date.keys())
+        if self._metric == 'market':
+            tick_dates = [
+                d for d, b_list in by_date.items()
+                if any(b.get('cvd_source') != 'whale_fallback_only' for b in b_list)
+            ]
+            if tick_dates:
+                coverage_from = min(tick_dates)
+                by_date = {d: b_list for d, b_list in by_date.items() if d >= coverage_from}
+            else:
+                coverage_from = min(by_date.keys())
+        else:
+            coverage_from = min(by_date.keys())
 
         # DailyPrice có date nhưng không có whale bucket ⇒ chỉ fill từ coverage_from trở đi
         # (giữ nguyên Rule 15: không bịa dải 0 giả trước ngày đầu tiên có dữ liệu thật).
@@ -756,6 +767,8 @@ class SessionFactsCvdView(APIView):
                     ),
                     'trade_count': b['trade_count'] or None,
                     'cvd_source': b['cvd_source'],
+                    'coverage_ratio': float(b.get('coverage_ratio') or 0.0),
+                    'over_coverage_detected': bool(b.get('over_coverage_detected', False)),
                     'analytics_status': a['analytics_status'],
                     'absorption_signal': a['absorption_signal'],
                     'divergence_signal': a['divergence_signal'],

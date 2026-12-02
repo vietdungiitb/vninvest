@@ -1,3 +1,16 @@
+## Entry 761: cvd-be-final — DNSE boardId unit scaling, source precedence, BE-S3 history/analytics/whale price fallback, EOD 15:20 beat & CLAIMS gate fix (2026-12-02)
+
+- **Slice / Branch**: `cvd-be-final` / `feat/cvd-be-final` tu `origin/dev @ bad352ddc`.
+- **Root causes resolved**:
+  1. `vnbroker_adapter.fetch_intraday_tape_history`: `q.intraday()` goi `_parse_trades` lam mat `boardId`, dan den cong chung lot x10 (G1/T1/T3/T4/T6) va 1-share (G4) va PUT_THROUGH mang side SELL. Nay goi paginated `q._market.get_trades` (fallback `q.intraday`), scale `G4` x1 (`ODD_LOT`), `T1/T3/T4/T6` x10 (`PUT_THROUGH`, `side=unknown`), `G1`/default x10, giu SR-04 price guard 1 query.
+  2. `session_facts_engine`: `_load_intraday_tick_values` uu tien `dnse_system`/`dnse_user` hon `vnbroker_intraday` (tranh cong trung); `_aggregate_market_from_rows` loai `PUT_THROUGH`/`ODD_LOT` khoi `orderbook_shares` cho coverage theo `DailyPrice.volume` va chuyen `PUT_THROUGH` vao `auction_value`; 1D prior seed doc `whale_buy_value + whale_sell_value` thay vi `0.0`.
+  3. `data_ingest/tasks.py` + `intraday_bar_recompute.py`: floor hydrate `1000`; `backfill_intraday_tick_system` atomic purge `vnbroker_intraday` (va `dnse_system` khi `force=True`) chi khi fetch co ticks; `_synthesize_bars_from_db_ticks` + `recompute_bar_payloads_from_ticks` ap dung source precedence; them `reconcile_eod_full_tape_daily` + beat `reconcile-eod-full-tape-1520` (15:20 ICT T2-T6, `settings.py` + `queue_policy.py`).
+  4. `views.py` + `native_views.py`: `_get_cvd_history` cache v7, `metric=market` `coverage_from` = ngay dau tien co tick that (khong zero-fill dan dau), emit `coverage_ratio` + `over_coverage_detected` tung bar; `build_whale_buckets` fallback gia tu `IntradayTick` / prior `DailyPrice` khi thieu `DailyPrice`.
+  5. `docs/CLAIMS.md`: sua dong 2183 (`AGENTS.md` -> `AGENTS.md (released-coord)`) va dong cac row cu da merge (#719/#723) de `check-multi-agent.mjs` exit 0 khong can `--no-verify`.
+- **Tests & Gates (Postgres ephemeral `test_vninvest_core` tren staging container)**:
+  - Fail-before `test_cvd_be_s3_and_dnse_units`: RED (7 FAIL, 1 ERROR).
+  - Post-fix: 51/51 PASS across 10 test modules (`test_cvd_be_s3_and_dnse_units`, `test_cvd_be_s1_bucket_and_api`, `test_backfill_partial_tick_unlock`, `test_market_cvd_ssot`, `test_true_coverage`, `test_auction_isolation`, `test_cvd_analytics`, `test_cvd_candles`, `test_reconcile_beat_1730`, `service_ops.tests.test_beat_crontab_sync`); `manage.py check` 0 issues; `makemigrations --check --dry-run` No changes detected.
+  - Note `test_backfill_tasks`: 15/16 PASS, 1 pre-existing fail (`test_skip_when_data_already_exists` da bi superseded boi PR #719 AC-3 unlock `partial_tick`, ngoai scope file claim).
 ## Entry 760: coord-handoff — bo sung HANDOFF vao checklist ket thuc phien (2026-12-02)
 
 - Slice `coord-handoff` (agent `coord-handoff`, branch `feat/coord-handoff` tu `origin/dev 8ba35901d`): Owner uy quyen (tiep noi lam het). Nguyen nhan: §9 checklist (7 muc) khong yeu cau journal/handoff/don worktree/PR nen agent tick xong la dong phien thieu bang chung — trong khi §10.8 dinh nghia 4 viec bat buoc (journal/handoff/claim-close/don). Da kiem chung file:line (AGENT_PROTOCOL.md:239-247 vs :365-386; skill B9; docs/handoffs/ ton tai).

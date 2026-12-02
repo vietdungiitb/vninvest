@@ -587,6 +587,38 @@ def build_whale_buckets(symbol, window, from_dt=None, to_dt=None, min_value=_WHA
     except DatabaseError:
         pass
 
+    # BE-S3: live session fallback khi DailyPrice ngay hien tai chua EOD.
+    missing_dates = bucket_dates - set(price_map.keys())
+    if missing_dates:
+        try:
+            from market_data.models import IntradayTick
+            t_min = timezone.make_aware(datetime.combine(min(missing_dates), time.min))
+            t_max = timezone.make_aware(datetime.combine(max(missing_dates) + timedelta(days=1), time.min))
+            for tick in IntradayTick.objects.filter(
+                symbol=symbol, timestamp__gte=t_min, timestamp__lt=t_max,
+            ).values('timestamp', 'price').order_by('timestamp', 'pk'):
+                t_day = timezone.localtime(tick['timestamp']).date()
+                if t_day in missing_dates and tick.get('price'):
+                    price_map[t_day] = float(tick['price'])
+        except Exception:
+            pass
+        for row in rows:
+            ex = row.get('executed_at')
+            if ex is not None and row.get('price'):
+                ex_dt = timezone.make_aware(ex) if timezone.is_naive(ex) else ex
+                ex_day = timezone.localtime(ex_dt).date()
+                if ex_day in missing_dates and ex_day not in price_map:
+                    price_map[ex_day] = float(row['price'])
+        for d in sorted(bucket_dates - set(price_map.keys())):
+            try:
+                prev_dp = DailyPrice.objects.filter(symbol=symbol, date__lte=d).order_by('-date').first()
+                if prev_dp is not None:
+                    eff = effective_close(prev_dp)
+                    if eff is not None:
+                        price_map[d] = float(eff)
+            except Exception:
+                break
+
     ordered = sorted(buckets.items(), key=lambda kv: kv[0])
     result = []
     for key_dt, bucket in ordered:

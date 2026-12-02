@@ -203,7 +203,7 @@ def _compute_session_facts_from_rows(
                     symbol=symbol.upper(), window='1D', session_date__lt=session_date,
                 )
                 .order_by('-session_date')[:20]
-                .values('buy_volume', 'sell_volume')
+                .values('buy_volume', 'sell_volume', 'whale_buy_value', 'whale_sell_value')
             )
             for pb in reversed(prior):
                 bv = float(pb.get('buy_volume') or 0)
@@ -214,7 +214,9 @@ def _compute_session_facts_from_rows(
                 raw_strength = 0.6 * imbalance + 0.4 * math.log1p(tv / (baseline + _EPS))
                 raw_sample = raw_strength_history[-_BASELINE_WINDOW:] + [raw_strength]
                 midpoint = statistics.median(raw_sample)
-                whale_v = 0.0
+                whale_v = float(pb.get('whale_buy_value') or 0) + float(pb.get('whale_sell_value') or 0)
+                if whale_v <= 0:
+                    whale_v = tv
                 delta_v = bv - sv
                 whale_ratio = whale_v / (tv + _EPS)
                 dark_ratio = abs(delta_v) / (tv + _EPS)
@@ -439,6 +441,15 @@ def compute_session_facts(
     )
 
 
+_DNSE_TICK_SOURCES = frozenset({'dnse_system', 'dnse_user'})
+
+
+def _prefer_dnse_tick_rows(rows: list[dict]) -> list[dict]:
+    """Khi phien co full tape DNSE, uu tien tuyet doi va loai bo partial vnbroker_intraday tranh cong trung."""
+    dnse_rows = [r for r in rows if str(r.get('source') or '') in _DNSE_TICK_SOURCES]
+    return dnse_rows if dnse_rows else rows
+
+
 def _load_intraday_tick_values(symbol: str, session_date: date) -> list[dict]:
     """Doc 1 lan tat ca IntradayTick cua (symbol, session) — dung cho moi window."""
     from market_data.models import IntradayTick
@@ -446,11 +457,12 @@ def _load_intraday_tick_values(symbol: str, session_date: date) -> list[dict]:
     # SR-02: naive combine() sai khi TIME_ZONE='Asia/Ho_Chi_Minh', USE_TZ=True.
     start = dj_timezone.make_aware(datetime.combine(session_date, time.min))
     end = start + timedelta(days=1)
-    return list(
+    rows = list(
         IntradayTick.objects.filter(
             symbol=symbol.upper(), timestamp__gte=start, timestamp__lt=end,
-        ).values('pk', 'timestamp', 'price', 'volume', 'side', 'match_type').order_by('timestamp', 'pk')
+        ).values('pk', 'timestamp', 'price', 'volume', 'side', 'match_type', 'source').order_by('timestamp', 'pk')
     )
+    return _prefer_dnse_tick_rows(rows)
 
 
 def compute_coverage_ratio(tick_shares: int, daily_volume: int) -> float:
@@ -538,7 +550,7 @@ def _aggregate_market_from_rows(
         '_rel': 0, '_rel_high': 0, '_rel_low': 0,
     })
     total_buy = total_sell = total_auction = total_count = 0
-    buy_shares = sell_shares = all_shares = 0
+    buy_shares = sell_shares = orderbook_shares = 0
     for row in rows:
         shares = int(row.get('volume') or 0)
         price = Decimal(str(row['price']))
@@ -554,8 +566,13 @@ def _aggregate_market_from_rows(
             ts = ts.replace(tzinfo=timezone.utc)
         key = _floor_bucket(ts, bucket_minutes)
         side = str(row.get('side') or '').strip().upper()
-        all_shares += shares
-        if side in ('BUY', 'SELL'):
+        match_type = str(row.get('match_type') or '').strip().upper()
+        is_put_through = match_type == 'PUT_THROUGH'
+        is_odd_lot = match_type == 'ODD_LOT'
+        # DailyPrice.volume chi gom khop lo chan G1 (ATO + CONTINUOUS + ATC), khong gom PUT_THROUGH/ODD_LOT.
+        if not is_put_through and not is_odd_lot:
+            orderbook_shares += shares
+        if not is_put_through and side in ('BUY', 'SELL'):
             if side == 'BUY':
                 buy_shares += shares
             else:
@@ -570,7 +587,7 @@ def _aggregate_market_from_rows(
                 buckets[key]['whale_buy_value' if side == 'BUY' else 'whale_sell_value'] += value
             total_buy += value if side == 'BUY' else 0
             total_sell += value if side == 'SELL' else 0
-            # trade_count chi dem lệnh CONTINUOUS (aggressor) — auction khong phai CVD trade.
+            # trade_count chi dem lệnh CONTINUOUS (aggressor) — auction/PT khong phai CVD trade.
             buckets[key]['trade_count'] += 1
             total_count += 1
         else:
@@ -585,7 +602,7 @@ def _aggregate_market_from_rows(
         bucket['has_intrabar_excursion'] = True
 
     total = total_buy + total_sell + total_auction
-    raw_ratio = (float(all_shares) / float(daily_volume)) if daily_volume else 0.0
+    raw_ratio = (float(orderbook_shares) / float(daily_volume)) if daily_volume else 0.0
     if raw_ratio > 1.05:
         logger.warning('C1 coverage raw_ratio %.3f > 1.05 — kiem tra DailyPrice.volume', raw_ratio)
     return {
@@ -597,8 +614,8 @@ def _aggregate_market_from_rows(
         'trade_count': total_count,
         'whale_buy_value': sum(b['whale_buy_value'] for b in buckets.values()),
         'whale_sell_value': sum(b['whale_sell_value'] for b in buckets.values()),
-        'cvd_source': classify_cvd_source(all_shares, daily_volume or 0),
-        'coverage_ratio': compute_coverage_ratio(all_shares, daily_volume or 0),
+        'cvd_source': classify_cvd_source(orderbook_shares, daily_volume or 0),
+        'coverage_ratio': compute_coverage_ratio(orderbook_shares, daily_volume or 0),
         'over_coverage_detected': raw_ratio > 1.05,
         'buckets': dict(buckets),
     }

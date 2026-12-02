@@ -167,6 +167,8 @@ QUEUE_DOMAIN_MATRIX = {
             'pre5y-history-backfill-weekly',
             # DNSE intraday tape 90-ngày — Sun 01:00 ICT orchestrator
             'dnse-quarterly-backfill-intraday',
+            # BE-02: EOD full-tape reconcile at 15:20 ICT weekdays
+            'reconcile-eod-full-tape-1520',
         ),
     },
     'manual_operations': {

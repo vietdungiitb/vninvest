@@ -1073,8 +1073,87 @@ def fetch_intraday_tape(symbol: str, page_size: int = 50, bypass_cache: bool = F
 # Tuyệt đối cấm import DNSEQuote từ bất kỳ nơi nào khác ngoài hàm này.
 # ---------------------------------------------------------------------------
 
-_DNSE_SIDE_BUY = frozenset({'bu', 'b', 'buy', '+'})
-_DNSE_SIDE_SELL = frozenset({'sd', 's', 'sell', '-'})
+_DNSE_SIDE_BUY = frozenset({'bu', 'b', 'buy', '+', 'side_buy'})
+_DNSE_SIDE_SELL = frozenset({'sd', 's', 'sell', '-', 'side_sell'})
+_DNSE_PUT_THROUGH_BOARDS = frozenset({'T1', 'T3', 'T4', 'T6'})
+
+
+def _normalize_dnse_raw_side(raw_side: Any) -> str:
+    norm = str(raw_side or '').strip().lower()
+    if norm in _DNSE_SIDE_BUY:
+        return 'BUY'
+    if norm in _DNSE_SIDE_SELL:
+        return 'SELL'
+    return 'UNKNOWN'
+
+
+def _parse_dnse_trade_timestamp(ts_raw: Any):
+    if ts_raw is None:
+        return None
+    if isinstance(ts_raw, (int, float)) and not isinstance(ts_raw, bool):
+        if pd.isna(ts_raw):
+            return None
+        epoch = float(ts_raw)
+        if epoch > 1e12:
+            epoch /= 1000.0
+        from datetime import datetime as _dt
+        return _dt.fromtimestamp(epoch, tz=_dt_timezone.utc)
+    if pd.isna(ts_raw):
+        return None
+    ts = pd.Timestamp(ts_raw)
+    if pd.isna(ts):
+        return None
+    if ts.tzinfo is None:
+        return ts.to_pydatetime().replace(tzinfo=_VN_TZ).astimezone(_dt_timezone.utc)
+    return ts.to_pydatetime().astimezone(_dt_timezone.utc)
+
+
+def _extract_dnse_trade_records(body: Any) -> list[dict[str, Any]]:
+    if isinstance(body, list):
+        return [r for r in body if isinstance(r, dict)]
+    if isinstance(body, dict):
+        for key in ('trades', 'data', 'items'):
+            val = body.get(key)
+            if isinstance(val, list):
+                return [r for r in val if isinstance(r, dict)]
+    return []
+
+
+def _fetch_dnse_raw_trades(q: Any, symbol_upper: str, trade_date_str: str) -> list[dict[str, Any]] | None:
+    """Fetch paginated raw DNSE trades preserving boardId; return None if _market.get_trades unavailable."""
+    market = getattr(q, '_market', None)
+    get_trades = getattr(market, 'get_trades', None)
+    if not callable(get_trades):
+        return None
+    from vnbroker.explorer.dnse.quote import _to_vn_day_bounds
+
+    from_ts, to_ts = _to_vn_day_bounds(trade_date_str)
+    all_records: list[dict[str, Any]] = []
+    next_token: str | None = None
+    seen_tokens: set[str] = set()
+    for _ in range(500):
+        _, body = get_trades(
+            symbol=symbol_upper,
+            from_date=from_ts,
+            to_date=to_ts,
+            limit=1000,
+            order='asc',
+            next_page_token=next_token,
+        )
+        if body is None:
+            break
+        records = _extract_dnse_trade_records(body)
+        if not records:
+            break
+        all_records.extend(records)
+        if not isinstance(body, dict):
+            break
+        token = body.get('nextPageToken') or body.get('next_page_token')
+        if not token or str(token) in seen_tokens:
+            break
+        seen_tokens.add(str(token))
+        next_token = str(token)
+    return all_records
 
 
 def fetch_intraday_tape_history(
@@ -1123,14 +1202,29 @@ def fetch_intraday_tape_history(
         _watcher = _RateLimitWatcher()
         _vnbroker_log = logging.getLogger('vnbroker')
         _vnbroker_log.addHandler(_watcher)
+        raw_records: list[dict[str, Any]] | None = None
+        df = None
         try:
-            df = q.intraday(date=trade_date_str, get_all=True, page_size=1000)
+            raw_records = _fetch_dnse_raw_trades(q, symbol_upper, trade_date_str)
+            if raw_records is None:
+                df = q.intraday(date=trade_date_str, get_all=True, page_size=1000)
+        except Exception as exc:
+            if type(exc).__name__ == 'RateLimitError' or 'rate limit' in str(exc).lower():
+                raise DnseRateLimitError(f'DNSE rate limit exceeded: symbol={symbol_upper} date={trade_date_str}') from exc
+            raise
         finally:
             _vnbroker_log.removeHandler(_watcher)
         if _watcher.triggered:
             raise DnseRateLimitError(f'DNSE rate limit exceeded: symbol={symbol_upper} date={trade_date_str}')
 
-        if df is None or df.empty:
+        if raw_records is not None:
+            if not raw_records:
+                logger.info(
+                    'fetch_intraday_tape_history: no data — symbol=%s date=%s',
+                    symbol_upper, trade_date_str,
+                )
+                return []
+        elif df is None or df.empty:
             logger.info(
                 'fetch_intraday_tape_history: no data — symbol=%s date=%s',
                 symbol_upper, trade_date_str,
@@ -1150,44 +1244,59 @@ def fetch_intraday_tape_history(
         except Exception:
             _ref_close = None
 
+        from market_data.session_phase import normalize_tick_side, resolve_session_phase
+
         results: list[dict[str, Any]] = []
-        for _, row in df.iterrows():
-            ts_raw = row.get('time')
-            if ts_raw is None or pd.isna(ts_raw):
-                continue
-
-            # vnbroker `_parse_trades` (explorer/dnse/quote.py:238-243) đã
-            # chuyển Unix ts -> Asia/Ho_Chi_Minh rồi `tz_localize(None)`, nên
-            # `time` là **giờ VN naive**. Gán tzinfo=utc như trước đây ⇒ lệch
-            # đúng 7 giờ. Sửa: neo theo giờ VN rồi mới chuyển sang UTC.
-            # Timestamp số (Unix) không đi qua nhánh này — đã là UTC sẵn.
-            ts = pd.Timestamp(ts_raw)
-            if ts.tzinfo is None:
-                utc_ts = (
-                    ts.to_pydatetime()
-                    .replace(tzinfo=_VN_TZ)
-                    .astimezone(_dt_timezone.utc)
-                )
-            else:
-                utc_ts = ts.to_pydatetime().astimezone(_dt_timezone.utc)
-
-            from market_data.session_phase import normalize_tick_side, resolve_session_phase
-
-            raw_match = row.get('match_type')
-            side, _phase = normalize_tick_side(row.get('side'), utc_ts, raw_match)
-            price_val = float(row.get('price') or 0)
-            # AUD-01/NEW-01 SR-04: normalize thousand-VND unit to VND.
-            if _ref_close is not None and _ref_close >= 5000 and 0 < price_val < 1000 and (_ref_close / price_val) >= 100:
-                price_val = price_val * 1000
-            results.append({
-                'timestamp': utc_ts,
-                'price': price_val,
-                'volume': int(row.get('volume') or 0),
-                'side': side.lower(),
-                'match_type': raw_match or resolve_session_phase(utc_ts, raw_match),
-                'session_phase': resolve_session_phase(utc_ts, raw_match),
-                'source': source,
-            })
+        if raw_records is not None:
+            for rec in raw_records:
+                utc_ts = _parse_dnse_trade_timestamp(rec.get('time') or rec.get('tradingTime') or rec.get('t'))
+                if utc_ts is None:
+                    continue
+                board_id = str(rec.get('boardId') or rec.get('board_id') or '').strip().upper()
+                raw_qty = int(float(rec.get('matchQtty') or rec.get('volume') or rec.get('qty') or rec.get('q') or rec.get('v') or 0))
+                if board_id == 'G4':
+                    vol_val = raw_qty
+                    raw_match = 'ODD_LOT'
+                elif board_id in _DNSE_PUT_THROUGH_BOARDS:
+                    vol_val = raw_qty * 10
+                    raw_match = 'PUT_THROUGH'
+                else:
+                    vol_val = raw_qty * 10
+                    raw_match = rec.get('matchType') or rec.get('match_type')
+                raw_side = _normalize_dnse_raw_side(rec.get('side') or rec.get('s') or rec.get('bs'))
+                side, phase = normalize_tick_side(raw_side, utc_ts, raw_match)
+                price_val = float(rec.get('matchPrice') or rec.get('price') or rec.get('p') or 0)
+                if _ref_close is not None and _ref_close >= 5000 and 0 < price_val < 1000 and (_ref_close / price_val) >= 100:
+                    price_val = price_val * 1000
+                results.append({
+                    'timestamp': utc_ts,
+                    'price': price_val,
+                    'volume': vol_val,
+                    'side': side.lower(),
+                    'match_type': raw_match or phase,
+                    'session_phase': phase,
+                    'source': source,
+                })
+        else:
+            for _, row in df.iterrows():
+                utc_ts = _parse_dnse_trade_timestamp(row.get('time'))
+                if utc_ts is None:
+                    continue
+                raw_match = row.get('match_type')
+                raw_side = _normalize_dnse_raw_side(row.get('side'))
+                side, _phase = normalize_tick_side(raw_side, utc_ts, raw_match)
+                price_val = float(row.get('price') or 0)
+                if _ref_close is not None and _ref_close >= 5000 and 0 < price_val < 1000 and (_ref_close / price_val) >= 100:
+                    price_val = price_val * 1000
+                results.append({
+                    'timestamp': utc_ts,
+                    'price': price_val,
+                    'volume': int(row.get('volume') or 0),
+                    'side': side.lower(),
+                    'match_type': raw_match or _phase,
+                    'session_phase': _phase,
+                    'source': source,
+                })
 
         logger.info(
             'fetch_intraday_tape_history: symbol=%s date=%s ticks=%d source=%s',

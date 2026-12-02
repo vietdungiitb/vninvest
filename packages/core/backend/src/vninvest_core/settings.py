@@ -835,6 +835,13 @@ CELERY_BEAT_SCHEDULE = {
         'kwargs': {'days_back': 90, 'symbols_group': 'vn100_watchlist', '_scheduler_job_key': 'dnse-quarterly-backfill-intraday'},
         'options': {'queue': SCHEDULER_QUEUE_MAP.get('dnse-quarterly-backfill-intraday', 'enrichment_offhours')},
     },
+    # BE-02: EOD full-tape DNSE backfill/reconcile luc 15:20 ICT T2-T6.
+    'reconcile-eod-full-tape-1520': {
+        'task': 'data_ingest.tasks.reconcile_eod_full_tape_daily',
+        'schedule': crontab(hour=15, minute=20, day_of_week='1-5'),
+        'kwargs': {'days_back': 1, 'symbols_group': 'vn100_watchlist'},
+        'options': {'queue': SCHEDULER_QUEUE_MAP.get('reconcile-eod-full-tape-1520', 'enrichment_offhours')},
+    },
 
     # === Deep history bootstrap — weekly Sun 03:00 ICT (Sat 20:00 UTC) ===
     # Fills OHLCV coverage gaps for all active global registry symbols.
