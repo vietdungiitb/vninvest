@@ -1,3 +1,10 @@
+## Entry 759: coord-ship — plugin C5b/C8 live + env VPS + quyet dinh coordinator (2026-12-02)
+
+- Slice `coord-ship` (agent `coord-ship`, branch `feat/coord-ship` tu `origin/dev 8ba35901d`): dong phan con lai theo uy quyen Owner. Claim legacy + remote (denyExemptions bo — khong cham deny file nao). Solo verified: 0 active claim cham scope.
+- Plugin (template `global-plugin/server.js`, commit rieng tren repo vnsc-coord-template): wire `execute.before` vao guard that (log verdict deny-list/covered/unclaimed/fail-open, KHONG throw/mutate — V2 khong document co che deny); `permission.evaluate` deny hep (rm -rf + protected path + khong staging-deploy hold), con lai allow + log. Tu kiem chung: self-test 9/9 (fail-before 3 case do fixture, da sua) + live-fire tren `opencode run` fixture (`setup called`, `V2 HOOK FIRED`, `execute.before ... verdict=unclaimed`). Sua ten file `vnsc-coord.js` -> `server.js` (loader V2 chi nhan server/index — file cu 0 dong log), dang ky `plugins` trong global opencode.json, cai len may (byte-identical), INSTALL/README cap nhat.
+- Env VPS: symlink python, pip packages, deploy tools/opencode-global, venv dung spec (ket o lxml/xmlsec — chap nhan SKIP theo thiet ke gate). Full gate VPS cuoi: 35 PASS / 1 SKIP (openapi) / 0 FAIL. Control pristine dev FAIL y het 2 cong backend => doc lap voi diff.
+- C16 AGENTS.md: da merge (PR #713); section adapt vninvest-that, khong nhac slice:finish/coord:sweep (khong ton tai trong bo 5 script). Chi tiet: docs/evidence/coord-ship/DECISIONS_20261202.md.
+- Tiep: push tu VPS (hook xanh) -> PR -> merge --merge -> claim released + don worktree local/VPS + bundle/log. BE test = CHUA CHAY (khong runtime moi).
 ## Entry 758: PR #713 merged + PR #714 dong slice coord-finish (2026-12-02)
 
 - PR #713 (5 commit: claim, AGENTS.md C16, Entry 757, plan v4 + audit 5 vong) merged --merge vao dev (Owner uy quyen). Gates tai push: pre-push-gate 35 PASS / 1 SKIP / 0 FAIL tren VPS; check-multi-agent PASS ngoai tru claim uy quyen cua slice (LỖI duy nhat, co ly do).
