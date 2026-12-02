@@ -1,0 +1,43 @@
+# CHECKLIST nghiệm thu — cài vnsc-coord-template v2 vào vninvest (2026-12-02)
+
+Worktree: `D:/Mujoco Projects/wt/coord-adopt` · branch `feat/coord-adopt` · base `origin/dev = 13c7b389d`
+Claim legacy: `docs/CLAIMS.md` dòng coord-adopt (commit `bacd2b88b`) · Claim coord: `origin/vnsc-claims` (`b0f0446`, sync total=1 active=1)
+`CHƯA CHẠY` = hợp lệ khi kèm lý do. Cấm suy diễn PASS.
+
+| # | Cổng | Lệnh tái hiện | Kết quả |
+|---|---|---|---|
+| C1 | Plugin load | (per-machine) `Copy-Item vnsc-coord-template/global-plugin/vnsc-coord.js $env:USERPROFILE/.config/opencode/plugins/vnsc-coord/` rồi kiểm tra log `loading plugin ... vnsc-coord` | CHƯA CHẠY — bước thủ công per-machine, chưa làm trên máy này |
+| C2 | Hook V2 chạy thật | probe `VNSC_COORD_PROBE=1` + fixture `.opencode/coord.json` | CHƯA CHẠY — plugin chưa cài (hệ quả C1); hook file `.githooks/*` đã merge + `sh -n` syntax 0 |
+| C3 | Không config → im lặng | `git stash` coord.json rồi commit thử ở repo chưa adopt | CHƯA CHẠY — suy ra từ code (`[ -f ...coord.json ] \|\| exit 0` ở cả 3 hooks), chưa chạy probe live |
+| C4 | Trùng file xuyên worktree | `node scripts/coord-claim.cjs new --slice probe-overlap --agent probe --files 'scripts/coord-claim.cjs'` | PASS — CHẶN exit 1: `trung claim active: coord-adopt ... scripts/coord-claim.cjs >< scripts/coord-*.cjs` |
+| C5a | Write-time logic | `node scripts/coord-guard.cjs` | PASS 8/8 |
+| C5b | Write-time adapter live | plugin `execute.before` gọi `coord-guard` | CHƯA CHẠY — TODO trong plugin (`global-plugin/vnsc-coord.js:40-44`), đúng trung thực template |
+| C6 | Deny-list | probe `decideWrite` với denyList thật từ `.opencode/coord.json` | PASS logic — `AGENTS.md`→deny, `packages/web/package.json`→deny, root `package.json`→allow; live write-time = CHƯA CHẠY (như C5b); pre-commit legacy DENY vẫn chặn (`.githooks/pre-commit:21-58`) |
+| C7 | Merge gate | PR có claim active trùng file | CHƯA CHẠY full — `coord-gates.yml` đã copy nhưng **dormant** (Actions tắt billing, chỉ `secret-scan.yml` active); cổng thật = pre-push merged + `ci:local` (C7 partial PASS ở local) |
+| C8 | VPS slot (tripwire) | `ssh` khi không giữ lock | CHƯA CHẠY — chưa nối plugin adapter; lock thật dùng `staging:lock` (C14); bảo vệ thật ở server perms (F-05) |
+| C9 | Rollback | gỡ plugin + hooks | PASS logic — chưa cần chạy: rollback = `git worktree remove ... --force` + `git branch -D feat/coord-adopt` (+ `git push origin --delete vnsc-claims` nếu đã push) + xoá `.git/vnsc/claims`; `docs/claims/` local untracked KHÔNG commit vào dev |
+| C10 | Fetch + so SHA | `git fetch origin dev` → `git rev-parse HEAD` vs `origin/dev` | PASS — HEAD `bacd2b88b` (claim commit) chứa `origin/dev 13c7b389d` (ci-local: `up-to-date-origin-dev` PASS) |
+| C11 | Fix trong branch đích | `git merge-base --is-ancestor <SHA> origin/dev` | PASS (phương pháp) — mọi số trong checklist gắn commit `bacd2b88b`/`13c7b389d`; không cherry-pick/merge thừa |
+| C12 | Số liệu gắn commit | pass/fail + SHA + timestamp + lệnh | PASS — xem SUMMARY của `ci:local --fast` (`timestamp=... commit=bacd2b88b origin/dev=13c7b389d`) |
+| C13 | Chống race liên máy CAS | `node scripts/coord-claim.cjs --self-test` | PASS 7/7 (overlap 2 clone, CAS retry, diffFiles sau merge origin/dev) + live: `new`→ CAS tạo `origin/vnsc-claims b0f0446`, `sync` total=1 active=1 |
+| C14 | Lock liên máy | clone A `request --resource staging-deploy`, clone B `request` | PASS logic (self-test case 4: lockHolder xuyên clone); LIVE CHƯA CHẠY — tránh làm bẩn registry dùng chung bằng lock thử |
+| C15 | Fallback CI hết quota | `node scripts/coord-ci-local.cjs --self-test` + `--fast` | PASS — self-test 7/7; `--fast` exit 0: 12 PASS / 0 FAIL / 3 CHUA-CHAY (build/type-check/test skip theo `--fast`, full chỉ trên VPS §12) |
+| C16 | Tự động hoá AGENTS.md | đọc `AGENTS.md` + root `package.json` | CHƯA ĐẠT (chuyển coordinator) — root `package.json` đủ 12 scripts + `.opencode/coord.json` đủ 4 bước; `AGENTS.md` KHÔNG sửa trong slice (deny-list + Q-01 7 nguồn) |
+
+## Self-tests (lệnh + exit)
+
+- `node scripts/coord-registry.cjs --self-test` → PASS 23/23, exit 0
+- `node scripts/coord-claim.cjs --self-test` → PASS 7/7, exit 0
+- `node scripts/coord-guard.cjs` → PASS 8/8, exit 0
+- `node scripts/coord-ci-local.cjs --self-test` → PASS 7/7, exit 0
+- `node scripts/coord-claim.cjs count` → `{"total":0,"active":0}` (không có `docs/claims/*.json` legacy — vninvest dùng `docs/CLAIMS.md`)
+- `node scripts/coord-claim.cjs migrate` → no-op (không tạo dir shared)
+- `node packages/web/scripts/check-multi-agent.mjs` → exit 0 (0 lỗi/migration, warn stale pre-existing)
+- `node scripts/check-lessons.mjs` → exit 0 (60/60)
+- `node scripts/normalize-eol.mjs` → exit 0 sau `--fix` 3 file (pre-commit +20, pre-push +31, package.json +14 — L-T01, numstat khớp)
+- `sh -n` 3 hooks → 0/0/0
+
+## Cổng B7 sau mọi thay đổi (chạy lại trước khi bàn giao)
+
+- `git diff --numstat` khớp số dòng sửa sau mỗi lần ghi (L-T01) — đã kiểm: claim +1/-0; hooks +20/+31; package.json +14.
+- `git status --short` không có file ngoài SCOPE; `docs/claims/coord-adopt.json` untracked = live mirror, KHÔNG stage/commit vào dev.
