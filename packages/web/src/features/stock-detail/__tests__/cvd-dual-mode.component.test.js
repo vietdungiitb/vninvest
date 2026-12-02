@@ -61,7 +61,7 @@ describe("C4 chart source resolution", () => {
   it("1D + market uses Market CVD series, not darkMoneyData", () => {
     const r = resolveChartOrderFlowData({
       isDailyOrWeeklyChart: true, cvdMetric: "market", activeTimeframe: "1D",
-      marketCvdDaily: { cvd_series: [{ bucket_ts: "m" }], cvd_source: "partial_tick", coverage_ratio: 0.21 },
+      marketCvdData: { cvd_series: [{ bucket_ts: "m" }], cvd_source: "partial_tick", coverage_ratio: 0.21 },
       darkMoneyData: { cvd_series: [{ bucket_ts: "whale" }] },
       orderFlowData: { foo: 1 },
     });
@@ -73,7 +73,7 @@ describe("C4 chart source resolution", () => {
   it("1W + market stays on Whale CVD", () => {
     const r = resolveChartOrderFlowData({
       isDailyOrWeeklyChart: true, cvdMetric: "market", activeTimeframe: "W",
-      marketCvdDaily: { cvd_series: [{ bucket_ts: "m" }] },
+      marketCvdData: { cvd_series: [{ bucket_ts: "m" }] },
       darkMoneyData: { cvd_series: [{ bucket_ts: "whale" }] },
     });
     expect(r.source).toBe("whale_weekly");

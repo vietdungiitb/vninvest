@@ -79,9 +79,9 @@ export function useStockDetailPageModel({ env = DEFAULT_ENV, initialSymbol } = {
   });
   const [darkMoneyData, setDarkMoneyData] = useState(null);
   // C4: dual-mode Whale/Market + anchor (mac dinh whale theo Q-C4).
-  const [cvdMetric, setCvdMetric] = useState("whale");
+  const [cvdMetric, setCvdMetric] = useState("market"); // Q-1 LOCKED; rollout gate BE-S1+BE-S2 staging pass
   const [cvdAnchor, setCvdAnchor] = useState("none");
-  const [marketCvdDaily, setMarketCvdDaily] = useState(null);
+  const [marketCvdData, setMarketCvdDaily] = useState(null);
 
   const mountedRef = useRef(true);
   const realtimeTimeoutRef = useRef(null);
@@ -203,26 +203,36 @@ export function useStockDetailPageModel({ env = DEFAULT_ENV, initialSymbol } = {
     };
   }, [env, symbol, activeTimeframe, activePeriod]);
 
-  // C4: Market CVD (1D) — chi fetch khi user chon metric='market'.
-  // Khong de darkMoneyData (WhaleAlertCanonical) ghi de cvd_series cua Market CVD.
+    // WEB-S1/FE-06: Market CVD for intraday + 1D (not 1W). Poll 30s in VN trading hours.
   useEffect(() => {
     const tf = String(activeTimeframe || "").toLowerCase();
-    // C4/PLAN §151: khung 1W KHONG co Market CVD — giu Whale CVD, khong fetch/ghi de.
-    if (!symbol || cvdMetric !== "market" || tf === "w" || tf === "1w") {
-      setMarketCvdDaily(null);
+    const isWeekly = tf === "w" || tf === "1w";
+    if (!symbol || cvdMetric !== "market" || isWeekly) {
+      setMarketCvdData(null);
       return;
     }
+    const windowMap = { "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1h", "4h": "4h", "1d": "1D", "d": "1D" };
+    const mappedWindow = windowMap[tf] || "1D";
+    const period = activePeriod || (mappedWindow === "1D" || mappedWindow === "4h" ? "3M" : "1M");
     let active = true;
-    getAdapter(env)
-      .getSessionFactsCvd(symbol, {
-        window: "1D",
-        period: activePeriod || "3M",
-        metric: "market",
-        anchor: cvdAnchor,
-      })
-      .then((res) => { if (active) setMarketCvdDaily(res || null); })
-      .catch(() => { if (active) setMarketCvdDaily(null); });
-    return () => { active = false; };
+    const fetchOnce = () => {
+      getAdapter(env)
+        .getSessionFactsCvd(symbol, { window: mappedWindow, period, metric: "market", anchor: cvdAnchor })
+        .then((res) => { if (active) setMarketCvdData(res || null); })
+        .catch(() => { if (active) setMarketCvdData(null); });
+    };
+    fetchOnce();
+    const inTradingHours = () => {
+      const now = new Date();
+      const vn = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+      const day = vn.getUTCDay();
+      const mins = vn.getUTCHours() * 60 + vn.getUTCMinutes();
+      return day >= 1 && day <= 5 && mins >= 8 * 60 + 55 && mins <= 15 * 60 + 5;
+    };
+    const timer = setInterval(() => {
+      if (active && inTradingHours() && document.visibilityState === "visible") fetchOnce();
+    }, 30_000);
+    return () => { active = false; clearInterval(timer); };
   }, [env, symbol, cvdMetric, cvdAnchor, activePeriod, activeTimeframe]);
 
   // 2. Deferred Lane: AI Advisory and Whale Feed matching the currently selected session date.
@@ -556,7 +566,7 @@ export function useStockDetailPageModel({ env = DEFAULT_ENV, initialSymbol } = {
     setCvdMetric,
     cvdAnchor,
     setCvdAnchor,
-    marketCvdDaily,
+    marketCvdData,
     ...modelState,
   };
 }
