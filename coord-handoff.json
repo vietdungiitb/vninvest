@@ -15,8 +15,9 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-02T06:16:23.458Z",
-  "heartbeat": "2026-12-02T06:18:35.178Z",
+  "heartbeat": "2026-12-02T06:21:26.412Z",
   "ttlMinutes": 120,
-  "status": "in-progress",
-  "note": "Owner uy quyen. Solo verified."
+  "status": "done",
+  "note": "Owner uy quyen. Solo verified.",
+  "closedAt": "2026-12-02T06:21:26.411Z"
 }
