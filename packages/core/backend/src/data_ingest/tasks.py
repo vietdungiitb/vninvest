@@ -351,8 +351,8 @@ def _normalize_intraday_trade_row(symbol: str, trade: dict, ref_close: float | N
     except (ArithmeticError, TypeError, ValueError):
         return None
 
-    # AUD-01 SR-04 belt-and-suspenders: normalize thousand-VND unit to VND.
-    if ref_close is not None and ref_close >= 5000 and 0 < float(price) < 1000:
+    # AUD-01/NEW-01 SR-04 belt-and-suspenders: normalize thousand-VND unit to VND.
+    if ref_close is not None and ref_close >= 5000 and 0 < float(price) < 1000 and (ref_close / float(price)) >= 100:
         price = price * Decimal('1000')
 
     from market_data.session_phase import normalize_tick_side, resolve_session_phase
@@ -386,21 +386,34 @@ def _floor_intraday_bucket(timestamp: datetime, timeframe: str) -> datetime:
 
 def _build_intraday_bar_payloads(symbol: str, normalized_trades: list[dict], timeframes: tuple[str, ...] = _INTRADAY_BAR_TIMEFRAMES) -> dict[tuple[str, datetime], dict]:
     bars_by_key: dict[tuple[str, datetime], dict] = {}
-    # AUD-01: ref_close guard to reject mixed-unit 1000x corruption
+    # AUD-01/NEW-01: ref_close guard (SSOT effective_close, date-aware, ratio guard)
     ref_close = None
     try:
         from market_data.models import DailyPrice
-        _dp = DailyPrice.objects.filter(symbol=symbol).order_by("-date").values_list("close", flat=True).first()
+        from market_data.pricing import effective_close
+        _max_date = None
+        for _tr in normalized_trades:
+            _ts = _tr.get('timestamp')
+            if _ts is not None and hasattr(_ts, 'date'):
+                _dt = _ts.date()
+                if _max_date is None or _dt > _max_date:
+                    _max_date = _dt
+        _dp_qs = DailyPrice.objects.filter(symbol=symbol)
+        if _max_date:
+            _dp_qs = _dp_qs.filter(date__lte=_max_date)
+        _dp = _dp_qs.order_by("-date").first()
         if _dp is not None:
-            ref_close = float(_dp)
+            _ec = effective_close(_dp)
+            if _ec is not None:
+                ref_close = float(_ec)
     except Exception:
         ref_close = None
     for trade in sorted(normalized_trades, key=lambda row: row['timestamp']):
         trade_price = trade['price']
         trade_volume = trade['volume']
-        # AUD-01: skip clearly corrupted 1000x-down ticks (thousand-VND vs VND)
-        if ref_close is not None and ref_close >= 5000 and 0 < float(trade_price) < 1000:
-            trade_price = type(trade_price)(Decimal(str(trade_price)) * Decimal('1000')) if not isinstance(trade_price, Decimal) else trade_price * Decimal('1000')
+        # AUD-01/NEW-01: normalize clearly corrupted 1000x-down ticks (thousand-VND vs VND)
+        if ref_close is not None and ref_close >= 5000 and 0 < float(trade_price) < 1000 and (ref_close / float(trade_price)) >= 100:
+            trade_price = trade_price * Decimal('1000') if isinstance(trade_price, Decimal) else type(trade_price)(float(trade_price) * 1000)
         for timeframe in timeframes:
             bucket_ts = _floor_intraday_bucket(trade['timestamp'], timeframe)
             key = (timeframe, bucket_ts)
@@ -490,13 +503,33 @@ def _hydrate_intraday_symbols(
             if source and source not in sources:
                 sources.append(source)
 
-            # AUD-01: resolve ref_close for SR-04 1000x normalization
+            # AUD-01/NEW-01: resolve ref_close once (SSOT effective_close, date-aware) for SR-04
             ref_close = None
             try:
                 from market_data.models import DailyPrice
-                _dp = DailyPrice.objects.filter(symbol=symbol).order_by("-date").values_list("close", flat=True).first()
+                from market_data.pricing import effective_close
+                _max_date = None
+                for _tr in raw_trades:
+                    _tv = _tr.get('timestamp') or _tr.get('datetime') or _tr.get('time')
+                    if _tv is not None:
+                        try:
+                            _dt = _tv.date() if hasattr(_tv, 'date') and not isinstance(_tv, str) else None
+                            if _dt is None:
+                                from django.utils.dateparse import parse_datetime as _pd
+                                _pdt = _pd(str(_tv))
+                                _dt = _pdt.date() if _pdt else None
+                            if _dt and (_max_date is None or _dt > _max_date):
+                                _max_date = _dt
+                        except Exception:
+                            pass
+                _dp_qs = DailyPrice.objects.filter(symbol=symbol)
+                if _max_date:
+                    _dp_qs = _dp_qs.filter(date__lte=_max_date)
+                _dp = _dp_qs.order_by("-date").first()
                 if _dp is not None:
-                    ref_close = float(_dp)
+                    _ec = effective_close(_dp)
+                    if _ec is not None:
+                        ref_close = float(_ec)
             except Exception:
                 ref_close = None
 

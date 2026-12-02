@@ -1137,6 +1137,19 @@ def fetch_intraday_tape_history(
             )
             return []
 
+        # NEW-01/AUD-01: resolve ref_close once per symbol+date (no N+1), use SSOT effective_close.
+        _ref_close = None
+        try:
+            from market_data.models import DailyPrice
+            from market_data.pricing import effective_close
+            _dp = DailyPrice.objects.filter(symbol=symbol_upper, date__lte=trade_date_str).order_by('-date').first()
+            if _dp is not None:
+                _ec = effective_close(_dp)
+                if _ec is not None:
+                    _ref_close = float(_ec)
+        except Exception:
+            _ref_close = None
+
         results: list[dict[str, Any]] = []
         for _, row in df.iterrows():
             ts_raw = row.get('time')
@@ -1163,16 +1176,8 @@ def fetch_intraday_tape_history(
             raw_match = row.get('match_type')
             side, _phase = normalize_tick_side(row.get('side'), utc_ts, raw_match)
             price_val = float(row.get('price') or 0)
-            # AUD-01 SR-04: normalize thousand-VND unit to VND when ref_close known.
-            ref_close = None
-            try:
-                from market_data.models import DailyPrice
-                _dp = DailyPrice.objects.filter(symbol=symbol_upper).order_by('-date').values_list('close', flat=True).first()
-                if _dp is not None:
-                    ref_close = float(_dp)
-            except Exception:
-                ref_close = None
-            if ref_close is not None and ref_close >= 5000 and 0 < price_val < 1000:
+            # AUD-01/NEW-01 SR-04: normalize thousand-VND unit to VND.
+            if _ref_close is not None and _ref_close >= 5000 and 0 < price_val < 1000 and (_ref_close / price_val) >= 100:
                 price_val = price_val * 1000
             results.append({
                 'timestamp': utc_ts,
