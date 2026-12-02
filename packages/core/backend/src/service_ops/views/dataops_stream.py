@@ -32,7 +32,7 @@ from ..dataops_market_data import (
     build_market_data_observability_summary,
     build_market_data_queue_tier_snapshot,
 )
-from .base import SOCBaseView
+from .base import EventStreamRenderer, SOCBaseView, SSEStreamingHttpResponse
 from .signals_stream import SOCStreamThrottle, _sse_format
 
 logger = logging.getLogger(__name__)
@@ -78,6 +78,7 @@ class DataOpsStreamView(SOCBaseView):
     """GET /api/soc/dataops/stream/ — SSE realtime for Monitor tab."""
 
     throttle_classes = [SOCStreamThrottle]
+    renderer_classes = [EventStreamRenderer]
 
     def initial(self, request, *args, **kwargs):
         # C-01: EventSource không gửi được Authorization header → ưu tiên
@@ -165,7 +166,7 @@ class DataOpsStreamView(SOCBaseView):
                 except Exception:
                     break
 
-        resp = StreamingHttpResponse(event_stream(), content_type="text/event-stream")
+        resp = SSEStreamingHttpResponse(event_stream(), content_type="text/event-stream")
         resp["Cache-Control"] = "no-cache"
         resp["X-Accel-Buffering"] = "no"
         resp["Connection"] = "keep-alive"
