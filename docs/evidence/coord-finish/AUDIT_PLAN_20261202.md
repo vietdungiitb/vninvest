@@ -32,3 +32,10 @@ Claim `coord-finish` + branch `feat/coord-finish`; solo-verification trước `-
 AGENTS.md insert adapt từ snippet (bỏ `slice:finish`/`coord:sweep` không tồn tại);
 plugin cài máy này + verify load; env VPS: symlink python, pip packages, deploy tools,
 venv đúng spec (kẹt lxml/xmlsec — chấp nhận SKIP theo thiết kế gate).
+
+## Vòng 4 — NEED_REVISION (3 objection, auditor độc lập; đã sửa hết trước push)
+
+- **O1**: Entry 757 hứa ở plan nhưng chưa tồn tại trong diff (diff mới 4 file) — deny-list change không ledger = thiếu traceability. → ĐÃ SỬA: Entry 757 đã prepend vào ledger (commit riêng, trong diff push).
+- **O2**: plan mâu thuẫn 3-vs-4 ứng viên; bỏ sót safe04-pav/adminui-w17/staging-vps-proxy; thiếu log gate. → ĐÃ SỬA: §0.5 viết lại bằng parser y hệt gate (2 active: stock-slow-load sạch + coord-finish tự thân uy quyền) + trích files cell portfolio-p0 + fate từng legacy row + log gate thật (`check-multi-agent.mjs` exit 1 với ĐÚNG 1 lỗi deny là claim uy quyền của slice; 0 lỗi deny thứ hai).
+- **O3**: `docs/claims/coord-finish.json` untracked phải giữ nguyên khi push. → ĐÃ SỬA: guard `KHÔNG git add -A` ghi rõ trong B9 plan; VPS worktree không hề có docs/claims/ (bundle chỉ gồm tracked).
+- Verdict vòng 5 (final, sau sửa): CHỜ — xem mục Verdict vòng 5 bên dưới.

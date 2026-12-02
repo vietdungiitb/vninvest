@@ -20,13 +20,14 @@ MANDATORY CHECKLIST:
 - [ ] Mỗi sửa kèm lệnh tái hiện + SHA; gate nào không chạy được ghi CHƯA CHẠY
 - [ ] `git diff --numstat` sau mỗi lần ghi; EOL đúng blob; `--no-verify` chỉ cho commit AGENTS.md deny-list + lý do trong body
 
-## 0.5. Solo-verification bat buoc truoc --no-verify (tra loi O2)
+## 0.5. Solo-verification + bang chung khong claim nao khac cham AGENTS.md (tra loi O2 vong 2+3)
 
-Quy tac: ngoai le --no-verify chi dung khi SOLO, hoac Owner override co ghi nhan. Kiem tra luc B5:
-- Main tree: dirty nhung STALE (feat/broker-config-r1: 2 modified + 7 untracked tu phien broker-config, khong doi trong ca session nay) — khong phai agent dang chay.
-- origin/dev: chi dich chuyen boi merge cua chinh slice nay (#711, #712) — khong co push la tu agent khac.
-- Active claim cham AGENTS.md: 0 (quet 1045 dong CLAIMS.md: 3 ung vien in-progress — opencode-portfolio-p0 (in-progress 2026-10-05, STALE — files cell trích trước marker status: docs + backend views/serializers/signals/tests + TransactionsPage + field-contract test + mobile portfolioApi + CLAIMS.md + ledger, KHONG co AGENTS.md), opencode-supersede-stale-claims (LOAI — status that la superseded 2026-10-10, khong phai active), uiux-wave5-nav1 (row le format, note docs/script-only, KHONG co AGENTS.md), stock-slow-load (in-progress 2026-11-21, files market.js/tests/docs, KHONG co AGENTS.md) — ca 4 ung vien deu KHONG chua AGENTS.md trong files (opencode-supersede la superseded). Cong them bang chung doc lap: check-multi-agent.mjs kiem tra deny-list (AGENTS.md dau tien, :27-33) tren MOI row parse duoc, exit 0 tren worktree nay — khong row nao claim deny file).
-- Ket luan: effectively solo cho file AGENTS.md + Owner override ro rang (muc 0) => --no-verify cho commit AGENTS.md la hop le, voi ly do trong body + Entry 757 + bao cao nay.
+Quy tac: ngoai le --no-verify chi dung khi SOLO, hoac Owner override co ghi nhan. Phuong phap dem DUT NHAT: parser giong het gate (dong bat dau bang `|` + agent token; status = cell[4] phai khop chinh xac):
+
+- Active theo parser (2 dong): (1) `stock-slow-load` L2022 (in-progress 2026-11-21): files = market.js + test + docs/CLAIMS.md + ledger + evidence/PLAN — KHONG co AGENTS.md. (2) `coord-finish` (claim cua slice nay, Owner uy quyen + denyExemptions) — ngoai le co ghi nhan, KHONG phai xung dot.
+- Cac dong con lai tung duoc nghi ngo (kiem tra thu cong tung dong, khong tin grep mo): `opencode-portfolio-p0` L956 (in-progress 2026-10-06, STALE — PR da merge theo ghi nhan ai-r19): trich files cell that = docs + backend views/serializers/signals/tests + TransactionsPage + field-contract test + mobile portfolioApi + CLAIMS.md + ledger — KHONG co AGENTS.md. `opencode-supersede-stale-claims` L963: status that la `superseded` (2026-10-10) — LOAI, khong phai active. `adminui-w17/w17b/w17c` L1182-L1186 (5 dong, format le thieu cot files, prose ghi O5 XONG/docs-only): quet full text 5 dong — KHONG dong nao chua AGENTS.md. `staging-vps-proxy` L1221 (status `in-progress (PR #116)` — gate KHONG parse vi khac chuoi chinh xac) + L1228 `superseded` (PR #116 MERGED): files = compose.* + scripts/deploy-* + STAGING runbook — KHONG co AGENTS.md.
+- Bang chung doc lap tu gate (chay that tren worktree nay): `node packages/web/scripts/check-multi-agent.mjs` exit 1 voi DUNG 1 loi deny: `LOI (1): CLAIMS.md dong 2183: agent=coord-finish claim file AGENTS.md nam trong SHARED-FILE DENY LIST`. Khong co LOI deny thu 2 => khong claim nao khac cham deny file. Gate chan dung thiet ke; day chinh la ly do --no-verify co ly do trong body.
+- Ket luan: effectively solo cho file AGENTS.md + Owner override ro rang (muc 0) => --no-verify cho commit AGENTS.md la hop le.
 
 ## Scope (B5 claim)
 
@@ -39,7 +40,7 @@ KHÔNG sửa: `packages/web/package.json`, compose*, `.env*`, lockfiles, gate sc
 
 Vị trí: section `##` mới ngay sau `## Quy trình mặc định (workflow-dev-loop...)` (trước `## Multi-agent`).
 Nội dung vninvest-thật (khác template ở 3 điểm, đã đối chiếu code):
-- 4 bước với script THẬT đã cài ở root `package.json` (`claim:sync/new/close`, `ci:local[/fast]`, `staging:lock/unlock`); KHÔNG nhắc `slice:finish`/`coord:sweep` (không tồn tại trong root package.json:2-14 (nơi scripts claim:/ci:local: thật sự cài), L-V02).
+- 4 bước với script THẬT đã cài ở root `package.json` (`claim:sync/new/close`, `ci:local[/fast]`, `staging:lock/unlock`); KHÔNG nhắc `slice:finish`/`coord:sweep` (2 script này KHÔNG tồn tại; scripts thật nằm ở root package.json:2-14: claim:/ci:local:/staging:, L-V02).
 - `baseBranch` = `dev`; registry song song legacy (`docs/CLAIMS.md` vẫn hiệu lực).
 - `coord-gates.yml` dormant (CI tắt billing) → cổng thật = pre-push + `ci:local`; VPS staging `14.225.255.47` cho heavy gates (§12).
 Giới hạn: C16 chỉ xong ở mức "mọi agent mới đọc AGENTS.md là làm đúng"; plugin global (việc 2) mới là enforcement máy.
@@ -61,6 +62,6 @@ Kết quả xấu nhất chấp nhận được: giữ SKIP + bàn giao (push v�
 
 ## Bàn giao (sau B8 PASS)
 
-claim `done` → push từ VPS (hook xanh) → PR → merge `--merge` → claim `released` + Entry 757 →
+claim `done` → push từ VPS (hook xanh; TRUOC push verify `git status --short`: `?? docs/claims/` live mirror KHONG duoc stage — CAM `git add -A` mu; chi add file trong claim) → PR → merge `--merge` → claim `released` + Entry 757 →
 dọn worktree local + VPS + bundle/log. Rollback: revert commit AGENTS.md (deny-list) là đủ;
 plugin: xoá thư mục plugin; VPS: giữ nguyên (env improvements đã document).
