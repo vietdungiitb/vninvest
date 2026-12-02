@@ -57,4 +57,35 @@ if git diff --name-only origin/dev...HEAD 2>/dev/null | grep -q '^packages/core/
   fi
 fi
 
+# --- vnsc-coord (adopt): overlap lien may + history coverage. ---
+# Cong THAT khi CI tat billing (`.github/workflows/coord-gates.yml` dormant):
+# pre-push nay + `coord-ci-local` moi la bao ve merge (F-04).
+# Chua adopt (khong co .opencode/coord.json) => bo qua.
+if [ -f .opencode/coord.json ]; then
+  if [ ! -f scripts/coord-claim.cjs ]; then
+    echo "[coord] CHAN: da adopt nhung thieu scripts/coord-claim.cjs" >&2
+    exit 2
+  fi
+  coord_fail=0
+  node scripts/coord-claim.cjs check --all --remote || coord_fail=1
+  while read -r local_ref local_sha remote_ref remote_sha; do
+    [ -z "$local_sha" ] && continue
+    [ "$local_sha" = "0000000000000000000000000000000000000000" ] && continue
+    case "$remote_ref" in
+      refs/heads/vnsc-claims) continue ;;
+    esac
+    if [ "$remote_sha" = "0000000000000000000000000000000000000000" ] || [ -z "$remote_sha" ]; then
+      base="$(git rev-parse --verify origin/dev 2>/dev/null || git rev-parse --verify origin/main 2>/dev/null)" || continue
+      range="$base..$local_sha"
+    else
+      range="$remote_sha..$local_sha"
+    fi
+    node scripts/coord-claim.cjs check --range "$range" --all --remote || coord_fail=1
+  done
+  if [ "$coord_fail" -ne 0 ]; then
+    echo "[coord] CHAN: push chua file ngoai claim / trung claim remote." >&2
+    exit "$coord_fail"
+  fi
+fi
+
 exit 0
