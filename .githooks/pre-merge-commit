@@ -1,0 +1,14 @@
+#!/bin/sh
+# pre-merge-commit: phong thu chieu sau (F-04).
+# Merge tren GitHub server KHONG chay hook local bao gio => cong THAT nam o CI
+# (.github/workflows/coord-gates.yml). Hook nay chi chan merge local khi claim
+# con active trung file.
+set -e
+ROOT="$(git rev-parse --show-toplevel)" || exit 0
+[ -f "$ROOT/.opencode/coord.json" ] || exit 0
+if [ ! -f "$ROOT/scripts/coord-claim.cjs" ]; then
+  echo "[coord] CHAN: da adopt nhung thieu scripts/coord-claim.cjs" >&2
+  exit 2
+fi
+[ -n "$VNSC_SLICE" ] || { echo "[coord] merge local can VNSC_SLICE (CI la cong chinh cho PR)" >&2; exit 0; }
+exec node "$ROOT/scripts/coord-claim.cjs" check --all

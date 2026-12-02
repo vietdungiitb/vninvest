@@ -1,4 +1,18 @@
 {
+  "scripts": {
+    "claim:new": "node scripts/coord-claim.cjs new",
+    "claim:check": "node scripts/coord-claim.cjs check",
+    "claim:list": "node scripts/coord-claim.cjs list",
+    "claim:sync": "node scripts/coord-claim.cjs sync",
+    "claim:heartbeat": "node scripts/coord-claim.cjs heartbeat",
+    "claim:close": "node scripts/coord-claim.cjs close",
+    "claim:self-test": "node scripts/coord-claim.cjs --self-test",
+    "staging:lock": "node scripts/coord-claim.cjs request --resource staging-deploy",
+    "staging:unlock": "node scripts/coord-claim.cjs release --resource staging-deploy",
+    "ci:local": "node scripts/coord-ci-local.cjs",
+    "ci:local:fast": "node scripts/coord-ci-local.cjs --fast",
+    "ci:local:self-test": "node scripts/coord-ci-local.cjs --self-test"
+  },
   "dependencies": {
     "jsdom": "^29.1.1"
   },

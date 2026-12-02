@@ -123,6 +123,9 @@ const ALLOWED_SCRIPT_PATHS = [
   ".github/workflows/",
   ".github/workflows-disabled/",
   "docs/",
+  // vnsc-coord-adopt (Entry 755): file cau hinh khai bao (deny-list JSON), khong the
+  // thuc thi lenh docker — mien nhu `docs/`. Khong mien file .cjs/.sh thuc thi.
+  ".opencode/coord.json",
   "scripts/quality/",
   "packages/core/backend/Dockerfile",
   "packages/web/Dockerfile",
