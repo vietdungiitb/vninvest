@@ -1,6 +1,6 @@
 ---
 name: workflow-dev-loop
-description: Vong kin mac dinh cho moi nhiem vu code trong vninvest (tinh nang, sua loi, refactor, test, PR, solo hay multi-agent): do luong -> ke hoach -> audit doc lap -> dong thuan -> claim -> code TDD fail-before -> gates -> re-audit -> ban giao. Hoc tu erp-dev-loop cua ERP-Edusuccess, hieu chinh cho tooling vninvest (AGENT_PROTOCOL, CLAIMS, project-lessons, check-multi-agent, VPS staging). Goi skill nay truoc dong code dau tien.
+description: Vong kin mac dinh cho moi nhiem vu code trong vninvest (tinh nang, sua loi, refactor, test, PR, solo hay multi-agent): do luong -> ke hoach -> audit doc lap -> dong thuan -> claim -> code TDD fail-before -> gates -> re-audit -> ban giao. Hoc tu erp-dev-loop cua ERP-Edusuccess, hieu chinh cho tooling vninvest (AGENT_PROTOCOL, CLAIMS, project-lessons, check-multi-agent, VPS staging). Goi skill nay truoc dong code dau tien. Ho tro 2 che do: Solo (tu lam 9 buoc) va Coordinator (dieu phoi subagents: chia task, giam sat, thay the khi rate-limit, quyet dinh van de lon; KHONG truc tiep code/audit/lap plan chi tiet).
 ---
 
 # Workflow Dev Loop — Vòng Kín Mặc Định (vninvest)
@@ -9,9 +9,15 @@ description: Vong kin mac dinh cho moi nhiem vu code trong vninvest (tinh nang, 
 
 Học từ `erp-dev-loop` (ERP-Edusuccess): giữ khung 9 bước khép kín + 5 luật cứng; thay toàn bộ chi tiết ERP (S1–S7 frappe, `bench`, `gates/run-all.mjs`, `docs/lessons`, site Frappe) bằng tooling vninvest.
 
-## 0. Kích hoạt mặc định
+## 0. Kích hoạt mặc định + chọn chế độ (trước dòng code đầu tiên)
 
 Mọi nhiệm vụ liên quan mã nguồn (thêm tính năng, sửa lỗi, refactor, test, PR, solo hay song song) **bắt buộc chạy 9 bước dưới đây**. Gọi skill này **trước dòng code đầu tiên**.
+
+**Chọn chế độ:**
+- **Solo:** không có subagent rảnh, hoặc fix 1 file <15 phút. Tự chạy đủ 9 bước §1.
+- **Coordinator (mặc định khi có subagent rảnh):** chạy §4. Vòng 9 bước §1 vẫn là khung chuẩn, nhưng **mỗi bước do subagent thực thi**, coordinator chỉ điều phối + quyết định. Cấm coordinator dùng `edit`/`write`/`shell` để sửa source thay worker (ngoại lệ: coordination artifacts + đọc/phân tích media input ở §4.1).
+
+> **Nguyên tắc điều phối (Coordinator-first khi có subagent rảnh):** session chính đóng vai **Coordinator — KHÔNG trực tiếp code, KHÔNG audit chi tiết, KHÔNG lập plan chi tiết thay**. Mọi chuyên môn chi tiết giao hết cho subagents. Coordinator chỉ làm 4 việc: (1) chia kế hoạch thành workstreams không overlap, (2) viết brief + dispatch + giám sát, (3) thay thế khi rate-limit/stall/fail, (4) quyết định vấn đề lớn. Chi tiết xem §4.
 
 ```mermaid
 flowchart TD
@@ -100,6 +106,75 @@ Khi ≥ 2 agent song song: đọc thêm skill `multi-agent-workflow` + `docs/AGE
 
 > Viết skill mới → gọi `skill-creator`. Nạp bài học → `project-lessons` (B1, bắt buộc). Song song → `multi-agent-workflow`.
 
-## 4. Tiếp tục phiên sau
+## 4. Chế độ Coordinator — điều phối subagents (mặc định khi có subagent rảnh)
+
+> Áp dụng khi task tách được thành ≥2 workstreams hoặc cần chạy song song
+> (explore + plan + code + test + docs + E2E). Bỏ qua khi fix 1 file <15 phút → chạy Solo §1.
+> Section này định nghĩa **vai trò + vòng giám sát + thay thế** của coordinator. Xung đột
+> → `AGENTS.md` / `docs/CLAIMS.md` thắng, rồi tới section này.
+
+```mermaid
+flowchart TD
+  C1["Coordinator: tach plan thanh workstreams khong overlap"] --> C2["Viet brief + mo claim + cap worktree/branch"]
+  C2 --> C3["Dispatch song song qua subagent"]
+  C3 --> C4{"Giam sat: tien do + claim heartbeat + worktree"}
+  C4 -->|rate-limit/stall/fail| C5["Thay the subagent (giu worktree+claim, doi model)"]
+  C5 --> C3
+  C4 -->|verdict can doc lap| C6["Dieu auditor doc lap verify lai"]
+  C6 --> C4
+  C4 -->|du AC + gates xanh| C7["Quyet dinh lon: merge + dong claim + handoff"]
+```
+
+### 4.1. Vai trò + ranh giới cứng
+
+- **Coordinator KHÔNG làm:** trực tiếp `edit`/`write` source (`packages/web/src/**`, `packages/core/backend/src/**`, test, config), KHÔNG tự kết luận audit chi tiết (`PASS`/`AGREE`/`REJECT` hộ), KHÔNG viết plan chi tiết thay planner. Chuyên môn chi tiết giao hết cho subagents.
+- **Coordinator chỉ làm 4 việc:**
+  1. **Chia việc:** tách plan/slice thành workstreams, mỗi workstream có SCOPE globs **không overlap** + AC `Given/When/Then` đo được + test-cycle riêng.
+  2. **Phân bổ + giám sát:** viết brief, mở claim, cấp worktree/branch, dispatch qua subagent, theo dõi tiến độ tới khi đóng.
+  3. **Thay thế:** phát hiện rate-limit/stall/fail → giữ hiện trạng → dispatch agent mới (§4.4).
+  4. **Quyết định lớn:** scope, ưu tiên, xung đột interface, waiver `CHƯA CHẠY`, `blocker` → Owner, merge + push, đóng claim, handoff (§4.5).
+- **Ngoại lệ 1 — coordinator được chạm file:** coordination artifacts — `docs/CLAIMS.md`, `docs/CODE_CHANGE_AUDIT_LEDGER.md` (append Entry của mình), `docs/handoffs/`, `docs/PLAN_*.md`, `docs/evidence/<slice>/`, quản trị worktree/branch/merge. Mọi file source khác → bắt buộc qua worker subagent.
+- **Ngoại lệ 2 — media input (hình ảnh/audio/video/PDF scan mà subagent không tự đọc được):** coordinator TRỰC TIẾP đọc + phân tích thay worker, rồi chuyển kết quả dạng text vào brief. Quy trình: (1) tự `read` file media để trích xuất nội dung (mô tả hình, transcript, OCR, layout/UI state, số liệu nhìn thấy kèm `path` + mô tả vùng); (2) ghi kết quả vào brief workstream dưới dạng `MEDIA INPUT (coordinator trích): <mô tả trung thực, không suy diễn> + <cái gì CHƯA NHÌN RÕ>`; (3) worker chỉ được dùng bản text này, không tự bịa thêm chi tiết hình ảnh. Media do user đưa giữa chừng cũng vậy: coordinator đọc trước, rồi mới dispatch/forward tiếp. Đây là ngoại lệ DUY NHẤT coordinator được làm chuyên môn thay worker — ngoài media, mọi chuyên môn khác vẫn cấm.
+
+### 4.2. Chia việc + brief + dispatch
+
+- **Tách workstreams:** 1 workstream = 1 mục tiêu kiểm được độc lập (vd: explore codebase, lập plan slice, code feature A, fix build/type, E2E staging, audit độc lập, update docs). Mỗi workstream ghi: `goal (1 câu) | SCOPE globs (không overlap) | REQ → task → test | Interfaces (Produces/Consumes) | LIMIT (tối đa 3 vòng)`. File overlap → tách lại, không dispatch.
+- **Mở claim + worktree trước dispatch** (`docs/AGENT_PROTOCOL.md` §10): 1 claim/worker (`docs/CLAIMS.md` append cuối file, commit riêng) → 1 branch `feat/<tên-agent>` đúng ký tự (L-M02) → 1 worktree (`scripts/new-agent.ps1`, `scripts/agent-install-hooks.sh`) + DB riêng. Shared deny-list (`docs/AGENT_PROTOCOL.md` §2) → chỉ coordinator chạm, worker không chạm.
+- **Brief là hợp đồng, không phải gợi ý.** Mỗi lệnh subagent mang đủ: `goal + SCOPE + AC Given/When/Then + bước ordered (plan có citation path:line + Lessons áp dụng [...] theo §11 → verdict khác-agent → TDD fail-before→pass-after → gates + evidence docs/evidence/<slice>/ → claim done + ledger Entry) + yêu cầu báo cáo (commit sha + exit code từng gate + AC pass/fail từng dòng + CHƯA CHẠY kèm lý do)`. Thiếu AC đo được → không dispatch. Nếu workstream có media input (§4.1 Ngoại lệ 2), brief phải kèm khối `MEDIA INPUT (coordinator trích)` — worker dùng bản text này, cấm tự suy diễn thêm từ file media gốc.
+
+### 4.3. Giám sát phân bổ (coordinator loop)
+
+- Giữ **bảng task sống** trong phiên (không cần file riêng, ghi vào plan/ledger): `task | agent + model | worktree/branch | claim status | vòng (x/3) | trạng thái (queued/running/verdict-pending/done/blocked) | evidence`. Cập nhật mỗi khi nhận kết quả từ subagent.
+- **Không tin số báo cáo:** mọi số (pass/fail, coverage) phải do auditor độc lập verify lại bằng `read`/`grep` + citation `file:line` trên revision mới nhất. Output không có `file:line` = `CHƯA XÁC MINH`.
+- **Không poll:** subagents chạy background — coordinator làm việc khác trong lúc chờ, chỉ phản ứng khi child idle/fail.
+- **Phát hiện lệch sớm:** worker chạm ngoài SCOPE / commit từ checkout chính / `git add -A` / tự mở Wave ngoài plan / fake data → DỪNG worker đó ngay, thu hồi claim phần còn lại, giao lại từ checkpoint sạch.
+
+### 4.4. Thay thế subagent khi rate-limit (quy trình bắt buộc)
+
+- **Dấu hiệu:** subagent báo `rate-limit / 429 / quota / model overloaded / context exhausted`, hoặc worker stall (không heartbeat quá TTL claim), hoặc fail 3 vòng liên tiếp ở cùng 1 bước.
+- **Quy trình 5 bước (giữ hiện trạng, đổi người):**
+  1. **Giữ nguyên** worktree + branch + claim của worker cũ (KHÔNG xóa cây, KHÔNG đóng claim vội — claim stale làm worker mới không vào được; chỉ đóng khi task DONE theo §10.4). Ghi ledger note: task rate-limit ở bước, partial sha/file:line.
+  2. **Cô lập nguyên nhân:** rate-limit theo model → worker mới **đổi model khác** làm tiếp phần đọc/test, hoặc auditor khác cho verdict. Không giao lại cho đúng model vừa rate-limit trong cùng slice.
+  3. **Dispatch thay thế** bằng subagent mới với cùng brief + thêm `partial state` (commit sha cuối, file đã xong kèm `file:line`, test còn đỏ, worktree path để tiếp tục). Worker mới chạy lệnh đầu trong **đúng worktree cũ**: `git fetch origin dev` rồi verify claim `in-progress` trước khi sửa.
+  4. **Tối đa 3 lần thử/task** (tính cả worker đầu). Quá → ghi `blocker` + partial state, trả về Owner, không loop vô hạn để nặn xanh.
+  5. **Cập nhật bảng task:** worker cũ → `replaced (rate-limit)`, worker mới → `running`, giữ nguyên SCOPE để chống overlap khi worker cũ hồi phục muộn (kết quả cũ về sau bị bỏ).
+
+### 4.5. Quyết định lớn (coordinator-only) + cổng đóng
+
+- Coordinator giữ độc quyền: đổi SCOPE/non-goals, sắp xếp ưu tiên workstreams, chốt interface cross-workstream (Produces/Consumes), duyệt/từ chối waiver `CHƯA CHẠY` (ghi lý do), công nhận verdict (`PASS`/`AGREE` → cho code tiếp; `NEED_REVISION` → trả plan về planner, tối đa 3 vòng; `REJECT`/`blocker` → dừng + báo Owner), merge + push `origin/dev`, đóng claim, ghi handoff.
+- **Cổng ra mỗi workstream (worker phải nộp đủ):** TEST toàn Pass (+`CHƯA CHẠY` có lý do được coordinator duyệt) + re-audit độc lập **0 blocker + 0 major** trên revision mới nhất + evidence `docs/evidence/<slice>/` + `node packages/web/scripts/check-multi-agent.mjs` PASS. BE/FE test/build (nếu có) chỉ trên VPS staging (`14.225.255.47`, `docs/STAGING_VPS_RUNBOOK.md`), cấm local Docker. Thiếu → không merge.
+- **Cổng đóng phiên (§10.4 + §10.8, coordinator tự chạy, không giao worker):** `git fetch origin dev` → `dev == origin/dev` → claim `done` → push → `pwsh -File scripts/agent-pr.ps1` (merge-commit, không squash) → `docs/handoffs/HANDOFF_<YYYY-MM-DD>_<SLUG>.md` đủ 4 mục (§10.8) → `pwsh -File scripts/agent-cleanup.ps1 -Branch <b> -Execute` (gỡ junction trước khi xóa cây). Không xanh → phiên chưa đóng.
+
+### 4.6. Checklist nhanh cho coordinator (copy-paste mỗi slice)
+
+1. Plan đã tách workstreams không overlap + AC đo được chưa? (chưa → trả planner, không dispatch)
+2. Claim + worktree/branch đã mở trước dispatch chưa?
+3. Brief mỗi worker có đủ goal/SCOPE/AC/steps/report-format chưa?
+4. Verdict plan có phải từ agent khác (`PASS`/`AGREE`) trước khi cho code không?
+5. Worker rate-limit/stall → đã giữ worktree+claim, đổi model, dispatch thay thế (≤3 lần) chưa?
+6. Số liệu worker có được verify lại bằng `file:line` không?
+7. Merge có giữ merge-commit, không squash, `CHƯA CHẠY` nào cũng có waiver + claim `done` không?
+
+## 5. Tiếp tục phiên sau
 
 Đọc theo thứ tự: `AGENTS.md` → kế hoạch (`docs/PLAN_*.md`) → con trỏ tiến độ → tiếp tục đúng bước đã ghi, không suy diễn lại từ đầu.
