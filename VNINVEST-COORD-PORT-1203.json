@@ -13,6 +13,7 @@
   "startedAt": "2026-12-03T06:58:32.219Z",
   "heartbeat": "2026-12-03T06:58:32.220Z",
   "ttlMinutes": 120,
-  "status": "in-progress",
+  "status": "done",
+  "closedAt": "2026-12-03T07:35:00.000Z",
   "note": "Base origin/dev @ 56514e215. Port coordinator-mode + media-input tu widget, viet lai bang tooling vninvest. Scope 1 file skill + claim registry."
 }
