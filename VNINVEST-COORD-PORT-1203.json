@@ -1,0 +1,18 @@
+{
+  "slice": "VNINVEST-COORD-PORT-1203",
+  "agent": "VNINVEST-COORD-PORT-1203",
+  "branch": "feat/VNINVEST-COORD-PORT-1203",
+  "worktrees": {
+    "repo": "D:/Mujoco Projects/wt/coord-port-1203"
+  },
+  "files": [
+    ".opencode/skills/workflow-dev-loop/SKILL.md",
+    "docs/CLAIMS.md"
+  ],
+  "denyExemptions": [],
+  "startedAt": "2026-12-03T06:58:32.219Z",
+  "heartbeat": "2026-12-03T06:58:32.220Z",
+  "ttlMinutes": 120,
+  "status": "in-progress",
+  "note": "Base origin/dev @ 56514e215. Port coordinator-mode + media-input tu widget, viet lai bang tooling vninvest. Scope 1 file skill + claim registry."
+}
