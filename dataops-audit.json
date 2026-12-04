@@ -1,0 +1,20 @@
+{
+  "slice": "dataops-audit",
+  "agent": "dataops-audit",
+  "branch": "docs/dataops-audit",
+  "worktrees": {
+    "repo": "D:/Mujoco Projects/wt/dataops-audit"
+  },
+  "files": [
+    "docs/AUDIT_DATAOPS_TAB_20261204.md",
+    "docs/evidence/dataops-audit/*",
+    "docs/CLAIMS.md",
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md"
+  ],
+  "denyExemptions": [],
+  "startedAt": "2026-12-04T13:20:25.294Z",
+  "heartbeat": "2026-12-04T13:20:25.300Z",
+  "ttlMinutes": 480,
+  "status": "in-progress",
+  "note": "Audit toan dien tab DataOps, doc-only"
+}
