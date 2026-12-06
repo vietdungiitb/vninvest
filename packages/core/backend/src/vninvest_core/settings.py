@@ -676,6 +676,7 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'market_serving.materializers.materialize_session_facts',
         'schedule': 300.0,  # every 5 minutes
         'options': {'queue': SCHEDULER_QUEUE_MAP['materialize-session-facts-5m']},
+        'expire_seconds': 300,
     },
     # === Native SaaS realtime prefetch (replaces legacy portfolio prefetch) ===
     # Slice B (QueueRecovery): expire_seconds = per-message TTL (giây) mà beat_reconcile.py
@@ -895,6 +896,7 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'signal_intelligence.tasks.detect_and_store_global_whale_alerts',
         'schedule': 300.0,  # every 5 minutes
         'options': {'queue': SCHEDULER_QUEUE_MAP.get('detect_and_store_global_whale_alerts', 'analytics_heavy')},
+        'expire_seconds': 300,
     },
 
     # === Signal intelligence: order flow imbalance detection — every 5 minutes ===
@@ -902,6 +904,7 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'signal_intelligence.tasks.detect_order_flow',
         'schedule': 300.0,
         'options': {'queue': SCHEDULER_QUEUE_MAP.get('detect_order_flow', 'analytics_heavy')},
+        'expire_seconds': 300,
     },
 
     # === Signal intelligence: materialize whale feed → WhaleAlertCanonical + UnifiedAlert — every 5 min ===
@@ -910,6 +913,7 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'signal_intelligence.materializers.materialize_whale_feed_aggregate',
         'schedule': 300.0,
         'options': {'queue': SCHEDULER_QUEUE_MAP.get('detect_and_store_global_whale_alerts', 'analytics_heavy')},
+        'expire_seconds': 300,
     },
 
     # === Signal intelligence: materialize unified alerts (real) — every 2 minutes ===
@@ -919,6 +923,7 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'signal_intelligence.materializers.materialize_unified_alerts',
         'schedule': 120.0,  # every 2 minutes
         'options': {'queue': SCHEDULER_QUEUE_MAP.get('materialize-unified-alerts-signal-2m', 'analytics_heavy')},
+        'expire_seconds': 120,
     },
     # === Signal intelligence: materialize AI signal alerts — every 5 minutes ===
     'materialize-ai-signal-alerts-5m': {

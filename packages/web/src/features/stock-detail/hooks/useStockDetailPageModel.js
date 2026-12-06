@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createCoreApiAdapter } from "../../../adapters/coreApiAdapter.js";
+import { createCoreApiAdapter, defaultCoreApiAdapter } from "../../../adapters/coreApiAdapter.js";
 import { buildEffectiveOrderFlowData, normalizeWhaleFeedItem } from "../orderFlowFallback.js";
 import { useRealtimeFeedFromManager } from "../../../context/RealtimeContext.js";
 
@@ -7,11 +7,14 @@ const DEFAULT_ENV = {};
 const DEFAULT_ORDER_FLOW_WINDOW = "1h";
 
 // T2.1: singleton adapter — xóa 6 chỗ createCoreApiAdapter thủ công (F-15)
+// D-PERF-06: env không có getToken riêng thì dùng adapter mặc định để chung
+// transport cache (inflight/TTL) với useWhaleAnalyticsData & Header.
 let _cachedAdapter = null;
 let _cachedEnv = null;
 function getAdapter(env) {
+  if (!env?.getToken) return defaultCoreApiAdapter;
   if (_cachedAdapter && _cachedEnv === env) return _cachedAdapter;
-  _cachedAdapter = createCoreApiAdapter({ env, getToken: env?.getToken });
+  _cachedAdapter = createCoreApiAdapter({ env, getToken: env.getToken });
   _cachedEnv = env;
   return _cachedAdapter;
 }
@@ -170,7 +173,7 @@ export function useStockDetailPageModel({ env = DEFAULT_ENV, initialSymbol } = {
     }));
 
     loadBlocking();
-  }, [env, symbol, activeTimeframe, loadBlocking]);
+  }, [env, symbol, loadBlocking]);
 
   // 1b. Dark-money history for daily/weekly chart timeframes (whale markers + CVD series).
   useEffect(() => {

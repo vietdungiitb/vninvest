@@ -36,6 +36,15 @@ from rest_framework.response import Response
 from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
 
+try:
+    from market_serving.views import MarketDataThrottle
+except Exception:  # pragma: no cover
+    from rest_framework.throttling import UserRateThrottle
+
+    class MarketDataThrottle(UserRateThrottle):
+        scope = 'market_data'
+        rate = '120/min'
+
 from vninvest_core.api_envelope import envelope_response
 
 from .endpoint_safety import UnsafeEndpointError, assert_safe_outbound_url
@@ -2756,6 +2765,7 @@ class PortfolioAIAdvisoryCanonicalView(APIView):
 class PortfolioWhaleAnalyticsView(APIView):
     """GET /api/portfolio/whale/analytics/<symbol>/"""
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [MarketDataThrottle]
 
     @extend_schema(
         summary='Lấy snapshot whale analytics facts-first cho một symbol',
@@ -2874,6 +2884,24 @@ class PortfolioWhaleAnalyticsView(APIView):
                 limit = min(max(int(explicit_limit), 1), 2000)
             except (TypeError, ValueError):
                 limit = 200
+
+        # Cache snapshot (fail-open) keyed by user/tenant + params.
+        try:
+            from django.core.cache import cache as _portfolio_cache
+            _user_id = getattr(request.user, 'id', None)
+            _tenant = getattr(request, 'tenant', None)
+            _tenant_id = getattr(_tenant, 'public_id', None) or getattr(_tenant, 'id', None)
+            _cache_key = (
+                f'core:whale_analytics:v1:{_user_id}:{_tenant_id}:{symbol}:{timeframe}:'
+                f'{requested_trade_date or "latest"}:{limit}'
+            )
+            _cached = _portfolio_cache.get(_cache_key)
+            if _cached is not None:
+                from user_workspace.envelope import envelope
+                return envelope(_cached['data'], meta=_cached['meta'])
+        except Exception:
+            _cache_key = None
+            _cached = None
 
         facts = _get_materialized_session_facts(symbol, trade_date=requested_trade_date)
         latest_whale_session = (
@@ -3080,7 +3108,7 @@ class PortfolioWhaleAnalyticsView(APIView):
         elif reference_price in (None, 0):
             stale_reason = 'missing_reference_price'
 
-        return envelope({
+        _data = {
             'symbol': symbol,
             'trade_date': resolved_trade_date.isoformat(),
             'timeframe': timeframe,
@@ -3134,15 +3162,26 @@ class PortfolioWhaleAnalyticsView(APIView):
                 'session_summary_state': 'complete' if facts is not None else 'empty',
             },
             'whale_analytics': whale_analytics,
-        }, meta={
-            # B5: provenance đã có sẵn từ trước B5, chuyển lên `meta` của
-            # envelope thay vì để lại trong `data`. Nội dung **không đổi**, nên
-            # client đọc `meta.is_stale` ở top-level vẫn thấy đúng giá trị cũ.
+        }
+        _meta = {
             'data_state': 'snapshot',
             'degraded_mode': not has_flow_data,
             'is_stale': bool((facts is not None and facts.stale) or (snapshot_row is not None and snapshot_row.stale)),
             'stale_reason': stale_reason,
-        })
+        }
+        try:
+            if '_cache_key' in globals() or True:
+                pass
+        except Exception:
+            pass
+        try:
+            from django.core.cache import cache as _portfolio_cache2
+            if '_cache_key' in locals() and _cache_key is not None:
+                _portfolio_cache2.set(_cache_key, {'data': _data, 'meta': _meta}, timeout=15)
+        except Exception:
+            pass
+        from user_workspace.envelope import envelope
+        return envelope(_data, meta=_meta)
 
 
 class PortfolioWhaleBacktestStatsView(APIView):

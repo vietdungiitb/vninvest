@@ -5,6 +5,10 @@
  */
 
 export function createMarketClient({ coreGet, corePost }) {
+  // D-PERF-06: read-only market GETs opt into the transport TTL cache. Auth /
+  // portfolio / stateful GETs keep the default ttlMs=0.
+  const MARKET_READ_TTL_MS = 15_000;
+
   // S3 (Entry 513): dedupe concurrent identical bulk calls. Live 16:00:55Z ghi nhan
   // 50 symbols (= 1 chunk) ma 6 POST song song cung giay. Key giu thu tu, tinh SAU
   // normalize (audit O-S3-1/O-S3-2). Cleanup mirror `coreGet` (transport.js:468-473).
@@ -260,7 +264,7 @@ export function createMarketClient({ coreGet, corePost }) {
         interval: String(interval),
         period: String(period),
       }).toString();
-      return coreGet(`/stock-management/stocks/${encodeURIComponent(symbol.toUpperCase())}/dark-money-history/${query ? `?${query}` : ""}`);
+      return coreGet(`/stock-management/stocks/${encodeURIComponent(symbol.toUpperCase())}/dark-money-history/${query ? `?${query}` : ""}`, { ttlMs: MARKET_READ_TTL_MS });
     },
 
     /**
@@ -275,7 +279,8 @@ export function createMarketClient({ coreGet, corePost }) {
         Object.fromEntries(Object.entries(params).filter(([, v]) => v != null))
       ).toString();
       return coreGet(
-        `/stock-management/stocks/${encodeURIComponent(symbol.toUpperCase())}/order-flow/${query ? `?${query}` : ""}`
+        `/stock-management/stocks/${encodeURIComponent(symbol.toUpperCase())}/order-flow/${query ? `?${query}` : ""}`,
+        { ttlMs: MARKET_READ_TTL_MS },
       );
     },
 
@@ -294,7 +299,8 @@ export function createMarketClient({ coreGet, corePost }) {
       // (`core-route-manifest.json`: `/core/v1/session-facts/<str:symbol>/cvd/`);
       // thieu slash Django APPEND_SLASH tra 301, mat ~8.7s/request.
       return coreGet(
-        `/session-facts/${encodeURIComponent(symbol.toUpperCase())}/cvd/${query ? `?${query}` : ""}`
+        `/session-facts/${encodeURIComponent(symbol.toUpperCase())}/cvd/${query ? `?${query}` : ""}`,
+        { ttlMs: MARKET_READ_TTL_MS },
       ).catch((err) => {
         if (err && err.status === 404) return null;
         throw err;
@@ -397,7 +403,7 @@ export function createMarketClient({ coreGet, corePost }) {
         params.set("include_baseline", includeBaseline ? "1" : "0");
       }
       const query = params.toString();
-      return coreGet(`/workspace/whale-analytics/${encodeURIComponent(String(symbol).toUpperCase())}/${query ? `?${query}` : ""}`);
+      return coreGet(`/workspace/whale-analytics/${encodeURIComponent(String(symbol).toUpperCase())}/${query ? `?${query}` : ""}`, { ttlMs: MARKET_READ_TTL_MS });
     },
 
     /**
@@ -454,7 +460,7 @@ export function createMarketClient({ coreGet, corePost }) {
       const query = new URLSearchParams(
         Object.fromEntries(Object.entries(params).filter(([, v]) => v != null))
       ).toString();
-      return coreGet(`/realtime/whale-feed-aggregate/${encodeURIComponent(String(symbol).toUpperCase())}/${query ? `?${query}` : ""}`);
+      return coreGet(`/realtime/whale-feed-aggregate/${encodeURIComponent(String(symbol).toUpperCase())}/${query ? `?${query}` : ""}`, { ttlMs: MARKET_READ_TTL_MS });
     },
 
     /**

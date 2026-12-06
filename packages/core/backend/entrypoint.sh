@@ -30,13 +30,20 @@ fi
 
 case "${ROLE}" in
   api)
-    # S4 (Entry 514): 2 daphne - HTTP :8100 + WS :8101. Daphne don process doi event
-    # loop khi bulk tinh lam WS handshake reset -> nginx 502 (Entry 511). Cung ASGI app,
-    # channel layer Redis share nen groups van cross-process. dash khong co `wait -n`.
-    echo "[entrypoint] Starting daphne HTTP (port ${CORE_API_PORT:-8100}) + WS (port ${CORE_WS_PORT:-8101})..."
+    # D-PERF-01: HTTP :8100 via gunicorn WSGI (gthread) for parallel sync requests;
+    # Daphne chi giu :8101 cho WebSocket. Channel layer Redis van share groups.
+    echo "[entrypoint] Starting daphne WS (port ${CORE_WS_PORT:-8101})..."
     daphne --bind 0.0.0.0 --port "${CORE_WS_PORT:-8101}" vninvest_core.asgi:application &
     WS_PID=$!
-    daphne --bind 0.0.0.0 --port "${CORE_API_PORT:-8100}" vninvest_core.asgi:application &
+    echo "[entrypoint] Starting gunicorn HTTP (port ${CORE_API_PORT:-8100})..."
+    gunicorn vninvest_core.wsgi:application \
+      --bind "0.0.0.0:${CORE_API_PORT:-8100}" \
+      --worker-class gthread \
+      --workers "${CORE_GUNICORN_WORKERS:-2}" \
+      --threads "${CORE_GUNICORN_THREADS:-8}" \
+      --timeout "${CORE_GUNICORN_TIMEOUT:-120}" \
+      --graceful-timeout 20 \
+      --keep-alive 5 &
     API_PID=$!
     _term() { kill -TERM "$WS_PID" "$API_PID" 2>/dev/null; wait 2>/dev/null; exit 0; }
     trap _term TERM INT

@@ -618,6 +618,8 @@ export function PortfolioProvider({ children }) {
           return;
         }
 
+        // D-PERF-06: keep sequential. fetchPortfolios is tenant-scoped and
+        // needs the workspace id syncAuthState reconciles before this call.
         await withTimeout(
           fetchPortfolios(epoch),
           BOOTSTRAP_TIMEOUT_MS,

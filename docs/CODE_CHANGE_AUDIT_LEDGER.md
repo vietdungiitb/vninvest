@@ -1,3 +1,13 @@
+## Entry 762: re-audit OpenAPI CVD/whale realtime perf (D-PERF-01..07, T-01..T-11) (2026-12-06)
+
+- **Slice / Branch**: audit-only (khong commit) tren `D:\Mujoco Projects\vninvest-latest` @ `dev`.
+- **Scope**: 20 modified + 4 untracked; doi chieu handoff `docs/handoffs/HANDOFF_2026-12-06_OPENAPI_CVD_WHALE_REALTIME_PERF.md`; khong chay backend test, chay targeted vitest 4 file (28 PASS).
+- **Ket qua**: 1 P0, 7 P1, 10 P2. Chi tiet + `file:line`: `docs/AUDIT_OPENAPI_CVD_WHALE_REALTIME_PERF_REAUDIT_2026-12-06.md`.
+- **P0**: T-03 hoan toan thieu — `models.py:97-104` chi con 2 index cu; migrations chi 0001..0005, khong 0006/`AddIndexConcurrently`. Gate DB Plan khong the PASS.
+- **P1**: (1) feed bo `_WHALE_TICK_QUERY_CAP` + `data_quality='truncated'` (`native_views.py:540`), test `test_whale_cvd_full_tf.py:221-246` khong the pass; (2) bucket bo `'price'` khoi `.values()` nhung fallback van doc `row.get('price')` (`:640-642` vs `:712-718`); (3) bucket cache key chi theo `date()` (`:615-617`) trong khi filter datetime (`:630-635`); (4) feed thieu `data_as_of`/`freshness_seconds` (`:531-543` vs handoff:147); (5) freshness CVD tinh tu `bucket_ts` dau bucket (`views.py:817,1060`) -> 1D lech gio; (6) LocMem cache process-wide khong clear giua test (`settings.py:530-535`); (7) WhaleBubbleChart dung adapter rieng + `compact=1` vs page model `compact=0` (`WhaleBubbleChart.jsx:600-602,691-694` vs `useStockDetailPageModel.js:134-138`).
+- **P2**: feed cache key thieu alert_limit; bubble default 1h (behavior change); transport TTL path-only (cross-user 15s); materializer 200 alerts thieu `select_related`; rotation offset dung chung whale/order-flow; portfolio dead no-op; duplicate `return None`; middleware test thieu `flush_audit_events`; portainer core-worker khong consume `analytics_heavy` (docker-compose.core.yml:175-179 co concurrency=4); trailing-slash test jest-style ngoai vitest gate.
+- **Tiep**: fix P0 T-03 truoc, sau do P1 BE/FE; chay lai backend test tren Postgres rieng + staging E2E/load gate theo handoff §4.
+
 ## Entry 761: cvd-be-final — DNSE boardId unit scaling, source precedence, BE-S3 history/analytics/whale price fallback, EOD 15:20 beat & CLAIMS gate fix (2026-12-02)
 
 - **Slice / Branch**: `cvd-be-final` / `feat/cvd-be-final` tu `origin/dev @ bad352ddc`.

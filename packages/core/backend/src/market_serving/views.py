@@ -4,7 +4,7 @@ from datetime import datetime, time, timedelta, timezone as dt_timezone
 from django.core.cache import cache
 from django.db.models import Max
 from django.utils import timezone as dj_timezone
-from django.utils.dateparse import parse_date
+from django.utils.dateparse import parse_date, parse_datetime
 from drf_spectacular.openapi import OpenApiParameter, OpenApiTypes
 from drf_spectacular.utils import OpenApiExample, extend_schema
 from rest_framework import generics, permissions, status
@@ -23,6 +23,8 @@ from .serializers import SessionFactsSerializer, SymbolSnapshotSerializer
 
 _SNAPSHOT_TTL = 15   # seconds — SM-P2.4 cache TTL for market data
 _SESSION_FACTS_TTL = 30
+_CVD_META_TTL = 15   # T-07: (session_date, revision, summary) — cache hit = 0 DB query
+_CVD_META_PREFIX = 'core:cvd_meta:v1'
 
 
 def _snapshot_cache_key(symbol: str, session_date) -> str:
@@ -31,6 +33,31 @@ def _snapshot_cache_key(symbol: str, session_date) -> str:
 
 def _session_facts_cache_key(symbol: str, session_date) -> str:
     return f'core:session_facts:{symbol.upper()}:{session_date}'
+
+
+def _cvd_meta_cache_key(symbol: str, trade_date=None) -> str:
+    suffix = trade_date.isoformat() if trade_date is not None else 'latest'
+    return f'{_CVD_META_PREFIX}:{symbol.upper()}:{suffix}'
+
+
+def _freshness_fields(data_as_of):
+    """(ISO localtime, freshness_seconds) — (None, None) khi không có dữ liệu."""
+    if data_as_of is None:
+        return None, None
+    if isinstance(data_as_of, str):
+        data_as_of = parse_datetime(data_as_of)
+        if data_as_of is None:
+            return None, None
+    if data_as_of.tzinfo is None:
+        data_as_of = data_as_of.replace(tzinfo=dt_timezone.utc)
+    fresh = max(0, int((dj_timezone.now() - data_as_of).total_seconds()))
+    return dj_timezone.localtime(data_as_of).isoformat(), fresh
+
+
+def _with_freshness(payload: dict) -> dict:
+    """Tính lại freshness tại thời điểm serve (kể cả cache-hit) thay vì đóng băng TTL."""
+    data_as_of, freshness = _freshness_fields(payload.get('data_as_of'))
+    return {**payload, 'data_as_of': data_as_of, 'freshness_seconds': freshness}
 
 
 def _parse_trade_date_param(request):
@@ -79,13 +106,14 @@ def _get_materialized_session_facts(symbol: str, trade_date=None) -> SessionFact
     if trade_date is not None:
         return SessionFacts.objects.filter(symbol=normalized_symbol, session_date=trade_date).first()
 
-    today = dj_timezone.now().date()
-
-    today_facts = SessionFacts.objects.filter(symbol=normalized_symbol, session_date=today).first()
-    if today_facts is not None:
-        return today_facts
-
-    return SessionFacts.objects.filter(symbol=normalized_symbol).order_by('-session_date').first()
+    # T-07: 1 query duy nhất; localdate() (ICT) thay now().date() (UTC) — đúng phiên lúc 00:30 ICT.
+    today = dj_timezone.localdate()
+    return (
+        SessionFacts.objects
+        .filter(symbol=normalized_symbol, session_date__lte=today)
+        .order_by('-session_date', '-pk')
+        .first()
+    )
 
 
 def _delta_strength_pct_from_facts(obj: SessionFacts) -> float:
@@ -286,6 +314,8 @@ def _build_empty_cvd_payload(symbol: str, window: str, bucket_minutes: int, trad
         'data_quality': 'derived_from_whale_alerts',
         'revision': 0,
         'updated_at': None,
+        'data_as_of': None,
+        'freshness_seconds': None,
         'trade_count': None,
         'delta': 0,
         'coverage_from': None,
@@ -582,7 +612,7 @@ class SessionFactsCvdView(APIView):
             logger.warning('SessionFactsCvd history cache get failed: %s', e)
             cached = None
         if cached is not None:
-            return Response({**cached, '_source': 'cache-hit'})
+            return Response({**_with_freshness(cached), '_source': 'cache-hit'})
 
         rows = list(
             SessionFactsBucket.objects
@@ -784,6 +814,8 @@ class SessionFactsCvdView(APIView):
             'date_from': start_date.isoformat(),
             'date_to': end_date.isoformat(),
         }
+        _dao, _fresh = _freshness_fields(revision_dt)
+        data.update({'data_as_of': _dao, 'freshness_seconds': _fresh})
         try:
             cache.set(cache_key, data, timeout=_CVD_SERIES_CACHE_TTL)
         except Exception as e:
@@ -842,7 +874,37 @@ class SessionFactsCvdView(APIView):
             if period is not None:
                 return self._get_cvd_history(symbol, window, bucket_minutes, period, days)
 
-        facts = _get_materialized_session_facts(symbol, trade_date=requested_trade_date)
+        # T-07: metadata cache TTL 15s — meta hit + series hit = 0 DB query.
+        meta_key = _cvd_meta_cache_key(symbol, requested_trade_date)
+        facts = None
+        series_checked_revision = None
+        try:
+            meta = cache.get(meta_key)
+        except Exception as e:
+            logger.warning('SessionFactsCvd meta cache get failed: %s', e)
+            meta = None
+        meta_date = parse_date(str(meta['session_date'])) if isinstance(meta, dict) and meta.get('session_date') else None
+        try:
+            meta_revision = int(meta['revision']) if isinstance(meta, dict) and meta.get('revision') is not None else None
+        except (TypeError, ValueError):
+            meta_revision = None
+        if meta_date is not None and meta_revision is not None:
+            meta_cache_key = (
+                f'core:cvd_series:v4:{symbol}:{meta_date}:'
+                f'{bucket_minutes}:{self._metric}:{self._anchor}:{meta_revision}'
+            )
+            try:
+                cached = cache.get(meta_cache_key)
+            except Exception as e:
+                logger.warning('SessionFactsCvd cache get failed: %s', e)
+                cached = None
+            series_checked_revision = meta_revision
+            if cached is not None:
+                return Response({**_with_freshness(cached), '_source': 'cache-hit'})
+            facts = SessionFacts.objects.filter(symbol=symbol, session_date=meta_date).first()
+
+        if facts is None:
+            facts = _get_materialized_session_facts(symbol, trade_date=requested_trade_date)
         if facts is None:
             detail = (
                 f'Không có dữ liệu SessionFacts cho {symbol} ở phiên {requested_trade_date.isoformat()}.'
@@ -860,19 +922,32 @@ class SessionFactsCvdView(APIView):
         # REV.2.1: version the cache key with the materialization timestamp so a
         # recomputed SessionFacts can never be served with a stale series/revision.
         revision = int(facts.computed_at.timestamp())
+        try:
+            cache.set(meta_key, {
+                'session_date': facts.session_date.isoformat(),
+                'revision': revision,
+                'summary': {
+                    'cvd_normalized': facts.cvd_normalized,
+                    'whale_net_flow': facts.whale_net_flow,
+                },
+            }, timeout=_CVD_META_TTL)
+        except Exception as e:
+            logger.warning('SessionFactsCvd meta cache set failed: %s', e)
         cache_key = (
             f'core:cvd_series:v4:{symbol}:{facts.session_date}:'
             f'{bucket_minutes}:{self._metric}:{self._anchor}:{revision}'
         )
 
-        try:
-            cached = cache.get(cache_key)
-        except Exception as e:
-            logger.warning('SessionFactsCvd cache get failed: %s', e)
-            cached = None
+        cached = None
+        if series_checked_revision != revision:
+            try:
+                cached = cache.get(cache_key)
+            except Exception as e:
+                logger.warning('SessionFactsCvd cache get failed: %s', e)
+                cached = None
 
         if cached is not None:
-            return Response({**cached, '_source': 'cache-hit'})
+            return Response({**_with_freshness(cached), '_source': 'cache-hit'})
 
         bucket_rows = _get_materialized_session_fact_buckets(facts, window)
         if not bucket_rows:
@@ -982,6 +1057,8 @@ class SessionFactsCvdView(APIView):
             'cvd_series': _series,
             'bucket_count': len(bucket_rows),
         }
+        _dao, _fresh = _freshness_fields(facts.computed_at)
+        data.update({'data_as_of': _dao, 'freshness_seconds': _fresh})
 
         try:
             cache.set(cache_key, data, timeout=_CVD_SERIES_CACHE_TTL)

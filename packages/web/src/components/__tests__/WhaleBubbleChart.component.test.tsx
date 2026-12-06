@@ -94,11 +94,11 @@ function snapshot() {
   };
 }
 
-function renderChart(search: string) {
+function renderChart(search: string, props: Record<string, unknown> = {}) {
   return render(
     <MemoryRouter initialEntries={[`/${search}`]}>
       <SearchProbe />
-      <WhaleBubbleChart selectedSymbol="VCB" symbolOptions={["VCB"]} />
+      <WhaleBubbleChart selectedSymbol="VCB" symbolOptions={["VCB"]} {...props} />
     </MemoryRouter>,
   );
 }
@@ -181,5 +181,35 @@ describe("WAVE 10C / NAV-1 — WhaleBubbleChart wb_tab dong bo hai chieu voi URL
     renderChart("?wb_tab=signals");
     await waitForTabs();
     expect(screen.getByText(SIGNALS_BODY)).toBeTruthy();
+  });
+
+  // D-PERF-06: chart and page model must request the SAME order-flow window so
+  // the shared transport cache can dedupe them.
+  it("D-PERF-06 — order-flow signals fetched with window 1h", async () => {
+    renderChart("");
+
+    await waitFor(() => expect(h.getStockOrderFlow).toHaveBeenCalledWith("VCB", { window: "1h" }));
+  });
+
+  it("D-PERF-06 — orderFlowSignals prop passed: khong tu fetch signals", async () => {
+    renderChart("", {
+      orderFlowSignals: [
+        { id: 1, signal_type: "WHALE", created_at: "2026-12-06T09:00:00+07:00", strength: 5, confidence: 0.8 },
+      ],
+    });
+
+    await waitForTabs();
+    expect(h.getStockOrderFlow).not.toHaveBeenCalled();
+  });
+
+  it("D-PERF-06 — timeframe prop seed khung 1h cho snapshot", async () => {
+    renderChart("", { timeframe: "1h" });
+
+    await waitFor(() =>
+      expect(h.getWhaleAnalyticsSnapshot).toHaveBeenCalledWith(
+        "VCB",
+        expect.objectContaining({ timeframe: "1h" }),
+      ),
+    );
   });
 });

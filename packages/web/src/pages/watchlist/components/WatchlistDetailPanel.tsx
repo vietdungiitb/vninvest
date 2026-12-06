@@ -62,54 +62,63 @@ export function WatchlistDetailPanel() {
     setNewsData(null);
     setAdvisoryData(null);
     const sym = activeSymbolDetail;
-    const today = new Date().toISOString().slice(0, 10);
-    Promise.allSettled([
-      api.getWhaleFeedAggregate(sym, { session_date: today, limit: 5, sort: "desc" } as Record<string, unknown>).catch(() => api.getWhaleFeed(sym)),
-      api.getStockNews(sym, { page_size: 5 } as Record<string, unknown>),
-      api.getAdvisoryLatest(sym),
-      api.getWhaleAnalyticsSnapshot(sym, { timeframe: "session", compact: 1 } as Record<string, unknown>),
-    ]).then((results) => {
-      if (cancelled) return;
-      const [whaleRes, newsRes, advisoryRes, whaleSnapRes] = results;
-      // Whale flow
-      if (whaleRes.status === "fulfilled" && whaleRes.value) {
-        const v: unknown = whaleRes.value;
-        const arr = Array.isArray(v) ? v : ((v as Record<string, unknown>).results as unknown[] ?? (v as Record<string, unknown>).data as unknown[] ?? []);
-        if (Array.isArray(arr) && arr.length > 0) setWhaleData(arr.slice(0, 5) as unknown[]);
-        else if (whaleSnapRes.status === "fulfilled" && whaleSnapRes.value) {
-          const snap = whaleSnapRes.value as Record<string, unknown>;
-          const feed = (snap.whale_feed ?? snap.feed ?? snap.results) as unknown[];
-          if (Array.isArray(feed) && feed.length > 0) setWhaleData(feed.slice(0, 5) as unknown[]);
-          else setWhaleData([]);
-        } else setWhaleData([]);
-      } else {
-        if (whaleSnapRes.status === "fulfilled" && whaleSnapRes.value) {
-          const snap = whaleSnapRes.value as Record<string, unknown>;
-          const feed = (snap.whale_feed ?? snap.results) as unknown[];
-          if (Array.isArray(feed)) setWhaleData(feed.slice(0, 5) as unknown[]);
-          else setWhaleData([]);
-        } else setWhaleData([]);
+    const now = new Date();
+    // Phiên theo giờ địa phương: toISOString() là UTC, từ 00:00–06:59 ICT sẽ lùi 1 ngày.
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+    const run = async () => {
+      try {
+        const [whaleRes, newsRes, advisoryRes] = await Promise.allSettled([
+          api.getWhaleFeedAggregate(sym, { session_date: today, limit: 5, sort: "ts" } as Record<string, unknown>).catch(() => api.getWhaleFeed(sym)),
+          api.getStockNews(sym, { page_size: 5 } as Record<string, unknown>),
+          api.getAdvisoryLatest(sym),
+        ]);
+        if (cancelled) return;
+
+        const toWhaleItems = (value: unknown): unknown[] => {
+          if (!value) return [];
+          if (Array.isArray(value)) return value;
+          const record = value as Record<string, unknown>;
+          const arr = record.results ?? record.data;
+          return Array.isArray(arr) ? arr : [];
+        };
+
+        let whaleItems = whaleRes.status === "fulfilled" ? toWhaleItems(whaleRes.value) : [];
+        let whaleSnap: Record<string, unknown> | null = null;
+        if (whaleItems.length === 0) {
+          // Fallback TUAN TU: aggregate rỗng/lỗi mới gọi snapshot (không bắn song song).
+          whaleSnap = (await api
+            .getWhaleAnalyticsSnapshot(sym, { timeframe: "session", compact: 1 } as Record<string, unknown>)
+            .catch(() => null)) as Record<string, unknown> | null;
+          if (cancelled) return;
+          const feed = whaleSnap?.whale_feed ?? whaleSnap?.feed ?? whaleSnap?.results;
+          whaleItems = Array.isArray(feed) ? feed : [];
+        }
+        setWhaleData(whaleItems.slice(0, 5));
+
+        // News
+        if (newsRes.status === "fulfilled" && newsRes.value) {
+          const v: unknown = newsRes.value;
+          const arr = Array.isArray(v) ? v : ((v as Record<string, unknown>).results as unknown[] ?? []);
+          setNewsData(Array.isArray(arr) ? (arr.slice(0, 5) as unknown[]) : []);
+        } else setNewsData([]);
+
+        // Advisory
+        if (advisoryRes.status === "fulfilled" && advisoryRes.value) {
+          setAdvisoryData(advisoryRes.value as Record<string, unknown>);
+        } else if (whaleSnap) {
+          const adv = (whaleSnap.advisory ?? whaleSnap.latest_advisory) as Record<string, unknown>;
+          setAdvisoryData(adv ?? null);
+        } else setAdvisoryData(null);
+
+        setLoading(false);
+      } catch (err) {
+        if (cancelled) return;
+        setErrorMsg((err as Error)?.message ?? "Không thể tải chi tiết.");
+        setLoading(false);
       }
-      // News
-      if (newsRes.status === "fulfilled" && newsRes.value) {
-        const v: unknown = newsRes.value;
-        const arr = Array.isArray(v) ? v : ((v as Record<string, unknown>).results as unknown[] ?? []);
-        setNewsData(Array.isArray(arr) ? (arr.slice(0, 5) as unknown[]) : []);
-      } else setNewsData([]);
-      // Advisory
-      if (advisoryRes.status === "fulfilled" && advisoryRes.value) {
-        setAdvisoryData(advisoryRes.value as Record<string, unknown>);
-      } else if (whaleSnapRes.status === "fulfilled" && whaleSnapRes.value) {
-        const snap = whaleSnapRes.value as Record<string, unknown>;
-        const adv = (snap.advisory ?? snap.latest_advisory) as Record<string, unknown>;
-        setAdvisoryData(adv ?? null);
-      } else setAdvisoryData(null);
-      setLoading(false);
-    }).catch((err) => {
-      if (cancelled) return;
-      setErrorMsg((err as Error)?.message ?? "Không thể tải chi tiết.");
-      setLoading(false);
-    });
+    };
+    run();
     return () => { cancelled = true; };
   }, [activeSymbolDetail]);
 

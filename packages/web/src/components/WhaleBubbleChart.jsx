@@ -27,7 +27,7 @@ import {
 } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 import { useI18n } from '../context/LangContext';
-import { createCoreApiAdapter } from '../adapters/coreApiAdapter.js';
+import { createCoreApiAdapter, defaultCoreApiAdapter } from '../adapters/coreApiAdapter.js';
 import { useOrderBubbleCoordinates } from '../hooks/useOrderBubbleCoordinates.js';
 import { useUrlValue, boolCodec } from '../hooks/useUrlState';
 import { useCallback } from 'react';
@@ -577,6 +577,12 @@ export default function WhaleBubbleChart({
   // S1: phiên được chọn (YYYY-MM-DD) từ click nến ở StockDetailPage.
   // Chỉ dùng cho internal fetch (uncontrolled); null = phiên mới nhất.
   tradeDate = null,
+  // D-PERF-06: seed khung mặc định cho chế độ uncontrolled (vd. "1h" khớp
+  // DEFAULT_ORDER_FLOW_WINDOW của useStockDetailPageModel).
+  timeframe: timeframeProp = null,
+  // D-PERF-06: parent đã có signals (chung transport cache) thì truyền vào đây
+  // để chart không tự gọi lại getStockOrderFlow.
+  orderFlowSignals: orderFlowSignalsProp,
   // Controlled props for synchronization
   isControlled = false,
   externalSymbol,
@@ -592,11 +598,12 @@ export default function WhaleBubbleChart({
 }) {
   const { t, localeTag } = useI18n();
   const adapter = useMemo(() => {
-    return createCoreApiAdapter({ env: env || {}, getToken: env?.getToken });
+    if (!env?.getToken) return defaultCoreApiAdapter;
+    return createCoreApiAdapter({ env, getToken: env.getToken });
   }, [env]);
   
   // Use controlled or internal state
-  const [internalTimeframe, setInternalTimeframe] = useState('session');
+  const [internalTimeframe, setInternalTimeframe] = useState(timeframeProp || 'session');
   const [internalSymbol, setInternalSymbol] = useState(selectedSymbol || '');
   const [internalLoading, setInternalLoading] = useState(false);
   const [internalOrderData, setInternalOrderData] = useState(null);
@@ -625,12 +632,14 @@ export default function WhaleBubbleChart({
   const [activeTab, setActiveTab] = useUrlValue('wb_tab', boolCodec('overview', 'signals'), 'overview'); // 'overview' or 'signals'
   const [orderFlowSignals, setOrderFlowSignals] = useState([]);
   const [loadingSignals, setLoadingSignals] = useState(false);
+  const effectiveOrderFlowSignals = orderFlowSignalsProp ?? orderFlowSignals;
 
   const fetchSignals = useCallback(async (targetSymbol) => {
     if (!targetSymbol) return;
     setLoadingSignals(true);
     try {
-      const response = await adapter.getStockOrderFlow(targetSymbol, { window: '30m' });
+      // 1h khớp DEFAULT_ORDER_FLOW_WINDOW để dùng chung cache với page model.
+      const response = await adapter.getStockOrderFlow(targetSymbol, { window: '1h' });
       setOrderFlowSignals(response?.data?.signals || response?.signals || []);
     } catch (err) {
       console.error('[WhaleBubbleChart] Failed to fetch signals:', err);
@@ -640,10 +649,12 @@ export default function WhaleBubbleChart({
   }, [adapter]);
 
   useEffect(() => {
+    // Parent already fetched these signals through the shared transport.
+    if (orderFlowSignalsProp !== undefined) return;
     if (symbol) {
       fetchSignals(symbol);
     }
-  }, [symbol, fetchSignals]);
+  }, [symbol, fetchSignals, orderFlowSignalsProp]);
 
   // Available symbols
   const availableSymbols = useMemo(() => {
@@ -1659,12 +1670,12 @@ export default function WhaleBubbleChart({
                         </svg>
                         <span>{t('whaleChart.loadingSignals', { defaultValue: 'Đang tải tín hiệu...' })}</span>
                       </div>
-                    ) : orderFlowSignals.length === 0 ? (
+                    ) : effectiveOrderFlowSignals.length === 0 ? (
                       <div className="text-center py-10 text-slate-500">
                         {t('whaleChart.noSignals', { defaultValue: 'Không có tín hiệu cảnh báo nào trong phiên' })}
                       </div>
                     ) : (
-                      orderFlowSignals.map((item) => {
+                      effectiveOrderFlowSignals.map((item) => {
                         const { label, badgeClass } = getSignalTypeLabelAndClass(item.signal_type, t);
                         return (
                           <div

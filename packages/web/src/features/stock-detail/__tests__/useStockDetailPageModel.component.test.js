@@ -14,8 +14,8 @@ const mockGetStockProfile = vi.fn();
 const mockGetStockNews = vi.fn();
 const mockGetStockFinancials = vi.fn();
 
-vi.mock("../../../adapters/coreApiAdapter.js", () => ({
-  createCoreApiAdapter: vi.fn(() => ({
+vi.mock("../../../adapters/coreApiAdapter.js", () => {
+  const adapter = {
     getStockOverview: (...args) => mockGetStockOverview(...args),
     getStockOrderFlow: (...args) => mockGetStockOrderFlow(...args),
     getSessionFactsCvd: (...args) => mockGetSessionFactsCvd(...args),
@@ -27,14 +27,19 @@ vi.mock("../../../adapters/coreApiAdapter.js", () => ({
     getStockProfile: (...args) => mockGetStockProfile(...args),
     getStockNews: (...args) => mockGetStockNews(...args),
     getStockFinancials: (...args) => mockGetStockFinancials(...args),
-  })),
-}));
+  };
+  return {
+    createCoreApiAdapter: vi.fn(() => adapter),
+    defaultCoreApiAdapter: adapter,
+  };
+});
 
 vi.mock("../../../context/RealtimeContext.js", () => ({
   useRealtimeFeedFromManager: vi.fn(() => ({ quotesBySymbol: {} })),
 }));
 
 import { useStockDetailPageModel } from "../hooks/useStockDetailPageModel.js";
+import { createCoreApiAdapter } from "../../../adapters/coreApiAdapter.js";
 
 function setupMocks() {
   mockGetStockOverview.mockResolvedValue({ symbol: "TPB", price: 18000 });
@@ -255,6 +260,33 @@ describe("useStockDetailPageModel", () => {
     });
     expect(mockGetDarkMoneyHistory).toHaveBeenCalledWith("ABC", expect.objectContaining({ interval: "1D" }));
     expect(result.current.darkMoneyData).toBeNull();
+  });
+
+  it("(perf-dedup) doi activeTimeframe KHONG refetch blocking lane", async () => {
+    const { result } = renderHook(() => useStockDetailPageModel({ env: stableEnv, initialSymbol: "TPB" }));
+    await waitFor(() => expect(result.current.loadingBlocking).toBe(false));
+    const overviewCalls = mockGetStockOverview.mock.calls.length;
+    const orderFlowCalls = mockGetStockOrderFlow.mock.calls.length;
+
+    await act(async () => {
+      result.current.setActiveTimeframe("15m");
+    });
+
+    expect(mockGetStockOverview.mock.calls.length).toBe(overviewCalls);
+    expect(mockGetStockOrderFlow.mock.calls.length).toBe(orderFlowCalls);
+  });
+
+  it("(adapter) env khong co getToken → dung defaultCoreApiAdapter, khong tao adapter moi", async () => {
+    const { result } = renderHook(() => useStockDetailPageModel({ env: stableEnv, initialSymbol: "TPB" }));
+    await waitFor(() => expect(result.current.loadingBlocking).toBe(false));
+    expect(createCoreApiAdapter).not.toHaveBeenCalled();
+  });
+
+  it("(adapter) env co getToken tuong minh → tao adapter rieng", async () => {
+    const envWithToken = { getToken: () => "pat-token" };
+    const { result } = renderHook(() => useStockDetailPageModel({ env: envWithToken, initialSymbol: "TPB" }));
+    await waitFor(() => expect(result.current.loadingBlocking).toBe(false));
+    expect(createCoreApiAdapter).toHaveBeenCalled();
   });
 });
 

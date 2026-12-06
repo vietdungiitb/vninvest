@@ -10,6 +10,8 @@ import threading
 import time
 import uuid
 
+from django.db import close_old_connections
+
 from vninvest_core.client_ip import UNKNOWN_IP, get_client_ip
 
 from .models import AuditEvent
@@ -28,6 +30,17 @@ audit_executor = concurrent.futures.ThreadPoolExecutor(
 _pending_futures: collections.deque = collections.deque()
 _pending_lock = threading.Lock()
 
+# D-PERF-02: cap hang doi audit de tranh OOM/block HTTP.
+_PENDING_MAX = 500
+
+
+def _write_audit_event_safe(payload):
+    """Wrapper chay trong audit_executor: dong connection trong finally."""
+    try:
+        AuditEvent.objects.create(**payload)
+    finally:
+        close_old_connections()
+
 
 def _audit_write_done(future):
     with _pending_lock:
@@ -42,12 +55,19 @@ def _audit_write_done(future):
 
 
 def _submit_audit_event(payload):
+    with _pending_lock:
+        if len(_pending_futures) >= _PENDING_MAX:
+            logger.warning(
+                'RequestTraceMiddleware: pending audit queue full (%d), dropping event',
+                len(_pending_futures),
+            )
+            return
     try:
-        future = audit_executor.submit(AuditEvent.objects.create, **payload)
+        future = audit_executor.submit(_write_audit_event_safe, payload)
     except RuntimeError:
         # Executor đang shutdown: ghi sync để không mất dòng (fail-closed).
         logger.warning('RequestTraceMiddleware: executor busy/shutdown, sync fallback')
-        AuditEvent.objects.create(**payload)
+        _write_audit_event_safe(payload)
         return
     with _pending_lock:
         _pending_futures.append(future)
@@ -96,8 +116,22 @@ class RequestTraceMiddleware:
 
     def _record_access_event(self, request, response, request_id, started_at):
         path = getattr(request, 'path', '') or ''
-        if path.startswith('/core/v1/audit-log'):
+        method = getattr(request, 'method', '') or ''
+
+        # D-PERF-02: skip noise groups before submitting audit.
+        if method in ('OPTIONS', 'HEAD'):
             return
+        for _prefix in (
+            '/core/v1/audit-log',
+            '/health',
+            '/api/health',
+            '/core/v1/health',
+            '/metrics',
+            '/static/',
+            '/favicon.ico',
+        ):
+            if path.startswith(_prefix):
+                return
 
         try:
             user = getattr(request, 'user', None)
@@ -126,6 +160,18 @@ class RequestTraceMiddleware:
             actor_user_id = getattr(user, 'id', None) if getattr(user, 'is_authenticated', False) else None
             actor_label = user.get_username() if getattr(user, 'is_authenticated', False) else 'anonymous'
             duration_ms = int((time.perf_counter() - started_at) * 1000)
+
+            # D-PERF-02: skip unauthenticated GET/HEAD 401 noise, but keep
+            # auth endpoints and all mutations for security audit.
+            if (
+                actor_user_id is None
+                and method in ('GET', 'HEAD')
+                and getattr(response, 'status_code', None) == 401
+                and not path.startswith('/core/v1/auth')
+                and not path.startswith('/api/auth')
+                and not path.startswith('/auth')
+            ):
+                return
 
             _submit_audit_event({
                 'actor_user_id': actor_user_id,

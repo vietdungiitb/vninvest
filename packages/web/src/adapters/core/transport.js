@@ -437,17 +437,41 @@ export function createCoreTransport(env = {}, options = {}) {
     return response;
   }
 
+  // Callers without an AbortSignal share one in-flight GET per path.
   const inflightGetCache = new Map();
+  // Callers WITH a signal never join the shared bucket: one caller's abort
+  // must not cancel another caller's promise. They only share with callers
+  // holding the exact same signal.
+  const inflightSignalGetCache = new Map();
+  // Opt-in TTL cache for read-only GETs (`ttlMs`, default 0 = off).
+  const ttlGetCache = new Map();
 
   async function coreGet(path, options = {}) {
-    const { onRateLimit, ...fetchOptions } = options;
+    const { onRateLimit, ttlMs = 0, signal, ...fetchOptions } = options;
     const method = fetchOptions.method || "GET";
+    const useTtlCache = method === "GET" && ttlMs > 0;
 
-    if (method === "GET" && inflightGetCache.has(path)) {
-      return inflightGetCache.get(path);
+    if (useTtlCache) {
+      const cached = ttlGetCache.get(path);
+      if (cached) {
+        if (cached.expiresAt > Date.now()) {
+          if (!signal?.aborted) return cached.value;
+        } else {
+          ttlGetCache.delete(path);
+        }
+      }
     }
 
-    const promise = requestWithAuth(path, fetchOptions, true, onRateLimit)
+    if (method === "GET") {
+      if (signal) {
+        const entry = inflightSignalGetCache.get(path);
+        if (entry && entry.signal === signal) return entry.promise;
+      } else if (inflightGetCache.has(path)) {
+        return inflightGetCache.get(path);
+      }
+    }
+
+    const promise = requestWithAuth(path, { ...fetchOptions, signal }, true, onRateLimit)
       .then(async (response) => {
         if (!response.ok) {
           // 404 on advisory/session-facts means "no data yet" (empty state), not an error.
@@ -463,11 +487,26 @@ export function createCoreTransport(env = {}, options = {}) {
           throw toCoreApiRequestError(path, response, payload, text);
         }
         return response.json().then((body) => unwrapEnvelope(body));
+      })
+      .then((value) => {
+        // An aborted caller asked to stop: never let its result enter the cache.
+        if (useTtlCache && !signal?.aborted) {
+          ttlGetCache.set(path, { expiresAt: Date.now() + ttlMs, value });
+        }
+        return value;
       });
 
     if (method === "GET") {
-      inflightGetCache.set(path, promise);
-      promise.finally(() => inflightGetCache.delete(path)).catch(() => {});
+      if (signal) {
+        const entry = { signal, promise };
+        inflightSignalGetCache.set(path, entry);
+        promise.finally(() => {
+          if (inflightSignalGetCache.get(path) === entry) inflightSignalGetCache.delete(path);
+        }).catch(() => {});
+      } else {
+        inflightGetCache.set(path, promise);
+        promise.finally(() => inflightGetCache.delete(path)).catch(() => {});
+      }
     }
 
     return promise;

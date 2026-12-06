@@ -2,6 +2,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
 
@@ -11,6 +12,7 @@ from signal_intelligence.models import UnifiedAlert, WhaleAlertCanonical
 
 class WhaleCvdFullTimeframeTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.symbol = 'TPB'
         self.today = timezone.localdate()
         self.now = timezone.now().replace(hour=9, minute=0, second=0, microsecond=0)

@@ -17,7 +17,7 @@ django.setup()
 
 from django.test import TestCase, RequestFactory
 
-from ops_audit.middleware import RequestTraceMiddleware
+from ops_audit.middleware import RequestTraceMiddleware, flush_audit_events, _PENDING_MAX
 from ops_audit.models import AuditEvent
 
 
@@ -66,8 +66,12 @@ class RequestTraceMiddlewareTests(TestCase):
             self.assertIn('X-Request-ID', response, f'Missing X-Request-ID for path {path}')
 
     def test_records_access_audit_event_for_regular_requests(self):
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        user = User.objects.create_user(username='audit-regular-user', password='x')
         start_count = AuditEvent.objects.count()
-        request = self.factory.get('/core/v1/health')
+        request = self.factory.get('/core/v1/tenant')
+        request.user = user
 
         def get_response(req):
             from django.http import HttpResponse
@@ -75,6 +79,7 @@ class RequestTraceMiddlewareTests(TestCase):
 
         middleware = RequestTraceMiddleware(get_response)
         response = middleware(request)
+        flush_audit_events(timeout=10)
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(AuditEvent.objects.count(), start_count + 1)
@@ -82,8 +87,9 @@ class RequestTraceMiddlewareTests(TestCase):
         self.assertIsNotNone(event)
         self.assertEqual(event.action, 'access')
         self.assertEqual(event.resource_type, 'HttpRequest')
-        self.assertEqual(event.resource_id, '/core/v1/health')
+        self.assertEqual(event.resource_id, '/core/v1/tenant')
         self.assertEqual(event.metadata.get('method'), 'GET')
+        self.assertEqual(event.actor_user_id, user.id)
 
     def test_skips_audit_log_self_requests(self):
         start_count = AuditEvent.objects.count()
@@ -98,6 +104,50 @@ class RequestTraceMiddlewareTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(AuditEvent.objects.count(), start_count)
+
+    def test_skips_noise_paths(self):
+        start_count = AuditEvent.objects.count()
+        for path in ['/core/v1/health', '/api/health', '/health', '/metrics', '/static/x.css', '/favicon.ico']:
+            request = self.factory.get(path)
+
+            def get_response(req):
+                from django.http import HttpResponse
+                return HttpResponse('ok')
+
+            middleware = RequestTraceMiddleware(get_response)
+            response = middleware(request)
+            self.assertEqual(response.status_code, 200)
+        self.assertEqual(AuditEvent.objects.count(), start_count)
+
+    def test_skips_options_and_head(self):
+        start_count = AuditEvent.objects.count()
+        for method in ('options', 'head'):
+            request = getattr(self.factory, method)('/core/v1/tenant')
+
+            def get_response(req):
+                from django.http import HttpResponse
+                return HttpResponse('ok')
+
+            middleware = RequestTraceMiddleware(get_response)
+            response = middleware(request)
+            self.assertEqual(response.status_code, 200)
+        self.assertEqual(AuditEvent.objects.count(), start_count)
+
+    def test_skips_unauthenticated_get_401(self):
+        start_count = AuditEvent.objects.count()
+        request = self.factory.get('/core/v1/tenant')
+
+        def get_response(req):
+            from django.http import HttpResponse
+            return HttpResponse(status=401)
+
+        middleware = RequestTraceMiddleware(get_response)
+        response = middleware(request)
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(AuditEvent.objects.count(), start_count)
+
+    def test_pending_max_constant(self):
+        self.assertEqual(_PENDING_MAX, 500)
 
 
 class AuditEventModelTests(TestCase):

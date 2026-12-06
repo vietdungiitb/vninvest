@@ -374,6 +374,9 @@ export function StockDetailPage({ env = DEFAULT_ENV, symbol: propSymbol, classNa
         selectedSymbol: symbol,
         env,
         isEmbedded: false,
+        // D-PERF-06: 1h khớp DEFAULT_ORDER_FLOW_WINDOW của page model để không
+        // phát sinh request order-flow khác cửa sổ.
+        timeframe: "1h",
         // S1: forward phiên được chọn từ click nến → bubble fetch đúng trade_date.
         // null = giữ hành vi cũ (phiên mới nhất do BE fallback).
         tradeDate: selectedSession?.tradeDate ?? null,

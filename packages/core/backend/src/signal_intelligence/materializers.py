@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 _WHALE_VOLUME_THRESHOLD = 500_000          # min volume để xem xét là whale candidate
 _WHALE_VALUE_MIN_VND = 500_000_000         # 500 triệu VND
 _WHALE_VALUE_MAX_VND = 5_000_000_000       # 5 tỷ VND
-_MAX_ALERTS_PER_RUN = 30                   # max alerts mỗi lần chạy
+_MAX_ALERTS_PER_RUN = 200                  # max alerts mỗi lần chạy (T-08: 30 quét lặp row cũ)
 _MARKET_ANOMALY_PCT_THRESHOLD = 1.0        # 1%+ move = minimum trigger; severity is tiered (LOW/MEDIUM/HIGH)
 
 
@@ -790,13 +790,19 @@ def _native_whale_detect(symbol: str | None = None):
         ],
     ).order_by('-triggered_at', '-pk')
     if symbol:
-        qs = qs.filter(symbol=symbol.upper())
+        events = qs.filter(symbol=symbol.upper())
     else:
-        qs = qs[:_MAX_ALERTS_PER_RUN]
+        # T-08: ưu tiên event chưa sync (unified_alert null) để không quét lặp row cũ;
+        # còn slot trống mới sync dirty cho event đã link (giữ hành vi cũ khi backlog < 200).
+        events = list(qs.filter(unified_alert__isnull=True)[:_MAX_ALERTS_PER_RUN])
+        if len(events) < _MAX_ALERTS_PER_RUN:
+            events += list(
+                qs.filter(unified_alert__isnull=False)[:_MAX_ALERTS_PER_RUN - len(events)]
+            )
 
     created = 0
     skipped = 0
-    for event in qs:
+    for event in events:
         price = event.price_at_signal
         volume = event.volume_at_signal
         if price is None or volume is None or volume <= 0:

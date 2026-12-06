@@ -23,6 +23,7 @@ from .order_flow_engine import (
 )
 
 _TICK_MAX_SYMBOLS_PER_RUN = 500  # tối đa bao nhiêu symbol/lần chạy
+_TICK_PRIORITIZED_SYMBOLS = 250  # T-08: 250 symbol nhiều tick nhất luôn được ưu tiên
 
 __all__ = [
     'detect_and_store_global_whale_alerts',
@@ -45,6 +46,34 @@ def _get_latest_session_date():
     if latest is None:
         return None
     return latest.date()
+
+
+def _select_symbols(qs, session_date) -> list:
+    """T-08: top-250 theo tick count (giữ nguyên ưu tiên) + 250 slot còn lại xoay vòng
+    theo offset Redis qua toàn bộ symbol còn lại — chống bỏ đói symbol ngoài top-500.
+    Offset qua django cache (Redis ở production), TTL 86400.
+    shortcut: Redis mất/TTL hết hạn → offset 0, top-250 ưu tiên vẫn đúng."""
+    ordered = list(
+        qs.values('symbol')
+        .annotate(cnt=Count('id'))
+        .order_by('-cnt')
+        .values_list('symbol', flat=True)
+    )
+    if len(ordered) <= _TICK_MAX_SYMBOLS_PER_RUN:
+        return ordered
+    head = ordered[:_TICK_PRIORITIZED_SYMBOLS]
+    rest = ordered[_TICK_PRIORITIZED_SYMBOLS:]
+    slots = _TICK_MAX_SYMBOLS_PER_RUN - len(head)
+    try:
+        from django.core.cache import cache
+
+        cache_key = f'sig:whale_detect:offset:{session_date}'
+        offset = int(cache.get(cache_key) or 0) % len(rest)
+        rotated = (rest[offset:] + rest[:offset])[:slots]
+        cache.set(cache_key, offset + slots, timeout=86400)
+    except Exception:
+        rotated = rest[:slots]
+    return head + rotated
 
 
 @shared_task(bind=True, max_retries=2, default_retry_delay=60)
@@ -103,12 +132,7 @@ def detect_and_store_global_whale_alerts(
     if symbol:
         symbols = [symbol.upper()]
     else:
-        symbols = list(
-            qs.values('symbol')
-            .annotate(cnt=Count('id'))
-            .order_by('-cnt')
-            .values_list('symbol', flat=True)[:_TICK_MAX_SYMBOLS_PER_RUN]
-        )
+        symbols = _select_symbols(qs, session_date)
 
     total_whale_ticks        = 0
     total_order_flow_events  = 0
@@ -376,6 +400,17 @@ def _bulk_write_whale_canonical(whale_df, symbol: str, session_date) -> int:
     if canonical_to_create:
         WhaleAlertCanonical.objects.bulk_create(canonical_to_create, ignore_conflicts=True)
 
+        # Bump whale revision token for hot-path cache invalidation (fail-open).
+        try:
+            from django.core.cache import cache as _rev_cache
+            _rev_key = f'core:whale_rev:{symbol}'
+            try:
+                _rev_cache.incr(_rev_key)
+            except Exception:
+                _rev_cache.set(_rev_key, 1, timeout=30)
+        except Exception:
+            pass
+
     # Broadcast newly created alerts to WebSocket groups
     for unified in unified_map.values():
         if unified.pk in existing_canonical_pks:
@@ -419,12 +454,7 @@ def detect_order_flow(self, symbol: str | None = None):
     if symbol:
         symbols = [symbol.upper()]
     else:
-        symbols = list(
-            qs.values('symbol')
-            .annotate(cnt=Count('id'))
-            .order_by('-cnt')
-            .values_list('symbol', flat=True)[:_TICK_MAX_SYMBOLS_PER_RUN]
-        )
+        symbols = _select_symbols(qs, session_date)
 
     created      = 0
     triggered_at = now()

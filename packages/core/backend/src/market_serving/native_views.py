@@ -16,7 +16,17 @@ import os
 from datetime import date, datetime, time, timedelta
 
 from django.db import DatabaseError
-from django.db.models import Avg, Max, Prefetch, Q
+from django.core.cache import cache as _django_cache
+from django.db.models import Avg, Max, Prefetch, Q, Sum
+
+try:
+    from .views import MarketDataThrottle
+except Exception:  # pragma: no cover - fallback for isolated import
+    from rest_framework.throttling import UserRateThrottle
+
+    class MarketDataThrottle(UserRateThrottle):
+        scope = 'market_data'
+        rate = '120/min'
 from django.utils import timezone
 from drf_spectacular.openapi import OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -390,50 +400,91 @@ def build_whale_feed_payload(symbol, *, from_dt=None, to_dt=None,
     from signal_intelligence.models import WhaleAlertCanonical
 
     symbol = symbol.upper()
-    per_tick = WhaleAlertCanonical.objects.filter(
+
+    # Version token (Redis) — fail-open.
+    rev_key = f'core:whale_rev:{symbol}'
+    try:
+        rev = _django_cache.get(rev_key)
+        if rev is None:
+            rev = 0
+            _django_cache.set(rev_key, 0, timeout=30)
+    except Exception:
+        rev = 0
+
+    scope_hash = hashlib.md5(f'{from_dt}|{to_dt}'.encode('utf-8', 'replace')).hexdigest()[:8]
+    cursor_hash = hashlib.md5(str(cursor or '').encode('utf-8', 'replace')).hexdigest()[:8]
+    cache_key = f'core:whale_feed:v1:{symbol}:{rev}:{scope_hash}:m{min_value}:l{limit}:c{cursor_hash}'
+
+    try:
+        cached = _django_cache.get(cache_key)
+        if cached is not None:
+            return cached
+    except Exception:
+        pass
+
+    from signal_intelligence.models import WhaleAlertCanonical, UnifiedAlert
+
+    base_qs = WhaleAlertCanonical.objects.filter(
         symbol=symbol,
         alert__source_ref__startswith=_WHALE_TICK_SOURCE_PREFIX,
         matched_value__gte=min_value,
-    ).select_related('alert').order_by('-executed_at', '-pk')
+    )
 
     if from_dt is None and to_dt is None:
-        latest_session = per_tick.aggregate(latest=Max('session_date'))['latest']
+        latest_session = base_qs.aggregate(latest=Max('session_date'))['latest']
         if latest_session is not None:
-            per_tick = per_tick.filter(session_date=latest_session)
+            base_qs = base_qs.filter(session_date=latest_session)
     else:
         if from_dt is not None:
-            per_tick = per_tick.filter(
+            base_qs = base_qs.filter(
                 executed_at__gte=from_dt,
                 session_date__gte=timezone.localtime(from_dt).date(),
             )
         if to_dt is not None:
-            per_tick = per_tick.filter(
+            base_qs = base_qs.filter(
                 executed_at__lte=to_dt,
                 session_date__lte=timezone.localtime(to_dt).date(),
             )
 
+    agg = base_qs.aggregate(
+        max_executed_at=Max('executed_at'),
+        buy_value=Sum('matched_value', filter=Q(side='buy')),
+        sell_value=Sum('matched_value', filter=Q(side='sell')),
+        whale_buy=Sum('matched_value', filter=Q(side='buy', matched_value__gte=_WHALE_WHALE_MIN)),
+        whale_sell=Sum('matched_value', filter=Q(side='sell', matched_value__gte=_WHALE_WHALE_MIN)),
+        shark_buy=Sum('matched_value', filter=Q(side='buy', matched_value__gte=_WHALE_SHARK_MIN, matched_value__lt=_WHALE_WHALE_MIN)),
+        shark_sell=Sum('matched_value', filter=Q(side='sell', matched_value__gte=_WHALE_SHARK_MIN, matched_value__lt=_WHALE_WHALE_MIN)),
+        small_buy=Sum('matched_value', filter=Q(side='buy', matched_value__lt=_WHALE_SHARK_MIN)),
+        small_sell=Sum('matched_value', filter=Q(side='sell', matched_value__lt=_WHALE_SHARK_MIN)),
+    )
+    summary = _empty_whale_summary()
+    for key in _WHALE_SUMMARY_KEYS:
+        summary[key] = int(agg.get(key) or 0)
+    summary['buy_value'] = int(agg.get('buy_value') or 0)
+    summary['sell_value'] = int(agg.get('sell_value') or 0)
+
+    updated_at = agg.get('max_executed_at')
+    revision = int(updated_at.timestamp()) if updated_at is not None else 0
+
+    page_qs = base_qs
     if cursor:
         try:
             decoded = json.loads(base64.urlsafe_b64decode(cursor.encode('ascii')).decode('ascii'))
             last_ts = datetime.fromisoformat(decoded['ts'])
             last_pk = int(decoded['id'])
-            per_tick = per_tick.filter(
+            page_qs = page_qs.filter(
                 Q(executed_at__lt=last_ts) | Q(executed_at=last_ts, pk__lt=last_pk)
             )
         except (KeyError, TypeError, ValueError, UnicodeDecodeError):
             pass  # opaque cursor: bad input means first page, never an error
 
-    # Cap at QUERY level: limit chi chet response, khong chet query (bai hoc audit).
-    # per_tick da order_by('-executed_at') => slice giu tick MOI NHAT.
-    capped_rows = list(per_tick[:_WHALE_TICK_QUERY_CAP])
-    truncated = len(capped_rows) > _WHALE_TICK_QUERY_CAP
-    all_rows = capped_rows
-    rows = all_rows[:limit]
-    summary = _empty_whale_summary()
-    for row in all_rows:
-        side_key = 'buy' if row.side == 'buy' else 'sell'
-        summary[f'{side_key}_value'] += int(row.matched_value)
-        summary[f'{_whale_size_class(row.matched_value)}_{side_key}'] += int(row.matched_value)
+    page_qs = page_qs.order_by('-executed_at', '-pk')
+    fetch_n = min(limit, _WHALE_TICK_QUERY_CAP) + 1
+    page_rows_with_probe = list(page_qs[:fetch_n])
+    truncated = len(page_rows_with_probe) > _WHALE_TICK_QUERY_CAP
+    if truncated:
+        page_rows_with_probe = page_rows_with_probe[:_WHALE_TICK_QUERY_CAP]
+    page_rows = page_rows_with_probe[:limit]
 
     orders = [{
         'order_id': row.order_id or str(row.pk),
@@ -445,33 +496,56 @@ def build_whale_feed_payload(symbol, *, from_dt=None, to_dt=None,
         'size_class': _whale_size_class(row.matched_value),
         'buyer_broker': None,
         'seller_broker': None,
-    } for row in rows]
+    } for row in page_rows]
 
     next_cursor = None
-    if len(all_rows) > limit and rows:
-        last = rows[-1]
+    if len(page_rows_with_probe) > limit and page_rows:
+        last = page_rows[-1]
         next_cursor = base64.urlsafe_b64encode(json.dumps({
             'ts': last.executed_at.isoformat(), 'id': str(last.pk),
         }).encode('ascii')).decode('ascii')
 
-    # Keep the legacy `alerts[]` list served by the old view (max 50, same shape).
-    from signal_intelligence.models import UnifiedAlert
-    alert_rows = UnifiedAlert.objects.filter(symbol=symbol).order_by('-triggered_at')[:alert_limit]
-    alerts = [{
-        'id': str(a.alert_id),
-        'alert_type': a.alert_type,
-        'severity': a.severity,
-        'title': a.title,
-        'value': str(a.value) if a.value is not None else None,
-        'direction': a.direction,
-        'triggered_at': a.triggered_at.isoformat(),
-    } for a in alert_rows]
+    alerts_key = f'core:whale_alerts_top:{symbol}:{alert_limit}:{rev}'
+    try:
+        alerts = _django_cache.get(alerts_key)
+        if alerts is None:
+            alert_rows = UnifiedAlert.objects.filter(symbol=symbol).order_by('-triggered_at')[:alert_limit]
+            alerts = [{
+                'id': str(a.alert_id),
+                'alert_type': a.alert_type,
+                'severity': a.severity,
+                'title': a.title,
+                'value': str(a.value) if a.value is not None else None,
+                'direction': a.direction,
+                'triggered_at': a.triggered_at.isoformat(),
+            } for a in alert_rows]
+            _django_cache.set(alerts_key, alerts, timeout=20)
+    except Exception:
+        alert_rows = UnifiedAlert.objects.filter(symbol=symbol).order_by('-triggered_at')[:alert_limit]
+        alerts = [{
+            'id': str(a.alert_id),
+            'alert_type': a.alert_type,
+            'severity': a.severity,
+            'title': a.title,
+            'value': str(a.value) if a.value is not None else None,
+            'direction': a.direction,
+            'triggered_at': a.triggered_at.isoformat(),
+        } for a in alert_rows]
 
-    updated_at = max((row.executed_at for row in all_rows), default=None)
-    return {
+    data_as_of = _whale_local_iso(updated_at) if updated_at else None
+    freshness_seconds = None
+    if updated_at is not None:
+        _ua = updated_at
+        if timezone.is_naive(_ua):
+            _ua = timezone.make_aware(_ua, timezone.get_current_timezone())
+        freshness_seconds = max(0, int((timezone.now() - _ua).total_seconds()))
+
+    payload = {
         'symbol': symbol,
-        'revision': int(updated_at.timestamp()) if updated_at is not None else 0,
+        'revision': revision,
         'updated_at': _whale_local_iso(updated_at),
+        'data_as_of': data_as_of,
+        'freshness_seconds': freshness_seconds,
         'whale_orders': orders,
         'alerts': alerts,
         'summary': summary,
@@ -481,6 +555,19 @@ def build_whale_feed_payload(symbol, *, from_dt=None, to_dt=None,
         'freshness_by_tier': {'hot': '<=300s', 'warm': '<=900s', 'cold': 'backfill_only'},
         'retention_days': 365,
     }
+
+    today = timezone.localdate()
+    if to_dt is not None and timezone.localtime(to_dt).date() < today:
+        ttl = 120
+    else:
+        ttl = 20
+
+    try:
+        _django_cache.set(cache_key, payload, timeout=ttl)
+    except Exception:
+        pass
+
+    return payload
 
 
 _WHALE_BUCKET_WINDOWS = {
@@ -519,6 +606,38 @@ def build_whale_buckets(symbol, window, from_dt=None, to_dt=None, min_value=_WHA
     if window not in _WHALE_BUCKET_WINDOWS:
         return []
 
+    # Default ranges when missing both bounds.
+    _default_days = {'4h': 30, '1D': 90, '1W': 365}.get(window, 30)
+    if from_dt is None and to_dt is None:
+        to_dt = timezone.now()
+        from_dt = to_dt - timedelta(days=_default_days)
+
+    # Clamp max 365d.
+    if from_dt is not None and to_dt is not None:
+        if (to_dt - from_dt) > timedelta(days=365):
+            from_dt = to_dt - timedelta(days=365)
+
+    # Cache key + fail-open read.
+    rev_key = f'core:whale_rev:{symbol}'
+    try:
+        rev = _django_cache.get(rev_key)
+        if rev is None:
+            rev = 0
+            _django_cache.set(rev_key, 0, timeout=30)
+    except Exception:
+        rev = 0
+    d_from = from_dt.date() if from_dt is not None else (timezone.localdate() - timedelta(days=365))
+    d_to = to_dt.date() if to_dt is not None else timezone.localdate()
+    from_key = from_dt.isoformat() if from_dt is not None else str(d_from)
+    to_key = to_dt.isoformat() if to_dt is not None else str(d_to)
+    cache_key = f'core:whale_buckets:v1:{symbol}:{window}:{from_key}:{to_key}:{min_value}:{rev}'
+    try:
+        cached = _django_cache.get(cache_key)
+        if cached is not None:
+            return cached
+    except Exception:
+        pass
+
     qs = WhaleAlertCanonical.objects.filter(
         symbol=symbol,
         alert__source_ref__startswith=_WHALE_TICK_SOURCE_PREFIX,
@@ -526,14 +645,20 @@ def build_whale_buckets(symbol, window, from_dt=None, to_dt=None, min_value=_WHA
     )
     if from_dt is not None:
         qs = qs.filter(executed_at__gte=from_dt)
+        qs = qs.filter(session_date__gte=timezone.localtime(from_dt).date())
     if to_dt is not None:
         qs = qs.filter(executed_at__lte=to_dt)
+        qs = qs.filter(session_date__lte=timezone.localtime(to_dt).date())
+    if from_dt is not None and to_dt is not None:
+        qs = qs.filter(session_date__range=(d_from, d_to))
 
     # Query-level cap, newest-first, then reverse into chronological order for bucketing.
     capped = list(qs.order_by('-executed_at', '-pk').values(
         'side', 'matched_value', 'executed_at', 'price',
-    )[:_WHALE_TICK_QUERY_CAP])
+    )[:_WHALE_TICK_QUERY_CAP + 1])
     truncated = len(capped) > _WHALE_TICK_QUERY_CAP
+    if truncated:
+        capped = capped[:_WHALE_TICK_QUERY_CAP]
     rows = list(reversed(capped))
     buckets = {}  # key datetime -> {buy, sell, count, max_date}
     for row in rows:
@@ -641,6 +766,12 @@ def build_whale_buckets(symbol, window, from_dt=None, to_dt=None, min_value=_WHA
             'count': bucket['count'],
             'data_quality': 'truncated' if truncated else 'provider_side_from_tick',
         })
+    # Cache store (fail-open).
+    try:
+        ttl = 30 if d_to >= timezone.localdate() else 300
+        _django_cache.set(cache_key, result, timeout=ttl)
+    except Exception:
+        pass
     return result
 
 
@@ -658,6 +789,7 @@ def build_whale_buckets(symbol, window, from_dt=None, to_dt=None, min_value=_WHA
 class RealtimeWhaleFeedView(APIView):
     """GET /core/v1/realtime/whale-feed/<symbol>/ — per-tick whale feed."""
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [MarketDataThrottle]
 
     def get(self, request, symbol):
         from identity_access.permissions import require_pat_scopes_or_human_session
@@ -681,10 +813,18 @@ class RealtimeWhaleFeedView(APIView):
         else:
             min_value = _WHALE_DEFAULT_MIN_VALUE
 
+        raw_limit = request.query_params.get('limit', 50)
         try:
-            limit = max(1, min(int(request.query_params.get('limit', 50)), 1000))
+            limit = int(raw_limit)
         except (TypeError, ValueError):
-            limit = 50
+            return Response({'code': 'INVALID_LIMIT', 'detail': 'limit phải là số nguyên.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if limit <= 0:
+            return Response({'code': 'INVALID_LIMIT', 'detail': 'limit phải là số nguyên dương.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if limit > 1000:
+            return Response({'code': 'LIMIT_EXCEEDED', 'detail': 'limit phải <= 1000.'},
+                            status=status.HTTP_400_BAD_REQUEST)
 
         raw_window = str(request.query_params.get('window') or '').strip()
         if raw_window:
@@ -1218,6 +1358,7 @@ class RealtimeUnifiedAlertsView(APIView):
 )
 class RealtimeWhaleFeedAggregateView(RealtimeUnifiedAlertsView):
     """Serve legacy whale-feed aggregate contract from core signal tables."""
+    throttle_classes = [MarketDataThrottle]
 
     def get(self, request, **kwargs):
         from identity_access.permissions import require_pat_scopes_or_human_session
@@ -1263,6 +1404,43 @@ class RealtimeWhaleFeedAggregateView(RealtimeUnifiedAlertsView):
             symbols, scope, watchlist_group_ids, scope_source = self._resolve_scope(request)
         explicit_scope = self._has_explicit_scope(request)
         entitlements = self._build_entitlements(request)
+
+        cacheable = scope == 'custom'
+        cache_key = None
+        if cacheable:
+            cache_key = 'core:whale_feed_agg:v1:' + hashlib.md5(json.dumps({
+                'symbols': symbols,
+                'session_date': session_date.isoformat() if session_date else None,
+                'window': window,
+                'sort': sort,
+                'limit': limit,
+                'cursor': request.query_params.get('cursor'),
+            }, sort_keys=True).encode('utf-8')).hexdigest()
+
+        if cacheable and cache_key:
+            try:
+                cached = _django_cache.get(cache_key)
+            except Exception:
+                cached = None
+            if cached is not None:
+                return Response(
+                    self._build_response(
+                        results=cached['results'],
+                        next_cursor=cached['next_cursor'],
+                        has_more=cached['has_more'],
+                        source='canonical_event_store',
+                        weights_version=cached.get('weights_version', 'core-materialized'),
+                        entitlements=entitlements,
+                        scope=scope,
+                        scope_source=scope_source,
+                        symbols=symbols,
+                        watchlist_group_ids=watchlist_group_ids,
+                        sort=sort,
+                        window=window,
+                        limit=limit,
+                        session_date=session_date.isoformat() if session_date else None,
+                    )
+                )
 
         if not symbols:
             if explicit_scope or scope == 'tracked':
@@ -1342,6 +1520,17 @@ class RealtimeWhaleFeedAggregateView(RealtimeUnifiedAlertsView):
         weights_version = 'core-materialized'
         if results:
             weights_version = str(results[0].get('weights_version') or weights_version)
+
+        if cacheable and cache_key:
+            try:
+                _django_cache.set(cache_key, {
+                    'results': results,
+                    'next_cursor': next_cursor,
+                    'has_more': has_more,
+                    'weights_version': weights_version,
+                }, timeout=15)
+            except Exception:
+                pass
 
         return Response(
             self._build_response(

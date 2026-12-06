@@ -45,6 +45,7 @@ import logging
 import math
 import statistics
 from datetime import date, datetime, time, timedelta, timezone
+from django.db import transaction
 from django.utils import timezone as dj_timezone
 
 from market_data.pricing import effective_close
@@ -145,6 +146,8 @@ def _compute_session_facts_from_rows(
             continue
         if executed_at.tzinfo is None:
             executed_at = executed_at.replace(tzinfo=timezone.utc)
+        # T-08: floor theo giờ ICT để bucket 4h/1D đúng 00:00+07:00 (không phải UTC).
+        executed_at = dj_timezone.localtime(executed_at)
         bucket_key = _floor_bucket(executed_at, bucket_minutes)
         if bucket_key not in buckets:
             buckets[bucket_key] = {'buy': 0.0, 'sell': 0.0, 'total': 0.0, 'whale': 0.0}
@@ -564,6 +567,8 @@ def _aggregate_market_from_rows(
         ts = row['timestamp']
         if ts.tzinfo is None:
             ts = ts.replace(tzinfo=timezone.utc)
+        # Khớp whale path: floor theo ICT, nếu không key 4h/1D lệch nhau khi merge buckets.
+        ts = dj_timezone.localtime(ts)
         key = _floor_bucket(ts, bucket_minutes)
         side = str(row.get('side') or '').strip().upper()
         match_type = str(row.get('match_type') or '').strip().upper()
@@ -649,12 +654,11 @@ def compute_session_facts_for_all_active(
 
     Dùng bởi Celery task materialize_session_facts.
     """
-    from django.utils.timezone import now
-
     from market_serving.models import SessionFacts, SessionFactsBucket
     from signal_intelligence.models import WhaleAlertCanonical
 
-    target_date = session_date or now().date()
+    # T-08: localdate() ICT thay now().date() (UTC) — đúng phiên lúc 00:30 ICT.
+    target_date = session_date or dj_timezone.localdate()
 
     normalized_symbol = str(symbol or '').strip().upper() or None
 
@@ -693,6 +697,27 @@ def compute_session_facts_for_all_active(
                 skipped += 1
                 continue
 
+            # T-08 dirty-check: facts đã materialize sau tick/whale mới nhất + còn bucket
+            # → skip (không ghi thừa mỗi 5 phút, không refresh coverage cho symbol này).
+            # Latest lấy từ rows/tick_rows đã load ở trên (tương đương aggregate Max,
+            # không tốn thêm query) và cover cả symbol chỉ có IntradayTick.
+            existing_facts = SessionFacts.objects.filter(symbol=symbol, session_date=target_date).first()
+            if existing_facts is not None and not existing_facts.stale:
+                _candidates = [r['executed_at'] for r in rows if r.get('executed_at') is not None]
+                _candidates += [r['timestamp'] for r in tick_rows if r.get('timestamp') is not None]
+                _latest = max(_candidates) if _candidates else None
+                if _latest is not None and _latest.tzinfo is None:
+                    _latest = _latest.replace(tzinfo=timezone.utc)
+                _computed_at = existing_facts.computed_at
+                if _computed_at is not None and _computed_at.tzinfo is None:
+                    _computed_at = _computed_at.replace(tzinfo=timezone.utc)
+                if (
+                    _latest is not None and _computed_at is not None and _computed_at >= _latest
+                    and SessionFactsBucket.objects.filter(session_facts=existing_facts).exists()
+                ):
+                    skipped += 1
+                    continue
+
             result = _compute_session_facts_from_rows(rows, bucket_minutes=_BUCKET_MINUTES, symbol=symbol, session_date=target_date)
             if result is None:
                 # S5: ngay co tick nhung khong co whale canonical van phai materialize.
@@ -710,68 +735,62 @@ def compute_session_facts_for_all_active(
                     'total_sell_volume': total_sell,
                 }
 
-            facts_obj, _ = SessionFacts.objects.update_or_create(
-                symbol=symbol,
-                session_date=target_date,
-                defaults={
-                    'cvd_normalized': result['cvd_normalized'],
-                    'buy_strength': result['buy_strength'],
-                    'institutional_strength': result['institutional_strength'],
-                    'whale_net_flow': result['whale_net_flow'],
-                    'dark_flow_score': result['dark_flow_score'],
-                    'total_buy_volume': result['total_buy_volume'],
-                    'total_sell_volume': result['total_sell_volume'],
-                    'source': SessionFacts.SourceChoices.COMPUTED,
-                    'stale': False,
-                },
-            )
-
-            SessionFactsBucket.objects.filter(session_facts=facts_obj).delete()
-            from market_data.models import DailyPrice
-            _daily = DailyPrice.objects.filter(symbol=symbol, date=target_date).first()
-            _dv = int(_daily.volume or 0) if _daily else 0
-            _rc = _ref_close(_daily)
-            market = _aggregate_market_from_rows(
-                tick_rows, 15,
-                daily_volume=_dv,
-                ref_close=_rc,
-            )
+            # Build buckets trước khi ghi (chỉ đọc DB); ghi facts+buckets atomic (T-08).
+            # daily_row/daily_volume đã fetch ở đầu vòng lặp — không fetch/tính lại.
             bucket_rows = _build_bucket_rows(
                 rows, market=market, tick_rows=tick_rows,
-                daily_volume=_dv, ref_close=_rc,
+                daily_volume=daily_volume, ref_close=_ref_close(daily_row),
                 symbol=symbol, session_date=target_date,
             )
-            if bucket_rows:
-                SessionFactsBucket.objects.bulk_create([
-                    SessionFactsBucket(
-                        session_facts=facts_obj,
-                        symbol=symbol,
-                        session_date=target_date,
-                        window=bucket_row['window'],
-                        bucket_minutes=bucket_row['bucket_minutes'],
-                        bucket_ts=bucket_row['bucket_ts'],
-                        cumulative_cvd=bucket_row['cumulative_cvd'],
-                        buy_strength=bucket_row['buy_strength'],
-                        institutional_strength=bucket_row['institutional_strength'],
-                        buy_volume=bucket_row['buy_volume'],
-                        sell_volume=bucket_row['sell_volume'],
-                        market_buy_value=bucket_row['market_buy_value'],
-                        market_sell_value=bucket_row['market_sell_value'],
-                        market_buy_shares=bucket_row['market_buy_shares'],
-                        market_sell_shares=bucket_row['market_sell_shares'],
-                        market_delta_high=bucket_row['market_delta_high'],
-                        market_delta_low=bucket_row['market_delta_low'],
-                        has_intrabar_excursion=bucket_row['has_intrabar_excursion'],
-                        auction_value=bucket_row['auction_value'],
-                        trade_count=bucket_row['trade_count'],
-                        whale_buy_value=bucket_row['whale_buy_value'],
-                        whale_sell_value=bucket_row['whale_sell_value'],
-                        cvd_source=bucket_row['cvd_source'],
-                        coverage_ratio=bucket_row['coverage_ratio'],
-                        over_coverage_detected=bool(bucket_row.get('over_coverage_detected') or False),
-                    )
-                    for bucket_row in bucket_rows
-                ])
+            with transaction.atomic():
+                facts_obj, _ = SessionFacts.objects.update_or_create(
+                    symbol=symbol,
+                    session_date=target_date,
+                    defaults={
+                        'cvd_normalized': result['cvd_normalized'],
+                        'buy_strength': result['buy_strength'],
+                        'institutional_strength': result['institutional_strength'],
+                        'whale_net_flow': result['whale_net_flow'],
+                        'dark_flow_score': result['dark_flow_score'],
+                        'total_buy_volume': result['total_buy_volume'],
+                        'total_sell_volume': result['total_sell_volume'],
+                        'source': SessionFacts.SourceChoices.COMPUTED,
+                        'stale': False,
+                    },
+                )
+
+                SessionFactsBucket.objects.filter(session_facts=facts_obj).delete()
+                if bucket_rows:
+                    SessionFactsBucket.objects.bulk_create([
+                        SessionFactsBucket(
+                            session_facts=facts_obj,
+                            symbol=symbol,
+                            session_date=target_date,
+                            window=bucket_row['window'],
+                            bucket_minutes=bucket_row['bucket_minutes'],
+                            bucket_ts=bucket_row['bucket_ts'],
+                            cumulative_cvd=bucket_row['cumulative_cvd'],
+                            buy_strength=bucket_row['buy_strength'],
+                            institutional_strength=bucket_row['institutional_strength'],
+                            buy_volume=bucket_row['buy_volume'],
+                            sell_volume=bucket_row['sell_volume'],
+                            market_buy_value=bucket_row['market_buy_value'],
+                            market_sell_value=bucket_row['market_sell_value'],
+                            market_buy_shares=bucket_row['market_buy_shares'],
+                            market_sell_shares=bucket_row['market_sell_shares'],
+                            market_delta_high=bucket_row['market_delta_high'],
+                            market_delta_low=bucket_row['market_delta_low'],
+                            has_intrabar_excursion=bucket_row['has_intrabar_excursion'],
+                            auction_value=bucket_row['auction_value'],
+                            trade_count=bucket_row['trade_count'],
+                            whale_buy_value=bucket_row['whale_buy_value'],
+                            whale_sell_value=bucket_row['whale_sell_value'],
+                            cvd_source=bucket_row['cvd_source'],
+                            coverage_ratio=bucket_row['coverage_ratio'],
+                            over_coverage_detected=bool(bucket_row.get('over_coverage_detected') or False),
+                        )
+                        for bucket_row in bucket_rows
+                    ])
             upserted += 1
             upserted_symbols.append(symbol)
 

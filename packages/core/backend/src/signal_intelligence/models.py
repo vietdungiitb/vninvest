@@ -67,6 +67,7 @@ class UnifiedAlert(models.Model):
         indexes = [
             models.Index(fields=['symbol', 'session_date', 'alert_type']),
             models.Index(fields=['severity', 'triggered_at']),
+            models.Index(fields=['symbol', 'triggered_at'], name='sig_unif_sym_trig_idx'),
         ]
 
     def __str__(self):
@@ -101,6 +102,9 @@ class WhaleAlertCanonical(models.Model):
         indexes = [
             models.Index(fields=['symbol', 'session_date', 'side']),
             models.Index(fields=['is_dark_flow', 'executed_at']),
+            models.Index(fields=['symbol', 'executed_at'], name='sig_whale_sym_exec_idx'),
+            models.Index(fields=['symbol', 'session_date', 'matched_value'], name='sig_whale_sym_dt_val_idx'),
+            models.Index(fields=['symbol', 'matched_value'], name='sig_whale_sym_val_idx'),
         ]
 
     def __str__(self):
