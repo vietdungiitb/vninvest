@@ -36,10 +36,13 @@ _PENDING_MAX = 500
 
 def _write_audit_event_safe(payload):
     """Wrapper chay trong audit_executor: dong connection trong finally."""
+    from django.db import connection
     try:
         AuditEvent.objects.create(**payload)
     finally:
-        close_old_connections()
+        # Don't close test/atomic connections; production worker threads return connections here.
+        if not connection.in_atomic_block:
+            close_old_connections()
 
 
 def _audit_write_done(future):

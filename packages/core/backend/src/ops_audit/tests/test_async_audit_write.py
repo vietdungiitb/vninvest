@@ -69,6 +69,6 @@ class AsyncAuditWriteTests(TestCase):
         path = _path('worker-err')
         with patch.object(AuditEvent.objects, 'create', side_effect=ValueError('db down')):
             response = mw.RequestTraceMiddleware(get_response=_ok)(self._req(path))
-        self.assertEqual(response.status_code, 200)
-        mw.flush_audit_events(timeout=10)
+            self.assertEqual(response.status_code, 200)
+            mw.flush_audit_events(timeout=10)
         self.assertFalse(AuditEvent.objects.filter(resource_id=path).exists())
