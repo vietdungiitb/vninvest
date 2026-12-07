@@ -695,13 +695,12 @@ def build_whale_buckets(symbol, window, from_dt=None, to_dt=None, min_value=_WHA
         )
     except DatabaseError:
         candle_dates = []
-    if window in ('4h', '1D', '1W'):
-        for cd in candle_dates:
-            key_dt = datetime.combine(cd, time.min)
-            key_dt = timezone.make_aware(key_dt, timezone.get_current_timezone()) if timezone.is_naive(key_dt) else key_dt
-            key = _whale_bucket_key(key_dt, window)
-            if key not in buckets:
-                buckets[key] = {'buy': 0, 'sell': 0, 'count': 0, 'date': cd}
+    for cd in candle_dates:
+        key_dt = datetime.combine(cd, time.min)
+        key_dt = timezone.make_aware(key_dt, timezone.get_current_timezone()) if timezone.is_naive(key_dt) else key_dt
+        key = _whale_bucket_key(key_dt, window)
+        if key not in buckets:
+            buckets[key] = {'buy': 0, 'sell': 0, 'count': 0, 'date': cd}
 
     # price = close cua ngay (DailyPrice) cho bucket — 1 query bulk, khong N+1.
     price_map = {}
