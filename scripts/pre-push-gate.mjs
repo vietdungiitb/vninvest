@@ -95,6 +95,48 @@ function run(cmd, args, cwd = REPO, timeoutMs = 0) {
   return { code: r.status, out: (r.stdout || "") + (r.stderr || "") };
 }
 
+/**
+ * Python co that hay chi la stub? May Windows khong cai Python tra ENOENT
+ * (`code === null`) hoac App Execution Alias tra exit 9009 kem
+ * "Python was not found". Ca hai la CHUA CHAY, khong phai FAIL cua checker.
+ * Python co that thi moi chay checker: loi that van FAIL (khong cho SKIP che drift).
+ */
+function classifyPythonProbe(r) {
+  if (r.code === null || r.code === 9009 || /Python was not found/i.test(r.out || "")) {
+    return { ok: false, why: "CHUA CHAY: thieu python" };
+  }
+  return { ok: true };
+}
+
+function probePython(py) {
+  return classifyPythonProbe(run(py, ["-c", "import sys"]));
+}
+
+// Negative self-test: stub/ENOENT/9009 => SKIP, checker loi that => FAIL.
+if (process.argv.includes("--self-test")) {
+  const failures = [];
+  const check = (name, cond, detail) => {
+    if (!cond) failures.push(`${name}: ${detail}`);
+  };
+  const stub = classifyPythonProbe({ code: 9009, out: "Python was not found; run without arguments to install from the Microsoft Store." });
+  check("stub 9009 => SKIP", stub.ok === false, JSON.stringify(stub));
+  const enoent = classifyPythonProbe({ code: null, launchError: "ENOENT: spawn python ENOENT", out: "" });
+  check("ENOENT => SKIP", enoent.ok === false, JSON.stringify(enoent));
+  const stubMsg = classifyPythonProbe({ code: 1, out: "Python was not found; ..." });
+  check("stub message => SKIP", stubMsg.ok === false, JSON.stringify(stubMsg));
+  const realErr = classifyPythonProbe({ code: 1, out: "UNWRAPPED: 3\nidentity_access/views.py:10" });
+  check("checker loi that => FAIL", realErr.ok === true, JSON.stringify(realErr));
+  const realMissing = probePython("__khong_co_python__");
+  check("spawn ENOENT that => SKIP", realMissing.ok === false, JSON.stringify(realMissing));
+  if (failures.length) {
+    console.error("pre-push-gate --self-test: FAIL");
+    failures.forEach((f) => console.error("  - " + f));
+    process.exit(1);
+  }
+  console.log("pre-push-gate --self-test: PASS (5/5 case)");
+  process.exit(0);
+}
+
 // ---------------------------------------------------------------- syntax gate
 // `node --check` trên mọi script .mjs đã sửa — chặn lỗi require/ESM (đã xảy ra
 // 1 lần trong phiên 2026-09-27: file .mjs dùng require => ReferenceError).
@@ -367,9 +409,13 @@ if (existsSync(adminUxGate)) {
     : existsSync(backendPyPosix)
       ? backendPyPosix
       : "python";
-  const r = run(adminPy, [adminUxGate]);
-  if (r.code !== 0) bad("admin-ux", r.out);
-  else ok("admin-ux", (r.out.match(/check_admin_ux:.*/) || ["PASS"])[0].trim());
+  const py = probePython(adminPy);
+  if (!py.ok) skip("admin-ux", py.why);
+  else {
+    const r = run(adminPy, [adminUxGate]);
+    if (r.code !== 0) bad("admin-ux", r.out);
+    else ok("admin-ux", (r.out.match(/check_admin_ux:.*/) || ["PASS"])[0].trim());
+  }
 } else skip("admin-ux", "khong co packages/core/backend/scripts/check_admin_ux.py");
 
 // ------------------------------------------- admin routing hai chiều (FE)
@@ -410,18 +456,22 @@ const envApps = [
   "commercial",
 ];
 if (existsSync(envChecker)) {
-  const r = run(PY, [envChecker, ...envApps]);
-  const offending = r.out
-    .split("\n")
-    .filter((l) => /UNWRAPPED:\s*[1-9]/.test(l) || /\.py:\d+/.test(l))
-    .slice(0, 10)
-    .join("\n");
-  if (r.code !== 0) {
-    bad("envelope-contract", offending || r.out.slice(0, 800));
-  } else {
-    // Report the real numbers, not a static description.
-    const apps = (r.out.match(/UNWRAPPED:\s*0/g) || []).length;
-    ok("envelope-contract", `${apps}/${envApps.length} app 0 UNWRAPPED`);
+  const py = probePython(PY);
+  if (!py.ok) skip("envelope-contract", py.why);
+  else {
+    const r = run(PY, [envChecker, ...envApps]);
+    const offending = r.out
+      .split("\n")
+      .filter((l) => /UNWRAPPED:\s*[1-9]/.test(l) || /\.py:\d+/.test(l))
+      .slice(0, 10)
+      .join("\n");
+    if (r.code !== 0) {
+      bad("envelope-contract", offending || r.out.slice(0, 800));
+    } else {
+      // Report the real numbers, not a static description.
+      const apps = (r.out.match(/UNWRAPPED:\s*0/g) || []).length;
+      ok("envelope-contract", `${apps}/${envApps.length} app 0 UNWRAPPED`);
+    }
   }
 } else skip("envelope-contract", "khong co check-envelope-contract.py");
 
@@ -435,21 +485,26 @@ const openapiBudget = join(
   "packages/core/backend/scripts/check-openapi-schema-budget.py",
 );
 if (existsSync(openapiBudget)) {
-  // Probe chinh xac: chi SKIP khi PY khong import duoc django (thieu runtime
-  // tren may nay — CHUA CHAY, chay VPS). Import duoc → chay budget nhu cu,
-  // loi spectacular that van FAIL (khong cho SKIP che drift).
-  const probe = run(PY, ["-c", "import django"], join(REPO, "packages/core/backend"));
-  const djangoMissing = probe.code !== 0 && /No module named ['"]django['"]/.test(probe.out || "");
-  if (djangoMissing) {
-    skip("openapi-budget", "django chua co tren may nay — CHUA CHAY; chay tren VPS staging");
+  const py = probePython(PY);
+  if (!py.ok) {
+    skip("openapi-budget", py.why);
   } else {
-    const r = run(PY, [openapiBudget], join(REPO, "packages/core/backend"));
-    if (r.code !== 0) {
-      bad("openapi-budget", r.out.split("\n").slice(0, 8).join("\n"));
+    // Probe chinh xac: chi SKIP khi PY khong import duoc django (thieu runtime
+    // tren may nay — CHUA CHAY, chay VPS). Import duoc → chay budget nhu cu,
+    // loi spectacular that van FAIL (khong cho SKIP che drift).
+    const probe = run(PY, ["-c", "import django"], join(REPO, "packages/core/backend"));
+    const djangoMissing = probe.code !== 0 && /No module named ['"]django['"]/.test(probe.out || "");
+    if (djangoMissing) {
+      skip("openapi-budget", "django chua co tren may nay — CHUA CHAY; chay tren VPS staging");
     } else {
-    // So no con lai, doc tu output that chu khong phai mo ta tinh.
-    const left = (r.out.match(/NO CON: Errors=(\d+), Warnings=(\d+)/) || [])[0];
-    ok("openapi-budget", left ? `${left} (no san, da baseline)` : "OK");
+      const r = run(PY, [openapiBudget], join(REPO, "packages/core/backend"));
+      if (r.code !== 0) {
+        bad("openapi-budget", r.out.split("\n").slice(0, 8).join("\n"));
+      } else {
+        // So no con lai, doc tu output that chu khong phai mo ta tinh.
+        const left = (r.out.match(/NO CON: Errors=(\d+), Warnings=(\d+)/) || [])[0];
+        ok("openapi-budget", left ? `${left} (no san, da baseline)` : "OK");
+      }
     }
   }
 } else skip("openapi-budget", "khong co check-openapi-schema-budget.py");

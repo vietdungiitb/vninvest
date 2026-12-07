@@ -1,8 +1,14 @@
+> ⚠️ **CẢNH BÁO — KHÔNG PHẢI TRẠNG THÁI HIỆN TẠI / NOT CURRENT STATUS**
+>
+> Tài liệu này **KHÔNG** phải nguồn sự thật duy nhất (SSOT). **Single source of truth (SSOT) duy nhất cho trạng thái hiện hành 2026-12-06:** [`docs/MASTER_TRACKING_2026Q4.md`](docs/MASTER_TRACKING_2026Q4.md) (`dev` @ `4055fcb5c`, origin/dev).
+>
+> Mọi số "trạng thái hiện tại / current status" trong file này là **lịch sử**, không phải trạng thái hiện tại; không dùng số ở đây để chốt quyết định — xem SSOT. Baselines/gates trên snapshot hiện hành: **CHƯA CHẠY** nếu chưa ghi rõ đã chạy.
+
 # VNInvest — Pro Stock Tracker & Robo-Advisor
 
-> **Trạng thái**: Sprint 17 ✅ COMPLETE — advisory multi-tab, preference-based synthesis, build success  
+> **Trạng thái hiện hành**: **[docs/MASTER_TRACKING_2026Q4.md](docs/MASTER_TRACKING_2026Q4.md)** (SSOT duy nhất, 2026-12-06 · `dev` @ `4055fcb5c`); *Sprint 17 COMPLETE* chỉ là ghi chú lịch sử.  
 > **Stack**: React + Django 6.0.3 + Daphne ASGI + Django Channels + Celery + Redis + vnbroker  
-> **Tài liệu đầy đủ**: [docs/ROADMAP_STATUS.md](docs/ROADMAP_STATUS.md)
+> **Tài liệu đầy đủ / trạng thái**: [docs/MASTER_TRACKING_2026Q4.md](docs/MASTER_TRACKING_2026Q4.md) (SSOT); [docs/ROADMAP_STATUS.md](docs/ROADMAP_STATUS.md) chỉ là tài liệu lịch sử.
 
 Portfolio Tracker cho chứng khoán Việt Nam (HOSE/HNX/UPCOM) với realtime WebSocket, analytics nâng cao (Sharpe/Sortino/Drawdown/TWR), whale alert detection, và admin operations dashboard.
 
@@ -28,7 +34,7 @@ pip install -r requirements.txt
 python manage.py migrate
 python manage.py seed_user              # creates a dev test user; password comes from the environment
 python manage.py seed_demo_data --reset # holdings, snapshots, watchlist demo
-python manage.py sync_stockprofile --mode all  # 3249 stock profiles
+python manage.py sync_stockprofile --mode all  # số profile sync kết quả; không phải trạng thái hiện tại (xem docs/MASTER_TRACKING_2026Q4.md)
 daphne -b 0.0.0.0 -p 8000 config.asgi:application
 ```
 
@@ -156,13 +162,13 @@ vnbroker API → Celery worker (5s) → collector → compute (VWAP/whale) → R
 ```powershell
 cd backend
 python manage.py test portfolio.tests.test_api_routes portfolio.tests.test_realtime_compute portfolio.tests.test_realtime_gateway portfolio.tests.test_analytics_advanced portfolio.tests.test_admin_ops
-# → 41/41 PASS
+# kết quả lịch sử, KHÔNG phải trạng thái hiện tại; trạng thái hiện tại + baseline/gate xem docs/MASTER_TRACKING_2026Q4.md (SSOT)
 ```
 
 ## Build Frontend
 ```powershell
 cd frontend
-npm run build   # → build/ ready, 0 errors
+npm run build   # kết quả lịch sử, không phải trạng thái hiện tại; trạng thái xem docs/MASTER_TRACKING_2026Q4.md
 ```
 
 ## Quy Dinh Bat Buoc: Delivery Playbook (Khong Ngoai Le)
@@ -225,7 +231,8 @@ Ghi chu:
 
 | Tài liệu | Nội dung |
 |----------|----------|
-| [docs/ROADMAP_STATUS.md](docs/ROADMAP_STATUS.md) | Trạng thái toàn dự án, kiến trúc, API contract, quy tắc phát triển |
+| [docs/MASTER_TRACKING_2026Q4.md](docs/MASTER_TRACKING_2026Q4.md) | **Trạng thái hiện hành — SSOT duy nhất (2026-12-06 · `dev` @ `4055fcb5c`)** |
+| [docs/ROADMAP_STATUS.md](docs/ROADMAP_STATUS.md) | Kiến trúc, API contract, quy tắc phát triển (lịch sử; trạng thái hiện tại xem docs/MASTER_TRACKING_2026Q4.md) |
 | [docs/SPRINT_EXECUTION_LOG.md](docs/SPRINT_EXECUTION_LOG.md) | Lịch sử công việc chi tiết theo sprint |
 | [docs/MODULE_TREE_WORKFLOW.md](docs/MODULE_TREE_WORKFLOW.md) | Quy trình tự động cập nhật cây module/class/function/variable |
 | [docs/WEBSOCKET_EVENT_CONTRACT.md](docs/WEBSOCKET_EVENT_CONTRACT.md) | WS message envelope + event types |

@@ -101,8 +101,8 @@ function lineCount(abs) {
 // Định nghĩa đếm COPY từ docs/architecture/tools/measure_repo.py (không phát
 // minh lại): apps = thư mục có models.py/apps.py/migrations/0*.py, trừ
 // vninvest_core và _*; models = ^class ... models.Model; migrations =
-// migrations/0*.py; compose = root + 3 packages; beat = key 4-space trong
-// CELERY_BEAT_SCHEDULE.
+// migrations/\d+_*.py (nới từ 0*.py để bắt cả migration đánh số 9000_...);
+// compose = root + 3 packages; beat = key 4-space trong CELERY_BEAT_SCHEDULE.
 
 const FACTS = {
   djangoApps() {
@@ -143,7 +143,7 @@ const FACTS = {
     return walk(SRC, ['.py'])
       .filter((f) => {
         const r = relative(SRC, f).split(/[\\/]/).join('/');
-        return /\/migrations\/0[^/]*\.py$/.test('/' + r) &&
+        return /\/migrations\/\d+_[^/]*\.py$/.test('/' + r) &&
           !r.startsWith('vninvest_core/');
       }).length;
   },

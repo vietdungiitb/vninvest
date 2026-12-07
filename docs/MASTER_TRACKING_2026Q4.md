@@ -2,8 +2,9 @@
 
 > **Điểm vào duy nhất cho đội code.** Đọc file này để biết: dự án đang ở đâu, đã làm gì, làm tiếp cái gì, và bằng chứng ở đâu.
 >
-> **Cập nhật:** 2026-10-22 (rà soát PM lần 2) · **`dev` @ `91bad0440`** · **Gate:** `pre-push-gate` **34 PASS / 0 SKIP / 0 FAIL**
-> **Snapshot (2026-11-30):** dòng cập nhật phía trên là snapshot tại `91bad0440` (2026-10-22), KHÔNG phải HEAD hiện tại — tiến độ hiện hành xem [`HANDOFF_2026-11-30_SESSION_CLOSE.md`](./handoffs/HANDOFF_2026-11-30_SESSION_CLOSE.md) và [`PROGRESS_FOLLOWUP_20261130.md`](./PROGRESS_FOLLOWUP_20261130.md) (trên origin/dev plan branch).
+> **Cập nhật:** 2026-12-06 · **`dev` @ `4055fcb5cdb98dafb22f9829ec60bdb0314d0b79`** (origin/dev `4055fcb5c`) · đây là **single source of truth (SSOT) duy nhất** cho trạng thái hiện hành (xem `## Progress`).
+> **Gate/baseline 2026-12-06:** CHƯA CHẠY trên snapshot này (chưa chạy lại `pre-push-gate` / BE / FE / A11Y baseline); số baseline trong file là **lịch sử**, không phải kết quả hiện tại. W-D (SSOT docs) **in progress**. Xem `## Progress`.
+> **Lịch sử snapshot cũ:** trước 2026-12-06, mốc lịch sử ghi `dev` @ `91bad0440` (2026-10-22; khi đó `pre-push-gate` 34 PASS / 0 SKIP / 0 FAIL) — **KHÔNG còn là trạng thái hiện tại**, chỉ là snapshot lịch sử. Tham chiếu phiên cũ: [`HANDOFF_2026-11-30_SESSION_CLOSE.md`](./handoffs/HANDOFF_2026-11-30_SESSION_CLOSE.md) · [`PROGRESS_FOLLOWUP_20261130.md`](./PROGRESS_FOLLOWUP_20261130.md) (lịch sử, không phải SSOT hiện tại).
 > **Tài liệu chi tiết:** [`ROADMAP_MASTER_2026Q4_2027.md`](./ROADMAP_MASTER_2026Q4_2027.md) (kỹ thuật) · [`PM_REVIEW_20261022.md`](./PM_REVIEW_20261022.md) (**rà soát việc dang dở + kế hoạch tiếp theo**) · [`BAO_CAO_TONG_THE_TINH_NANG_VA_LO_TRINH_20261021.md`](./BAO_CAO_TONG_THE_TINH_NANG_VA_LO_TRINH_20261021.md) (quản lý) · [`COMPETITIVE_BENCHMARK_20261021.md`](./COMPETITIVE_BENCHMARK_20261021.md) (đối thủ, 108 URL) · [`HANDOVER_W0_FOUNDATION_20261022.md`](./HANDOVER_W0_FOUNDATION_20261022.md) (bàn giao) · [`AGENT_PROTOCOL.md`](./AGENT_PROTOCOL.md) (quy trình) · [`CLAIMS.md`](./CLAIMS.md) + [`CODE_CHANGE_AUDIT_LEDGER.md`](./CODE_CHANGE_AUDIT_LEDGER.md) (bằng chứng)
 
 ---
@@ -250,9 +251,9 @@ fail-before đo được · type-check 0 lỗi · lint 0 error · test 0 fail (B
 
 ## 9. Chỉ số đo (dashboard mỗi wave)
 
-| Chỉ số | Hiện tại | Mục tiêu cuối W3 |
+| Chỉ số | Hiện tại (số baseline lịch sử; CHƯA CHẠY lại 2026-12-06) | Mục tiêu cuối W3 |
 |---|---|---|
-| **Gate trong pre-push** | **34** | ≥ 37 + CI ≥ 1 workflow bật thật |
+| **Gate trong pre-push** | **34** (baseline đo 2026-10-22 trên `91bad0440`; CHƯA CHẠY lại trên snapshot 2026-12-06) | ≥ 37 + CI ≥ 1 workflow bật thật |
 | **Endpoint có contract test** | ~99%+ (gate `route-contract` **đã hồi sinh** PR #281 — quét 396 call, 0 path không resolve; allowlist còn **đúng 1 gap thật** = gap-3) | **100%** (sau khi Owner chốt gap-3) |
 | **Stub BE còn lại** | 28 (đã đóng 5) | **0** |
 | **Code chết** | ~3 000 LOC | **0** |
@@ -264,6 +265,8 @@ fail-before đo được · type-check 0 lỗi · lint 0 error · test 0 fail (B
 | **Activation rate** (đăng ký → first value trong 3 phút) | chưa đo | ≥ 40% |
 | **D1 / D7 retention** | chưa đo | 35% / 20% |
 | **Referral coefficient** | chưa có referral | ≥ 0,3 |
+
+> **2026-12-06 (W-D, snapshot `dev` @ `4055fcb5c`):** baselines/gates dưới đây đo ở commit cũ (ghi rõ ngày + sha) — **CHƯA CHẠY LẠI** trên snapshot hiện tại; CHƯA CHẠY không đọc là PASS. Kết quả kiểm tra tài liệu xem `## Progress`.
 
 **Baseline test để so:** BE full suite trên VPS staging = **3 468 test / failures=12 / errors=224 / skipped=7** (Entry 402, đo lại trên `origin/dev` — con số "11 fail" ở Entry 397 đã outdated) · FE vitest = **1 179 passed / 5 failed (2 file pre-existing)** · `pre-push-gate` = **34 PASS / 0 SKIP / 0 FAIL** (đo lại 2026-10-22 trên `dev` @ `91bad0440`) · **2 gate A11Y in "CHUA CHAY"** vì staging đang chạy build khác baseline (`ui-check-theme-contrast` · `ui-check-a11y-runtime`)
 
@@ -294,3 +297,11 @@ fail-before đo được · type-check 0 lỗi · lint 0 error · test 0 fail (B
 | Hệ quả | Bật CI lúc này = **40/40 fail = chặn mọi PR** ⇒ không sửa được bằng code |
 | Không mất gì | Toàn bộ logic gate vẫn chạy qua `agent-sync.ps1` bước 5 (README dòng 26–36) |
 | Việc cần Owner | Xử lý billing / spending limit GitHub Actions ⇒ rồi `git mv .github/workflows-disabled/*.yml .github/workflows/` |
+
+## Progress
+
+- 2026-12-06: W-D (worktree `vninvest-wt-audit-dev`, base `4055fcb5c`, origin/dev) đã sửa 3 gate script (audit-status-claims, pre-push-gate, check-system-design) + claims.json/01.01; self-test PASS (verified: 2026-12-06 @ 4055fcb5c).
+- 2026-12-06: **W-D in progress** — worker W-D (worktree `vninvest-wt-audit-dev`, base `4055fcb5c`, origin/dev) đang hoàn thiện SSOT 2026-12-06 cho đúng 4 file tài liệu (README.md, PROGRESS_DASHBOARD.md, docs/ROADMAP_STATUS.md, docs/MASTER_TRACKING_2026Q4.md); không sửa scripts/packages/_meta/CLAIMS/docs khác; chưa commit (verified: 2026-12-06 @ 4055fcb5c).
+- 2026-12-06: **Baselines/gates CHƯA CHẠY** trên snapshot `dev` @ `4055fcb5c` 2026-12-06 — chưa chạy lại `pre-push-gate`, BE full suite, FE vitest, A11Y, build; số baseline trong file là lịch sử, CHƯA CHẠY không được đọc là PASS (verified: 2026-12-06 @ 4055fcb5c).
+- 2026-12-06: banner SSOT + hạ số "trạng thái hiện tại" về lịch sử ở README.md / PROGRESS_DASHBOARD.md / docs/ROADMAP_STATUS.md; docs/MASTER_TRACKING_2026Q4.md là SSOT duy nhất; không thêm link rỗng (verified: 2026-12-06 @ 4055fcb5c).
+- 2026-12-06: `node scripts/audit-status-claims.mjs --strict` đã chạy sau khi sửa 4 file docs → **exit 0**, 0 dòng khẳng định trạng thái thiếu mốc; CLAIMS.md đang mở không chặn, không sửa CLAIMS (verified: 2026-12-06 @ 4055fcb5c).

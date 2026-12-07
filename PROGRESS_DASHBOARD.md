@@ -1,7 +1,10 @@
 # VNInvest — Progress Dashboard
-> ## ⚠️ TÀI LIỆU LỊCH SỬ — KHÔNG PHẢI TRẠNG THÁI HIỆN TẠI
+
+> ⚠️ **CẢNH BÁO — KHÔNG PHẢI TRẠNG THÁI HIỆN TẠI / NOT CURRENT STATUS**
 >
-> Cập nhật gần nhất: **2026-10-03**. Trạng thái hiện hành: [`docs/MASTER_TRACKING_2026Q4.md`](docs/MASTER_TRACKING_2026Q4.md).
+> Tài liệu này là **lịch sử**, **KHÔNG** phải nguồn sự thật duy nhất (SSOT). **Single source of truth (SSOT) duy nhất cho trạng thái hiện hành 2026-12-06:** [`docs/MASTER_TRACKING_2026Q4.md`](docs/MASTER_TRACKING_2026Q4.md) (`dev` @ `4055fcb5c`, origin/dev).
+>
+> Mọi số trạng thái hiện tại dưới đây (ngày, sprint, build, metric) là **snapshot lịch sử**; **không** dùng số ở đây để chốt quyết định — xem SSOT. Baselines/gates trên snapshot hiện hành: **CHƯA CHẠY** nếu chưa ghi rõ đã chạy. *(trước đây mốc ghi 2026-10-03 — không còn là trạng thái hiện tại.)*
 >
 > **Lưu ý về các gate "Legacy Decommission A–G" (dòng ~53–61):** chúng tham chiếu việc
 > "archive `frontend/`" — nhưng `frontend/` **đã không còn được git-track** (`git ls-files frontend` = 0)
@@ -72,9 +75,9 @@
 
 ---
 
-## Core Migration Metrics
+## Core Migration Metrics (lịch sử — snapshot cũ, KHÔNG phải trạng thái hiện tại; SSOT = docs/MASTER_TRACKING_2026Q4.md)
 
-| Metric | Current | Target |
+| Metric | (lịch sử) | Target |
 |--------|---------|--------|
 | SaaS pages (core) | 8 (AdminCore) + 26+ existing | All legacy replaced |
 | TS/TSX files converted | 34+ | All |

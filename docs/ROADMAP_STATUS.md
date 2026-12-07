@@ -1,7 +1,12 @@
+> ⚠️ **CẢNH BÁO — KHÔNG PHẢI TRẠNG THÁI HIỆN TẠI / NOT CURRENT STATUS**
+>
+> Tài liệu này là **lịch sử**, **KHÔNG** phải nguồn sự thật duy nhất (SSOT). **Single source of truth (SSOT) duy nhất cho trạng thái hiện hành 2026-12-06:** [`docs/MASTER_TRACKING_2026Q4.md`](MASTER_TRACKING_2026Q4.md) (`dev` @ `4055fcb5c`, origin/dev).
+>
+> Mọi số trạng thái hiện tại trong file này (ngày cập nhật, sprint, metric, test count) là **snapshot lịch sử**; **không** dùng số ở đây để chốt quyết định — xem SSOT. Baselines/gates trên snapshot hiện hành: **CHƯA CHẠY** nếu chưa ghi rõ đã chạy. *(mốc lịch sử cũ 2026-04-10 + sprint status — không còn là trạng thái hiện tại.)*
+
 # VNInvest — Trạng Thái Dự Án & Roadmap
 
-> **Cập nhật lần cuối**: 2026-04-10  
-> **Phiên bản codebase**: Sprint 17 COMPLETE / Sprint 18 CODE COMPLETE / Sprint 19 CODE COMPLETE FOR INTERNAL TEST / Sprint 23 CLOSED (CONDITIONAL GO) / Sprint 24 READY TO EXECUTE / Sprint 29 IN PROGRESS / Sprint 31 READY TO EXECUTE  
+> **Cập nhật lần cuối (lịch sử)**: 2026-04-10 — không phải trạng thái hiện tại; xem SSOT `docs/MASTER_TRACKING_2026Q4.md`.
 > **Tác giả**: Tự động tổng hợp từ toàn bộ quá trình phát triển Sprint 7–19
 
 ## Chuẩn hóa thuật ngữ
@@ -40,7 +45,7 @@
 - `docs/SPRINT19_DETAILED_PLAN.md`
 - `docs/SPRINT19_ACCEPTANCE_CHECKLIST.md`
 
-**Trang thai hien tai**: CODE COMPLETE FOR INTERNAL TEST.
+**Trang thai (lịch sử snapshot, không phải hiện tại; SSOT=docs/MASTER_TRACKING_2026Q4.md)**: CODE COMPLETE FOR INTERNAL TEST.
 
 **Da hoan tat trong codebase:**
 - Workspace mobile Expo + TypeScript da co va da type-check sach.
@@ -63,7 +68,7 @@
 
 Focus: chot no ky thuat sau audit backend v2, dong bo architecture boundary va rollout theo metric.
 
-Trang thai hien tai: CLOSED FOR CODING DELIVERY (CONDITIONAL GO cho staging/prod sign-off).
+Trang thai (lịch sử snapshot, không phải hiện tại; SSOT=docs/MASTER_TRACKING_2026Q4.md): CLOSED FOR CODING DELIVERY (CONDITIONAL GO cho staging/prod sign-off).
 
 Da hoan tat buoc chuan bi:
 - Co execution board + owner matrix + daily tracker + endpoint checklist.
@@ -86,7 +91,7 @@ Tai lieu chuan cho sprint nay:
 
 Focus: dong bo data consistency tren Dashboard giua snapshot/live, giam UX noise va chot mini canary validation.
 
-Trang thai hien tai: READY TO EXECUTE.
+Trang thai (lịch sử snapshot, không phải hiện tại; SSOT=docs/MASTER_TRACKING_2026Q4.md): READY TO EXECUTE.
 
 Muc tieu sprint:
 1. Hoist single source quote state cho Dashboard.
@@ -108,7 +113,7 @@ Tai lieu chuan cho sprint nay:
 
 Focus: dua context chart hien tai (du lieu so) vao luong tao AI advisory tabs de tang do chinh xac theo boi canh user dang xem.
 
-Trang thai hien tai: IN PROGRESS.
+Trang thai (lịch sử snapshot, không phải hiện tại; SSOT=docs/MASTER_TRACKING_2026Q4.md): IN PROGRESS.
 
 Muc tieu sprint:
 1. FE gui chart_context khi tao AI tab tren `/stocks/:symbol`.
@@ -136,7 +141,7 @@ Tai lieu implementation companion:
 
 Focus: chot buoc dau professionalization cho `/whale-alerts` de dong bo trust, semantics va observability truoc khi mo rong campaign intelligence.
 
-Trang thai hien tai: READY TO EXECUTE.
+Trang thai (lịch sử snapshot, không phải hiện tại; SSOT=docs/MASTER_TRACKING_2026Q4.md): READY TO EXECUTE.
 
 Muc tieu sprint:
 1. Fix threshold override consistency end-to-end tren realtime/aggregate/advisory.
@@ -160,7 +165,7 @@ Tai lieu implementation companion:
 
 Focus: xay panel canh bao hop nhat tren dashboard de nha dau tu nhan biet whale + dark flow + bien dong gia bat thuong ro rang trong 3 giay.
 
-Trang thai hien tai: IN PROGRESS (roadmap + docs + frontend phase 1 da co code).
+Trang thai (lịch sử snapshot, không phải hiện tại; SSOT=docs/MASTER_TRACKING_2026Q4.md): IN PROGRESS (roadmap + docs + frontend phase 1 da co code).
 
 Muc tieu sprint:
 1. Hop nhat nguon canh bao whale alert, dark flow alert va gia bat thuong vao mot luong hien thi.
@@ -191,7 +196,7 @@ Tien do cap nhat:
 
 **Focus**: Quan tri tai khoan gui mail Google bang OAuth2 token trong Django Admin (thay vi phu thuoc SMTP password)
 
-**Trang thai hien tai**: CODE COMPLETE — 19/19 tests PASS, `manage.py check` 0 issues. Con cho sign-off + canary staging.
+**Trang thai (lịch sử snapshot, không phải hiện tại; SSOT=docs/MASTER_TRACKING_2026Q4.md)**: CODE COMPLETE — 19/19 tests PASS, `manage.py check` 0 issues. Con cho sign-off + canary staging.
 
 **Da hoan tat:**
 - Mo rong model `SystemEmailAccount` voi `auth_type=google_oauth2` va 10 truong OAuth token fields.
@@ -702,9 +707,11 @@ python manage.py realtime_tick --sync --user-id 3
 
 ---
 
-## 13. Metrics Hiện Tại
+## 13. Metrics (lịch sử — snapshot cũ, KHÔNG phải trạng thái hiện tại; SSOT = docs/MASTER_TRACKING_2026Q4.md)
 
-| Metric | Giá trị |
+> Số dưới đây đo ở snapshot lịch sử, **CHƯA CHẠY lại** trên snapshot hiện hành 2026-12-06 `dev` @ `4055fcb5c`; xem SSOT cho trạng thái hiện tại.
+
+| Metric | Giá trị (lịch sử) |
 |--------|---------|
 | Backend tests pass | **83/83** |
 | Frontend build | ✅ 0 errors (293 kB gz) |
@@ -712,4 +719,4 @@ python manage.py realtime_tick --sync --user-id 3
 | Web routes working | 100% |
 | WebSocket duplication | 0 (single hook) |
 | Sprint hoàn thành | 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 |
-| Sprint tiếp theo | 29 (READY TO EXECUTE - AI Advisory + Kline Chart Context) |
+| Sprint tiếp theo | không theo dõi ở đây (lịch sử 2026-04; trạng thái hiện tại xem docs/MASTER_TRACKING_2026Q4.md) |
