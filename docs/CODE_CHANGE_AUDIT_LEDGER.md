@@ -1,3 +1,24 @@
+## Entry 763: fix PgBouncer max_client_conn — realtime-prefetch thread/connection leak (2026-12-08)
+
+- **Branch**: `feat/pgbouncer-leak-fix` -> merge `--ff-only` vao `dev` = `dc49db348` (da push origin/dev).
+  DEVIATION (ghi nhan): day thang `dev`, khong qua PR — ly do staging 500 can fix gap; tu nay tuan thu PR flow.
+- **Root cause**: `_fetch_with_timeout` tao 1 ThreadPoolExecutor/symbol, khong shutdown duong success;
+  `fetch_realtime_price` cham ORM gian tiep (provider health/config) -> moi thread giu 1 Django conn
+  khong dong; prefetch worker om ~1000 slot PgBouncer -> `auth/me`, `identity/profile`,
+  `alert-center/summary` 500 hang loat (`identity_access/authentication.py:30`).
+  `401 /api/v1/entitlement` lanh tinh (frontend fallback free). Chung cu: `docs/VPS_STAGING_PGBOUNCER_DIAG_20261208.md`.
+- **Fix** (`realtime_prefetch.py` +171/-116; test +109/-1; `deploy-staging.sh` +12; `docker-compose.staging.yml` +1):
+  1 executor/shard (max_workers env default 16, shutdown wait=False),
+  `_run_fetch_with_db_cleanup` (close_old_connections + finally close_all), main-thread finally close_all,
+  preload config/source 1 lan/shard (khong preload circuit), `CELERY_MAX_TASKS_PER_CHILD=50`,
+  check FD PgBouncer trong verify (warn > 500).
+- **Tests & Gates (tren VPS staging)**: fail-before 2 do; sau fix 18/18 PASS
+  (`market_serving.tests.test_realtime_prefetch`, gom `test_shard_slow_symbol_timeout` <20s);
+  B3 audit NEED_REVISION 1 vong -> AGREE; B8 code PASS 0 blocker/major x2.
+  `deploy-staging.sh --verify` exit 0; soak ~24 phut: FD 764 -> phang 91 (<200),
+  `max_client_conn` = 0, beat/worker RestartCount = 0.
+- **Con lai**: 3 file docs moi (diag/ledger/plan) chua commit; soak dai 1-2h tuy chon; PR retro cho `dc49db348` tuy Owner.
+- **Vong loop**: chi tiet tai `docs/LEDGER_PGBOUNCER_FIX_20261208.md`.
 ## Entry 762: re-audit OpenAPI CVD/whale realtime perf (D-PERF-01..07, T-01..T-11) (2026-12-06)
 
 - **Slice / Branch**: audit-only (khong commit) tren `D:\Mujoco Projects\vninvest-latest` @ `dev`.
