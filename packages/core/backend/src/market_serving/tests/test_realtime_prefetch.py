@@ -279,7 +279,7 @@ class RealtimePrefetchCorrectiveTestCase(TestCase):
 
         from market_serving.realtime_prefetch import prefetch_realtime_ticker_shard
 
-        def _slow(symbol):
+        def _slow(symbol, **kwargs):
             time.sleep(30)
             return {'symbol': symbol, 'close': 10.0}
 
@@ -338,3 +338,111 @@ class RealtimePrefetchCorrectiveTestCase(TestCase):
         total_warm = sum(len(p) for p in hydrate_plans)
         self.assertLessEqual(total_warm, 150)
         self.assertGreater(total_warm, 0)
+
+
+class RealtimePrefetchShardLeakTestCase(TestCase):
+    """Pin leak fix: 1 executor/shard, DB connections closed, empty shard safe."""
+
+    def setUp(self):
+        cache.clear()
+
+    def test_shard_uses_single_shared_executor(self):
+        import concurrent.futures
+
+        cache.set('realtime:shard:hot:0', ['S1', 'S2', 'S3', 'S4', 'S5'], timeout=600)
+
+        created = {'n': 0, 'shutdown': 0}
+        orig = concurrent.futures.ThreadPoolExecutor
+
+        class CountingExecutor(orig):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                created['n'] += 1
+
+            def shutdown(self, wait=True, cancel_futures=False):
+                created['shutdown'] += 1
+                super().shutdown(wait=wait, cancel_futures=cancel_futures)
+
+        with patch('concurrent.futures.ThreadPoolExecutor', CountingExecutor):
+            with patch('market_serving.realtime_prefetch.broadcast_ticker_update'):
+                with patch('market_data.vnbroker_adapter.fetch_realtime_price',
+                           return_value={'symbol': 'S1', 'close': 10.0}):
+                    from market_serving.realtime_prefetch import prefetch_realtime_ticker_shard
+
+                    result = prefetch_realtime_ticker_shard.run(tier='hot', shard_id=0)
+
+        self.assertEqual(result['status'], 'ok')
+        self.assertEqual(created['n'], 1)
+        self.assertGreaterEqual(created['shutdown'], 1)
+
+    def test_shard_closes_db_connections(self):
+        cache.set('realtime:shard:hot:0', ['A', 'B'], timeout=600)
+
+        close_calls = {'n': 0}
+        from django.db import connections
+
+        orig_close_all = connections.close_all
+
+        def counting_close_all(*a, **k):
+            close_calls['n'] += 1
+            return orig_close_all(*a, **k)
+
+        with patch('django.db.connections.close_all', counting_close_all):
+            with patch('market_serving.realtime_prefetch.broadcast_ticker_update'):
+                with patch('market_data.vnbroker_adapter.fetch_realtime_price',
+                           return_value={'symbol': 'A', 'close': 1.0}):
+                    from market_serving.realtime_prefetch import prefetch_realtime_ticker_shard
+
+                    prefetch_realtime_ticker_shard.run(tier='hot', shard_id=0)
+
+        self.assertGreaterEqual(close_calls['n'], 1)
+
+    def test_shard_empty_no_crash(self):
+        cache.set('realtime:shard:hot:0', [], timeout=600)
+
+        from market_serving.realtime_prefetch import prefetch_realtime_ticker_shard
+
+        result = prefetch_realtime_ticker_shard.run(tier='hot', shard_id=0)
+        self.assertEqual(result['status'], 'ok')
+        self.assertEqual(result['reason'], 'shard_empty')
+
+    def test_shard_bounded_queries_per_symbol(self):
+        # shard 3 symbols, fetch mocked pure: tổng query DB không tăng theo số symbol
+        # ở phần resolve config/source (config resolve 1 lần/shard, không per symbol).
+        from unittest.mock import MagicMock, patch
+
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from market_data import vnbroker_adapter as _va
+        from market_data import vnbroker_provider_health as _vh
+        from market_serving.realtime_prefetch import prefetch_realtime_ticker_shard
+
+        _active_config = MagicMock()
+        _active_config.data_source = 'VCI'
+        soc_mock = MagicMock(return_value={'preferred_provider': 'VCI'})
+        active_mock = MagicMock(return_value=_active_config)
+
+        counts = []
+        with patch.object(_vh, 'get_soc_vnbroker_config', soc_mock), \
+             patch.object(_va, 'get_active_config', active_mock), \
+             patch('django.db.connections.close_all'):
+            for symbols in (['ONE'], ['ONE', 'TWO', 'THREE']):
+                cache.clear()
+                cache.set('realtime:shard:hot:0', list(symbols), timeout=600)
+                soc_before = soc_mock.call_count
+                active_before = active_mock.call_count
+                with patch('market_serving.realtime_prefetch.broadcast_ticker_update'):
+                    with patch('market_data.vnbroker_adapter.fetch_realtime_price',
+                               return_value={'symbol': symbols[0], 'close': 1.0}):
+                        with CaptureQueriesContext(connection) as ctx:
+                            result = prefetch_realtime_ticker_shard.run(tier='hot', shard_id=0)
+                self.assertEqual(result['status'], 'ok')
+                counts.append(len(ctx))
+                # config resolve đúng 1 lần/shard, không per symbol
+                self.assertEqual(soc_mock.call_count - soc_before, 1)
+                self.assertEqual(active_mock.call_count - active_before, 1)
+
+        self.assertEqual(
+            counts[0], counts[1],
+            f'query count scaled with symbols: {counts}')

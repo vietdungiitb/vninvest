@@ -115,6 +115,18 @@ verify() {
     echo "       cho Django+celery — xem Entry 284)"
   fi
 
+  echo
+  echo "--- PgBouncer FD (nguy cơ leak conn) ---"
+  local fds
+  fds=$(timeout 15 docker exec vninvest-pgbouncer sh -c "ls /proc/1/fd | wc -l" 2>/dev/null | tr -d '[:space:]' || echo "")
+  if [ -z "$fds" ]; then
+    warn "pgbouncer FD: không đo được (container không chạy?)"
+  elif [ "$fds" -gt 500 ] 2>/dev/null; then
+    warn "pgbouncer FD=$fds — nguy cơ leak tái diễn"
+  else
+    ok "pgbouncer FD=$fds"
+  fi
+
   return $rc
 }
 

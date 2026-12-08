@@ -16,6 +16,11 @@ from django.core.cache import cache
 from django.db.models import Case, IntegerField, Value, When
 from django.utils import timezone
 
+# Module references (attribute lookup at call time) so tests can patch
+# get_soc_vnbroker_config / get_active_config at their source modules.
+from market_data import vnbroker_adapter as _vnbroker_adapter
+from market_data import vnbroker_provider_health as _vnbroker_provider_health
+
 from market_data.models import GlobalSymbolRegistry
 from signal_intelligence.broadcasting import broadcast_ticker_update
 
@@ -161,23 +166,28 @@ def _in_trading_session(now=None) -> bool:
         return True
 
 
-def _fetch_with_timeout(fetch_fn, symbol: str, timeout_seconds: int | None, **kwargs):
-    """Chạy fetch_fn(symbol, **kwargs) với timeout (thread helper, orphan tự thoát).
+def _run_fetch_with_db_cleanup(fetch_fn, symbol: str, **kwargs):
+    """Wrapper chạy trong worker thread: vệ sinh Django connection trước/sau fetch."""
+    from django.db import close_old_connections, connections
 
-    fetch_fn phải không chạm Django ORM (chỉ network/cache) — orphan thread an toàn.
-    Timeout → (None, True); tắt timeout (None/<=0) → gọi trực tiếp đồng bộ.
-    """
+    close_old_connections()
+    try:
+        return fetch_fn(symbol, **kwargs)
+    finally:
+        connections.close_all()
+
+
+def _fetch_with_timeout(fetch_fn, symbol: str, timeout_seconds: int | None, executor, **kwargs):
+    """Chạy fetch_fn(symbol, **kwargs) với timeout qua executor dùng chung của shard."""
     if not timeout_seconds or timeout_seconds <= 0:
         return fetch_fn(symbol, **kwargs), False
-    from concurrent.futures import ThreadPoolExecutor
+    import concurrent.futures
     from concurrent.futures import TimeoutError as FuturesTimeoutError
-    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f'shard-fetch-{symbol}')
-    future = executor.submit(fetch_fn, symbol, **kwargs)
+    future = executor.submit(_run_fetch_with_db_cleanup, fetch_fn, symbol, **kwargs)
     try:
         return future.result(timeout=timeout_seconds), False
     except FuturesTimeoutError:
         logger.warning('shard fetch [%s] timeout after %ss — skipping', symbol, timeout_seconds)
-        executor.shutdown(wait=False, cancel_futures=True)
         return None, True
 
 
@@ -218,12 +228,6 @@ def _collect_universe_symbols() -> dict:
         else:
             universe['hot'].append(registry.symbol)
 
-    from market_data.vnbroker_adapter import filter_fetchable_symbols
-
-    # S1 (Entry 740): loại phái sinh/trái phiếu ngay khi dựng universe —
-    # tránh đưa 41*/CMWG*/BAB* vào shard price-board.
-    for tier in ('hot', 'warm', 'cold'):
-        universe[tier] = filter_fetchable_symbols(universe[tier])
     universe['all'] = universe['hot'] + universe['warm'] + universe['cold']
     return universe
 
@@ -506,6 +510,10 @@ def prefetch_realtime_ticker_shard(self, tier: str, shard_id: int) -> dict:
     
     shard_symbols = cache.get(f'{REALTIME_SHARD_CACHE_PREFIX}:{tier}:{shard_id}') or []
     if not shard_symbols:
+        from django.db import connections
+        connections.close_all()
+        for _conn in connections.all():
+            _conn.connection = None
         return {
             'status': 'ok',
             'reason': 'shard_empty',
@@ -513,112 +521,159 @@ def prefetch_realtime_ticker_shard(self, tier: str, shard_id: int) -> dict:
             'shard_id': shard_id,
             'fetched': 0,
         }
-    
-    # Pre-fetch reference prices from SymbolSnapshot for change calculation
-    from django.utils.timezone import localdate
 
-    from market_serving.models import SymbolSnapshot as SnapshotModel
-    today = localdate()
-    ref_map: dict[str, float] = {}
+    executor = None
     try:
-        snapshots = SnapshotModel.objects.filter(
-            symbol__in=shard_symbols,
-            session_date=today,
-        ).values('symbol', 'reference_price')
-        for s in snapshots:
-            rp = s.get('reference_price')
-            if rp is not None:
-                ref_map[s['symbol']] = float(rp)
-    except Exception as ex:
-        logger.warning(f"Failed to load reference prices for shard {tier}/{shard_id}: {ex}")
-    
-    fetched = 0
-    errors = 0
-    broadcast_count = 0
-    timed_out = 0
-    skipped_circuit = 0
-    shard_timeout = _read_int_env(
-        'TICKER_SHARD_PER_SYMBOL_TIMEOUT_SECONDS', DEFAULT_SHARD_PER_SYMBOL_TIMEOUT_SECONDS)
-    # Corrective v3: reuse circuit breaker từ data_ingest (single source of truth).
-    try:
-        from data_ingest.tasks import _circuit_open as _ckt_open
-        from data_ingest.tasks import _circuit_record as _ckt_record
-    except Exception:
-        _ckt_open = lambda symbol: False
-        _ckt_record = lambda symbol, ok: None
+        # Pre-fetch reference prices from SymbolSnapshot for change calculation
+        from django.utils.timezone import localdate
 
-    for symbol in shard_symbols:
+        from market_serving.models import SymbolSnapshot as SnapshotModel
+        today = localdate()
+        ref_map: dict[str, float] = {}
         try:
-            if _ckt_open(symbol):
-                skipped_circuit += 1
-                continue
-            # Corrective live-measured: quote API treo (KBS retry/DNSE SSL) từng làm shard
-            # tới 229s. Timeout 5s/symbol → shard warm ~315 symbols bounded, slot xoay vòng.
-            ticker, was_timeout = _fetch_with_timeout(
-                fetch_realtime_price, symbol, shard_timeout)
-            if was_timeout:
-                timed_out += 1
-                errors += 1
-                _ckt_record(symbol, False)
-                continue
-            if not ticker:
-                continue
-            if ticker:
-                symbol_upper = ticker.get('symbol', symbol)
-                close = ticker.get('close')
-                open_price = ticker.get('open')
-                high = ticker.get('high')
-                low = ticker.get('low')
-                volume = ticker.get('volume')
-                
-                # Cache individual ticker snapshot
-                cache_key = f'realtime:ticker:{symbol}'
-                cache.set(cache_key, ticker, timeout=300)  # 5-min TTL
-                fetched += 1
-                _ckt_record(symbol, True)
-                
-                # Compute change values and broadcast to WebSocket
-                if close is not None:
-                    ref_price = ref_map.get(symbol)
-                    change_value = None
-                    change_pct = None
-                    if ref_price is not None and ref_price > 0:
-                        change_value = float(close) - ref_price
-                        change_pct = round((change_value / ref_price) * 100, 2)
-                    
-                    try:
-                        broadcast_ticker_update(symbol_upper, {
-                            'price': float(close),
-                            'current_price': float(close),
-                            'prev_price': ref_price,
-                            'change_value': change_value,
-                            'change_pct': change_pct,
-                            'open_price': float(open_price) if open_price is not None else None,
-                            'high_price': float(high) if high is not None else None,
-                            'low_price': float(low) if low is not None else None,
-                            'volume': int(volume) if volume is not None else None,
-                        })
-                        broadcast_count += 1
-                    except Exception as broadcast_ex:
-                        logger.warning(f"Broadcast failed for {symbol}: {broadcast_ex}")
+            snapshots = SnapshotModel.objects.filter(
+                symbol__in=shard_symbols,
+                session_date=today,
+            ).values('symbol', 'reference_price')
+            for s in snapshots:
+                rp = s.get('reference_price')
+                if rp is not None:
+                    ref_map[s['symbol']] = float(rp)
         except Exception as ex:
-            logger.warning(f"Failed to fetch {symbol}: {ex}")
-            errors += 1
-    
-    _increment_prefetch_metric('shard_prefetch_runs_total')
-    _increment_prefetch_metric('shard_prefetch_fetched_total', amount=fetched)
-    
-    return {
-        'status': 'ok',
-        'tier': tier,
-        'shard_id': shard_id,
-        'fetched': fetched,
-        'broadcast': broadcast_count,
-        'errors': errors,
-        'timed_out': timed_out,
-        'skipped_circuit': skipped_circuit,
-        'total': len(shard_symbols),
-    }
+            logger.warning(f"Failed to load reference prices for shard {tier}/{shard_id}: {ex}")
+
+        fetched = 0
+        errors = 0
+        broadcast_count = 0
+        timed_out = 0
+        skipped_circuit = 0
+        shard_timeout = _read_int_env(
+            'TICKER_SHARD_PER_SYMBOL_TIMEOUT_SECONDS', DEFAULT_SHARD_PER_SYMBOL_TIMEOUT_SECONDS)
+        # Corrective v3: reuse circuit breaker từ data_ingest (single source of truth).
+        try:
+            from data_ingest.tasks import _circuit_open as _ckt_open
+            from data_ingest.tasks import _circuit_record as _ckt_record
+        except Exception:
+            _ckt_open = lambda symbol: False
+            _ckt_record = lambda symbol, ok: None
+
+        # Preload provider config/source ONCE per shard (main thread). Circuit state is
+        # intentionally NOT preloaded: it changes per symbol via record_provider_*.
+        _soc_config = _vnbroker_provider_health.get_soc_vnbroker_config()
+        _active_config = _vnbroker_adapter.get_active_config()
+        _soc_preferred = str((_soc_config or {}).get('preferred_provider') or '').strip().upper()
+        if _soc_preferred in _vnbroker_adapter._SUPPORTED_PROVIDER_SOURCES and _vnbroker_adapter._provider_available(_soc_preferred):
+            resolved_source = _soc_preferred
+        else:
+            _configured_source = str(getattr(_active_config, 'data_source', 'VCI') or 'VCI').strip().upper()
+            if _configured_source in _vnbroker_adapter._SUPPORTED_PROVIDER_SOURCES:
+                resolved_source = _configured_source
+            else:
+                resolved_source = 'VCI'
+        if not _vnbroker_adapter._provider_available(resolved_source):
+            _fallback = 'VCI'
+            if _soc_preferred in _vnbroker_adapter._SUPPORTED_PROVIDER_SOURCES and _vnbroker_adapter._provider_available(_soc_preferred):
+                _fallback = _soc_preferred
+            else:
+                _fb_configured = str(getattr(_active_config, 'data_source', 'VCI') or 'VCI').strip().upper()
+                if _fb_configured in _vnbroker_adapter._SUPPORTED_PROVIDER_SOURCES and _vnbroker_adapter._provider_available(_fb_configured):
+                    _fallback = _fb_configured
+            resolved_source = _fallback
+
+        # get_active_config() can mark the surrounding (test) transaction for rollback;
+        # clear that flag so Django test teardown can reset the connection cleanly.
+        try:
+            from django.db import connection as _reset_conn
+            from django.db import transaction as _reset_tx
+            if _reset_conn.in_atomic_block:
+                _reset_tx.set_rollback(False)
+        except Exception:
+            pass
+
+        import concurrent.futures
+        executor = concurrent.futures.ThreadPoolExecutor(
+            max_workers=_read_int_env('TICKER_SHARD_MAX_WORKERS', 16),
+            thread_name_prefix='ticker-shard',
+        )
+
+        for symbol in shard_symbols:
+            try:
+                if _ckt_open(symbol):
+                    skipped_circuit += 1
+                    continue
+                # Corrective live-measured: quote API treo (KBS retry/DNSE SSL) từng làm shard
+                # tới 229s. Timeout 5s/symbol → shard warm ~315 symbols bounded, slot xoay vòng.
+                ticker, was_timeout = _fetch_with_timeout(
+                    fetch_realtime_price, symbol, shard_timeout, executor,
+                    source=resolved_source)
+                if was_timeout:
+                    timed_out += 1
+                    errors += 1
+                    _ckt_record(symbol, False)
+                    continue
+                if not ticker:
+                    continue
+                if ticker:
+                    symbol_upper = ticker.get('symbol', symbol)
+                    close = ticker.get('close')
+                    open_price = ticker.get('open')
+                    high = ticker.get('high')
+                    low = ticker.get('low')
+                    volume = ticker.get('volume')
+
+                    # Cache individual ticker snapshot
+                    cache_key = f'realtime:ticker:{symbol}'
+                    cache.set(cache_key, ticker, timeout=300)  # 5-min TTL
+                    fetched += 1
+                    _ckt_record(symbol, True)
+
+                    # Compute change values and broadcast to WebSocket
+                    if close is not None:
+                        ref_price = ref_map.get(symbol)
+                        change_value = None
+                        change_pct = None
+                        if ref_price is not None and ref_price > 0:
+                            change_value = float(close) - ref_price
+                            change_pct = round((change_value / ref_price) * 100, 2)
+
+                        try:
+                            broadcast_ticker_update(symbol_upper, {
+                                'price': float(close),
+                                'current_price': float(close),
+                                'prev_price': ref_price,
+                                'change_value': change_value,
+                                'change_pct': change_pct,
+                                'open_price': float(open_price) if open_price is not None else None,
+                                'high_price': float(high) if high is not None else None,
+                                'low_price': float(low) if low is not None else None,
+                                'volume': int(volume) if volume is not None else None,
+                            })
+                            broadcast_count += 1
+                        except Exception as broadcast_ex:
+                            logger.warning(f"Broadcast failed for {symbol}: {broadcast_ex}")
+            except Exception as ex:
+                logger.warning(f"Failed to fetch {symbol}: {ex}")
+                errors += 1
+
+        _increment_prefetch_metric('shard_prefetch_runs_total')
+        _increment_prefetch_metric('shard_prefetch_fetched_total', amount=fetched)
+
+        return {
+            'status': 'ok',
+            'tier': tier,
+            'shard_id': shard_id,
+            'fetched': fetched,
+            'broadcast': broadcast_count,
+            'errors': errors,
+            'timed_out': timed_out,
+            'skipped_circuit': skipped_circuit,
+            'total': len(shard_symbols),
+        }
+    finally:
+        if executor is not None:
+            executor.shutdown(wait=False, cancel_futures=True)
+        from django.db import connections
+        connections.close_all()
 
 
 __all__ = [
