@@ -56,3 +56,10 @@ Thứ tự theo plan §7.3 (chốt B4), ưu tiên trước 16:30 ICT cùng ngày
 | Pre-push gate (push nhánh) | SKIP có waiver | `SKIP_PRE_PUSH_GATE=1` — lý do + bằng chứng ở gates.md mục Push waiver |
 | AC4 ops (deploy/PT/run bù/counts) | CHƯA CHẠY | làm ở mục (b) ngay sau merge |
 | AC5 Sunday deep duration | CHƯA CHẠY | theo dõi lần chạy CN đầu sau deploy |
+
+## Addendum 16/12/2026 (sau merge #731 + deploy + chạy bù) — AC4 ĐÃ ĐÓNG
+
+- Merge `78020a969` + deploy staging exit 0 (verify PASS). PT kwargs DB đã sửa tay 365->10 và verify lại.
+- Chạy bù: queue `enrichment_eod` tồn ~6.000 message FIFO nên enqueue bị kẹt hàng chờ; coordinator chạy đồng bộ detached (`.run()`, cùng celery_task_id `240ccabd-...`, trigger operator) và purge bản queued trùng. Kết quả: exec `success` 1.498/1.498, failed=0, inserted 19.461, 1.220s; runlog `success` providers=[VCI]; inflight đã clear. Đếm DailyPrice 07-15/12: 797-905/ngày — đúng vùng baseline khỏe (794-1.064), không đạt ngưỡng chữ 1.349 (không thể đạt như giải thích ở ledger Entry 764 addendum/gates.md AC4 addendum).
+- Việc còn mở: (1) kiểm tra job đêm 17:05 ICT 16/12 (days=10) có vào chạy thật không do queue backlog — xem ServiceRunLog sáng 17/12; nếu kẹt hàng chờ thì xử lý throughput `enrichment_eod` ở slice ops riêng. (2) AC5 job sâu CN 20/12 (1825, VCI-only serial): đo thời lượng lần đầu, escalate nếu ≥9000s/lỗi SoftTimeLimit.
+- Claim: CAS `INGEST-REDUCE-1216` đóng bằng `npm run claim:close -- --slice INGEST-REDUCE-1216` ngay sau commit docs đóng phiên này; legacy CLAIMS row đã chuyển `done`.
