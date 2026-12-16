@@ -9,7 +9,7 @@ from data_ingest.tasks import (
     backfill_daily_prices,
     synthesize_intraday_bars_from_ticks,
 )
-from service_ops.models import ServiceRunLog
+from service_ops.models import BackfillExecutionRun, ServiceRunLog
 from service_ops.registry import ensure_service_registry, get_registered_service
 
 
@@ -158,6 +158,42 @@ class BackfillSoftTimeLimitTestCase(TestCase):
             )
 
         self.assertIsNone(cache.get('scheduler:inflight:slow-job'))
+
+    @patch('data_ingest.tasks._backfill_daily_prices_impl', side_effect=SoftTimeLimitExceeded())
+    def test_soft_time_limit_marks_run_and_log_failed(self, impl_mock):
+        cache.set('scheduler:inflight:slow-job', 'task-slow', timeout=600)
+        service = get_registered_service('backfill_daily_prices')
+        run_log = ServiceRunLog.objects.create(
+            service=service,
+            job_key='slow-job',
+            celery_task_id='task-slow',
+            trigger='beat_schedule',
+            status='running',
+        )
+        exec_run = BackfillExecutionRun.objects.create(
+            service=service,
+            job_key='slow-job',
+            trigger='beat_schedule',
+            mode='daily_delta',
+            status='running',
+            celery_task_id='task-slow',
+        )
+
+        with self.assertRaises(SoftTimeLimitExceeded):
+            backfill_daily_prices.run(
+                days=1,
+                symbols=['HPG'],
+                _scheduler_job_key='slow-job',
+                celery_task_id='task-slow',
+                service_run_log_id=run_log.id,
+            )
+
+        exec_run.refresh_from_db()
+        run_log.refresh_from_db()
+        self.assertEqual(exec_run.status, 'failed')
+        self.assertIsNotNone(exec_run.finished_at)
+        self.assertIn('soft time limit', (exec_run.error_summary or '').lower())
+        self.assertEqual(run_log.status, 'failed')
 
 
 class SynthesizeBarsCoverageRefreshTestCase(TestCase):
