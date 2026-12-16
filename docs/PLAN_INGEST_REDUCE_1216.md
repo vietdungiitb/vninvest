@@ -3,6 +3,7 @@
 > Slice ID: `INGEST-REDUCE-1216` · Branch: `feat/ingest-reduce-1216` · Claim commit: `6a2653459`.
 > Tác giả plan: planner Tier-E. Chỉ planning, KHÔNG sửa source.
 > Revision B3 vong 1 (commit này): đóng O1-O11 theo verdict `docs/evidence/ingest-reduce-1216/B3-subq.md` và `docs/evidence/ingest-reduce-1216/B3-deepseek.md`.
+> B4 errata (16/12/2026, coordinator theo B3 vòng 2 AGREE reservations): AC4 chấp nhận `success|partial` + failed ≤5%; ngưỡng thống nhất 1349; §6 sửa mapping lessons (thêm L-T02/L-G02/L-M07, tách L-M02 theo file, L-008 bỏ "bypass hook"); §7.3 bước 5 thêm `trigger='operator_run_now'` + inflight pre-check + đếm lỗi KBS. Quyết định B4: `docs/evidence/ingest-reduce-1216/B4-consensus.md`.
 
 ## 1. Mục tiêu + bằng chứng đã tự mở đọc
 
@@ -45,13 +46,13 @@
   - `vninvest_core.tests.test_price_migration_pause` (`test_flag_off_keeps_jobs`).
   - `vninvest_core.tests.test_reconcile_beat_1730` (3 test).
   - `service_ops.tests.test_scheduler_catalog` (catalog fixture không assert days).
-  - Cập nhật contract providers với assert cứng (O3/O8): `assertEqual(set(result['per_provider']), {'VCI'})`, `assertEqual(result['providers'], ['VCI'])` (nguồn `tasks.py:2140-2141`), và `assertEqual(service_run_log.output_summary['providers'], ['VCI'])` cho run log. Không dùng `assertNotIn` đơn thuần (L-V04).
+  - Cập nhật contract providers với assert cứng (O9): `assertEqual(set(result['per_provider']), {'VCI'})`, `assertEqual(result['providers'], ['VCI'])` (nguồn `tasks.py:2140-2141`), và `assertEqual(service_run_log.output_summary['providers'], ['VCI'])` cho run log. Không dùng `assertNotIn` đơn thuần (L-V04).
 - **AC4** ops sau deploy (khớp cơ chế §7.3):
   - PT kwargs trong DB = `{"days": 10, "_scheduler_job_key": "daily-backfill-prices-1700"}` (lệnh kiểm §7.2).
   - Run bù days=14 (enqueue với `_scheduler_job_key='daily-backfill-prices-1700'`) tạo ServiceRunLog + BackfillExecutionRun. Kiểm:
-    - `ServiceRunLog.status == 'success'`, `failed_count` (hoặc `failed_symbols_count`) ≤ 5% planned.
-    - `BackfillExecutionRun.status == 'success'/'partial'`, `requested_days == 14`, `planned_symbols_count` ≈ 1498, `failed_symbols_count / planned_symbols_count ≤ 5%`.
-    - Số mã có DailyPrice ≥ 1348/ngày (90% × 1498 universe fetchable) cho mỗi ngày giao dịch 07,08,09,10,11,14,15/12/2026 (lệnh §7.4). Công thức: `ngưỡng = ceil(0.90 * 1498) = 1349` → làm tròn 1348 cho an toàn; ghi rõ planned_symbols_count thực tế của run.
+    - `ServiceRunLog.status` ∈ {`success`, `partial`} (code đặt `partial` khi có bất kỳ failure — `tasks.py:2148,2189`; B4 errata theo B3-r2 subq R1), `failed_count` ≤ 5% planned; status `failed`/`skipped_dedup` = AC fail.
+    - `BackfillExecutionRun.status` ∈ {`success`, `partial`}, `requested_days == 14`, `planned_symbols_count` ≈ 1498, `failed_symbols_count / planned_symbols_count ≤ 5%`.
+    - Số mã có DailyPrice ≥ 1349/ngày cho mỗi ngày giao dịch 07,08,09,10,11,14,15/12/2026 (lệnh §7.4). Công thức: `ngưỡng = ceil(0.90 * 1498) = 1349` (dùng đúng 1349 — B4 errata thống nhất với B3-r2); ghi rõ planned_symbols_count thực tế của run.
   - Thời lượng job đêm days=10 và run bù days=14 đo từ `BackfillExecutionRun.started_at → finished_at` (`service_ops/models.py:685-686`) và so với soft_time_limit 10800s (`tasks.py:2216`).
 - **AC5** (mới, O5) theo dõi thời gian:
   - Job đêm days=10 hoàn thành < 10800s và không có `SoftTimeLimitExceeded`.
@@ -103,20 +104,23 @@ auditors: opencode-go/subq-savant-1.4-free#max, opencode/deepseek-v4.1-flash-fre
 
 ## 6. Lessons áp dụng
 
-`Lessons áp dụng: [L-002, L-M02 (migrations.md/multi-agent.md), L-005 (multi-agent.md), L-B01 (backend.md), L-B02 (backend.md), L-V01 (verification.md), L-V02 (verification.md), L-V03 (verification.md), L-V04 (verification.md), L-008 (multi-agent.md), L-M05 (multi-agent-2.md)]`
+`Lessons áp dụng: [L-002, L-M02-multi-agent, L-M02-migrations, L-005, L-B01, L-B02, L-V01, L-V02, L-V03, L-V04, L-T02, L-G02, L-008, L-M05, L-M07]`
 
-Checklist tick (đã sửa theo nội dung lesson thật):
-- [ ] L-002: claim trước code — đã có claim commit `6a2653459`; coder không code khi claim stale.
-- [ ] L-M02 (migrations.md:24 / multi-agent.md:94, ID trùng → ghi kèm tên file): không commit thẳng `dev`; làm trên nhánh `feat/ingest-reduce-1216`.
-- [ ] L-005 (multi-agent.md:55): không tạo worktree mới khi hook chưa commit; `git status --short` sạch trước.
-- [ ] L-B01 (backend.md:6): BE test cần Postgres thật trên VPS, không SQLite.
-- [ ] L-B02 (backend.md:20): test nằm 2 thư mục — chạy đúng cả `backend/src/<app>/tests/` và `backend/tests/`.
-- [ ] L-V01 (verification.md): cite file:line cho mọi claim trong plan (§1).
-- [ ] L-V02 (verification.md): không suy diễn PASS khi chưa đo — BE test baseline ghi CHƯA CHẠY.
-- [ ] L-V03 (verification.md:57): sau mỗi lần chạy lệnh ghi file, `git status --short` đối chiếu.
-- [ ] L-V04 (verification.md:73): assert giá trị thật (days==10, providers=={'VCI'}), không chỉ `assertNotIn`.
-- [ ] L-008 (multi-agent.md:81): không commit thẳng `dev`, không bypass hook.
-- [ ] L-M05 (multi-agent-2.md:6): slice sửa BE ⇒ bắt buộc Docker/Postgres, không có đường skip DB; chạy test trên VPS staging.
+Checklist tick (đã sửa theo nội dung lesson thật — B4 errata theo B3-r2 deepseek R1, coordinator đã tự đọc lại từng file):
+- [ ] L-002 (`multi-agent.md:19`): claim trước code — đã có claim commit `6a2653459`; coder không code khi claim stale.
+- [ ] L-M02-`multi-agent.md:94`: branch đúng `feat/<agent>` (agent = `ingest-reduce-1216`); L-M02-`migrations.md:24` là bài đọc migration head thật — slice không migration nên N/A, ghi kèm tên file để tránh nhầm ID trùng.
+- [ ] L-005 (`multi-agent.md:55`): không tạo worktree mới khi hook chưa commit; `git status --short` sạch trước. (Đã verify: hook chặn commit sai scope thật rồi thông sau migrate.)
+- [ ] L-B01 (`backend.md:6`): BE test cần Postgres thật trên VPS, không SQLite.
+- [ ] L-B02 (`backend.md:20`): test nằm 2 thư mục — xác nhận đường dẫn đúng trước khi kết luận lỗi test.
+- [ ] L-V01 (`verification.md:10`): phép đo/script đo phải có đối chứng biết trước đáp án; lệnh kiểm tồn tại phải đọc exit code, không đọc stdout rỗng.
+- [ ] L-V02 (`verification.md:35`): root cause kế thừa phải có phản chứng (fail-before chạy thật) trước khi hành động.
+- [ ] L-T02 (`tooling-traps.md:66`): citation là (file, dòng, nội dung) — mở đúng file đọc đúng dòng trích nguyên văn trước khi tin.
+- [ ] L-G02 (`build-gates.md:19`): không báo PASS cho thứ chưa chạy — ghi CHƯA CHẠY kèm lý do.
+- [ ] L-V03 (`verification.md:57`): sau mỗi lần chạy lệnh ghi file, `git status --short` đối chiếu, không commit sản phẩm phụ mặc định.
+- [ ] L-V04 (`verification.md:73`): assert giá trị thật (days==10, providers=={'VCI'}), không chỉ `assertNotIn`; có test dương tính.
+- [ ] L-008 (`multi-agent.md:81`): không commit thẳng `dev` — làm trên nhánh `feat/ingest-reduce-1216`, merge qua PR. (Kỷ luật bypass hook thuộc L-M07 `multi-agent-2.md:34`, không thuộc L-008.)
+- [ ] L-M05 (`multi-agent-2.md:6`): slice sửa BE ⇒ bắt buộc Docker/Postgres, không có đường skip DB; chạy test trên VPS staging.
+- [ ] L-M07 (`multi-agent-2.md:34`): gate fail chỉ trong worktree ⇒ đo lại 3 lần trước khi quyết định `--no-verify`; lý do phải nằm trong commit body nếu dùng.
 
 ## 7. Task breakdown cho coder
 
@@ -155,8 +159,9 @@ Mục tiêu: tránh job đêm days=365 chạy thêm 1 lần sau deploy song song
 3. Restart/verify `core-beat` (`docker-compose.prod.yml:293-302`) để beat đọc DB mới.
 4. 17:05 ICT: job đêm chạy với days=10 (verify ServiceRunLog/BackfillExecutionRun).
 5. Sau job đêm xong: enqueue run bù days=14:
-   `python manage.py shell -c "from data_ingest.tasks import backfill_daily_prices; r=backfill_daily_prices.delay(days=14, _scheduler_job_key='daily-backfill-prices-1700'); print(r.id)"`
-   (dùng `_scheduler_job_key='daily-backfill-prices-1700'` để task auto-tạo ServiceRunLog vì catalog có `service_key='backfill_daily_prices'` — `scheduler_catalog.py:77-84`; queue tự route `enrichment_eod` qua `TASK_ROUTES` — `queue_policy.py:136-150,218-224`).
+   `python manage.py shell -c "from data_ingest.tasks import backfill_daily_prices; r=backfill_daily_prices.delay(days=14, _scheduler_job_key='daily-backfill-prices-1700', trigger='operator_run_now'); print(r.id)"`
+   (dùng `_scheduler_job_key='daily-backfill-prices-1700'` để task auto-tạo ServiceRunLog vì catalog có `service_key='backfill_daily_prices'` — `scheduler_catalog.py:77-84`; queue tự route `enrichment_eod` qua `TASK_ROUTES` — `queue_policy.py:136-150,218-224`; `trigger='operator_run_now'` để phân biệt run bù với run beat trong `input_summary`/`BackfillExecutionRun` — `tasks.py:1851-1855,1899-1901`.)
+   Trước khi enqueue: kiểm inflight marker vắng (`cache.get('scheduler:inflight:daily-backfill-prices-1700') is None` trong Django shell — B4 errata theo B3-r2 subq R3: dedup guard `tasks.py:1818-1824` trả `skipped_dedup` TRƯỚC khi tạo ServiceRunLog nếu marker còn (TTL 7200s, chỉ bị clear ở đường terminal `:2207,:2294`); nếu bị dedup-skip thì chờ/clear marker rồi enqueue lại, không kết luận AC4 trên run bị skip). Trong lúc run bù chạy: đếm số dòng lỗi KBS trong log `vninvest-core-worker` (`grep -c kbbuddywts` trên cửa sổ run) và ghi vào evidence §7.5 (đóng B3-r2 subq R2; không đặt ngưỡng fail-slice, chỉ ghi số để theo dõi §8.2).
 6. Chạy §7.4 đếm DailyPrice.
 
 Nếu không kịp mốc 16:30 ICT: disable job trước 17:05 qua scheduler API (capability `disable` trong catalog) hoặc set PT `enabled=False` tay, cập nhật kwargs, verify, rồi re-enable cho ngày hôm sau. Không enqueue run bù cùng job_key khi job đêm đang chạy (dedup inflight chỉ bảo vệ cùng job_key).
@@ -164,7 +169,7 @@ Nếu không kịp mốc 16:30 ICT: disable job trước 17:05 qua scheduler API
 ### 7.4 Đếm DailyPrice theo ngày (AC4)
 
 `docker exec vninvest-core-db psql -U vninvest -d vninvest_core -c "SELECT date, count(*) AS n FROM market_data_dailyprice WHERE date BETWEEN DATE '2026-12-07' AND DATE '2026-12-15' GROUP BY date ORDER BY date;"`
-Ngưỡng: mỗi ngày giao dịch (07,08,09,10,11,14,15/12) ≥ 1348 mã (90% × 1498 universe fetchable). Cuối tuần 12,13/12 có thể 0 hoặc dữ liệu cũ — không tính fail.
+Ngưỡng: mỗi ngày giao dịch (07,08,09,10,11,14,15/12) ≥ 1349 mã (`ceil(0.90 × 1498) = 1349` universe fetchable — B4 errata thống nhất). Cuối tuần 12,13/12 có thể 0 hoặc dữ liệu cũ — không tính fail.
 
 ### 7.5 Evidence cần nộp
 
@@ -208,7 +213,7 @@ Ngưỡng: mỗi ngày giao dịch (07,08,09,10,11,14,15/12) ≥ 1348 mã (90% �
 
 - [ ] AC1, AC2 pass (unit test).
 - [ ] AC3: suite liệt kê pass trên VPS Postgres; assert cứng providers.
-- [ ] AC4: PT kwargs days=10 + ServiceRunLog/BackfillExecutionRun xanh + đếm DailyPrice ≥ 1348/ngày cho 7 ngày giao dịch.
+- [ ] AC4: PT kwargs days=10 + ServiceRunLog (`success`|`partial`, failed ≤5%) / BackfillExecutionRun xanh + đếm DailyPrice ≥ 1349/ngày cho 7 ngày giao dịch.
 - [ ] AC5: job đêm days=10 < 10800s; run bù days=14 < 10800s; job sâu CN đo thời lượng.
 - [ ] check-multi-agent exit 0; pre-push-gate + check-experiment-env exit 0.
 - [ ] Merge `--ff-only` vào `dev`, push.
