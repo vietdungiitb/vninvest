@@ -46,5 +46,11 @@
 | Pre-push gate (push nhánh) | SKIP có waiver | `SKIP_PRE_PUSH_GATE=1` + bằng chứng, ghi PR body/ledger |
 | Deploy + verify staging | exit 0 / PASS | `82c4bba30`, API healthy, 0 container chết |
 | Post-deploy code check | PASS | delay 1.5, budget 10/30/300, raise path, VCI healthy |
-| AC6 (418/429 thật) | CHƯA CHẠY | chờ cửa sổ sự kiện thật sau deploy |
+| AC6 (418/429 thật) | CHƯA CHẠY | chờ cửa sổ sự kiện thật sau deploy; retest 21:52 ICT 16/12: VCI healthy/closed rate_lim=0, anchored 418=0/429=0 — vẫn CHƯA CHẠY |
 | AC5 Sunday deep | CHƯA CHẠY | theo dõi lần chạy CN 20/12 |
+
+## Addendum retest AC6 — 16/12/2026 21:52 ICT (sau deploy ~1h)
+
+- Lệnh: provider-health payload + quét log `vninvest-core-worker` từ 13:56Z (lúc deploy) bằng pattern anchored (loại false-positive mili-giây).
+- Kết quả: VCI `healthy/closed`, `rate_limited_requests=0`, `consecutive_failures=0`, last success 20:55 ICT; KBS `half_open`, 40.576 failures liên tiếp (last success 04/12 — đúng bug circuit cũ, code mới đã deploy nhưng row DB giữ `opened_at` cũ tới khi có failure mới refresh). Anchored `418 = 0`, `429 = 0`, không có dòng log rate-limit nào.
+- Kết luận: AC6 vẫn `CHƯA CHẠY` (không có 418/429 thật trong cửa sổ sau deploy) — giữ nguyên trạng thái, không PASS giả. Retest khi có sự kiện thật hoặc job đêm/CN tạo tải lớn.
