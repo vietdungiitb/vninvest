@@ -4,6 +4,7 @@
 > Tác giả plan: planner Tier-E (opencode-go/beam-contributor#max). Chỉ planning, **KHÔNG sửa source**.
 > Plan trước liên quan: `docs/PLAN_INGEST_REDUCE_1216.md` (§8.1 ghi nhận follow-up bug circuit_opened_at; §8.2 ghi nhận fallback KBS còn sót).
 > Revision B3 vong 1 (commit này): đóng O1-O13 theo verdict `docs/evidence/ingest-vci-guard-1216/B3-subq-go.md` (commit `54eea18bf`) và `docs/evidence/ingest-vci-guard-1216/B3-subq.md` (commit `c33143934`).
+> B4 errata (16/12/2026, coordinator theo B3 vòng 2 AGREE x2 — `docs/evidence/ingest-vci-guard-1216/B3-subq-go-r2.md` `e3d734872`, `B3-subq-r2.md` `49d0ad3fd`): sửa citation L-T01 ở §6, sửa DoD mâu thuẫn AC5/AC6. Các reservation còn lại giao coder đóng ở B6/B7 (xem `B4-consensus.md`).
 > Mục tiêu: Owner duyệt giảm tần suất VCI để tránh bị chặn IP như KBS (VCI hiện là đường daily duy nhất). Siét 3 điểm: delay, phân loại rate-limit + backoff dài, fix circuit refresh.
 
 ## 0. Phản biện B3 (vòng 1) — ánh xạ objection → vị trí plan
@@ -167,7 +168,7 @@ Checklist tick (cite file:line):
 - [ ] L-V04 (`docs/LESSONS/verification.md:73`): assert giá trị thật + test dương tính.
 - [ ] L-G02 (`docs/LESSONS/build-gates.md:19`): không báo PASS cho thứ chưa chạy.
 - [ ] L-M07 (`docs/LESSONS/multi-agent-2.md:34`): gate fail chỉ trong worktree → đo 3 lần trước `--no-verify`; waiver `SKIP_PRE_PUSH_GATE=1` như slice trước.
-- [ ] L-T01 (`docs/LESSONS/tooling-traps.md:6` hoặc tương đương): citation (file, dòng, nội dung) — verify lại trước sửa.
+- [ ] L-T01 (`docs/LESSONS/tooling-traps.md:44`): giữ line-ending/EOL đúng blob gốc, `git diff --numstat` khớp dự kiến trước khi stage (B4 errata theo B3-r2 subq N1 + subq-go N4 — dòng :44, không lẫn L-T02 citation ở :66).
 
 ## 7. Cơ chế chi tiết (cho coder)
 
@@ -360,8 +361,8 @@ Test cụ thể (patch `time.sleep` để đo, không chờ thật):
 
 ## 10. Definition of Done
 
-- [ ] AC1-AC8 pass (unit test trên VPS Postgres).
-- [ ] AC5: suite liệt kê pass; không regression 2 contract test slice trước.
+- [ ] AC1-AC5, AC7, AC8 pass (unit test trên VPS Postgres); AC6 đóng theo falsifiable rule ở §2 (có 418/429 thật thì ghi số, không có thì CHƯA CHẠY + lý do — không tính fail slice).
+- [ ] AC5: suite liệt kê pass NGOẠI TRỪ 4 failure pre-existing đã đối chứng ở slice trước (phân biệt bằng tên test + sha base); không regression 2 contract test slice trước.
 - [ ] check-multi-agent exit 0; BE tests pass; makemigrations --check exit 0.
 - [ ] pre-push-gate waiver ghi rõ (SKIP_PRE_PUSH_GATE=1 + bằng chứng).
 - [ ] Merge `--ff-only` vào `dev`, push.
