@@ -32,6 +32,11 @@ class DataIngestBackfillTaskTests(TestCase):
     def setUpTestData(cls):
         ensure_service_registry()
 
+    def test_history_provider_contract_vci_only(self):
+        from data_ingest.tasks import _HISTORY_PROVIDERS
+
+        self.assertEqual(_HISTORY_PROVIDERS, ['VCI'])
+
     @patch('data_ingest.tasks.fetch_daily_history')
     def test_fetch_and_upsert_bucket_uses_adapter_ssot(self, fetch_daily_history_mock):
         fetch_daily_history_mock.return_value = [
@@ -164,8 +169,8 @@ class DataIngestBackfillTaskTests(TestCase):
         self.assertEqual(result['skipped_existing'], 1)
         self.assertEqual(result['failed_count'], 0)
         self.assertIn('per_provider', result)
-        self.assertIn('VCI', result['per_provider'])
-        self.assertIn('KBS', result['per_provider'])
+        self.assertEqual(set(result['per_provider']), {'VCI'})
+        self.assertEqual(result['providers'], ['VCI'])
 
         updated_row = DailyPrice.objects.get(symbol='ACB', date=date(2026, 5, 15))
         inserted_row = DailyPrice.objects.get(symbol='ACB', date=date(2026, 5, 16))
@@ -363,7 +368,7 @@ class DataIngestBackfillTaskTests(TestCase):
             'failed_count': 0,
             'planned_items': 1,
             'repaired_conflicts': 0,
-            'providers': ['VCI', 'KBS'],
+            'providers': ['VCI'],
         }
 
         result = ingest_daily_prices.run(days=2, symbols=['ACB'])
@@ -405,7 +410,7 @@ class DataIngestBackfillTaskTests(TestCase):
                 'failed_count': 0,
                 'planned_items': 2,
                 'repaired_conflicts': 0,
-                'providers': ['VCI', 'KBS'],
+                'providers': ['VCI'],
             }
 
         backfill_run_mock.side_effect = _backfill_side_effect
@@ -428,7 +433,7 @@ class DataIngestBackfillTaskTests(TestCase):
         self.assertTrue(service_run_log.output_summary['ingest_run_id'])
         self.assertEqual(result['coverage_refreshed_symbols'], 1)
         self.assertEqual(service_run_log.output_summary['coverage_refreshed_symbols'], 1)
-        self.assertEqual(service_run_log.output_summary['providers'], ['VCI', 'KBS'])
+        self.assertEqual(service_run_log.output_summary['providers'], ['VCI'])
         backfill_run_mock.assert_called_once_with(days=2, symbols=None, plan_items=None)
         coverage_row = GlobalSymbolCoverage.objects.get(
             registry=registry,
