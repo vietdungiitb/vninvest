@@ -19,7 +19,7 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-16T15:34:31.082Z",
-  "heartbeat": "2026-12-16T23:46:48.709Z",
+  "heartbeat": "2026-12-16T23:51:58.994Z",
   "ttlMinutes": 480,
   "status": "in-progress",
   "note": "Intraday tick blackout tu 03/12: KBS-first + 8s timeout giet attempt truoc khi VCI fallback + warm circuit skip 24h; siet: VCI-first/bo qua provider bi health-circuit mo + circuit per-(symbol,provider) + huy thread timeout; lessons L-002 L-M02 L-005 L-B01 L-B02 L-V01 L-V04 L-G02"
