@@ -24,7 +24,11 @@ from django.utils.dateparse import parse_datetime
 from django.utils.timezone import now
 
 from market_data.cafef.integrity import anchor_basis_q
-from market_data.vnbroker_adapter import fetch_daily_history, fetch_intraday_tape
+from market_data.vnbroker_adapter import (
+    VnbrokerRateLimitError,
+    fetch_daily_history,
+    fetch_intraday_tape,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -81,13 +85,16 @@ _HISTORY_PROVIDERS = ['VCI']
 # Per-provider inter-symbol delay (seconds).
 # VCI: tăng delay để giảm rate-limit; KBS: giữ nguyên default.
 _PROVIDER_INTER_SYMBOL_DELAY: dict[str, float] = {
-    'VCI': 0.5,
+    'VCI': 1.5,
     'KBS': 0.12,
 }
 _DEFAULT_INTER_SYMBOL_DELAY = 0.12
 _DAILY_HISTORY_RETRY_ATTEMPTS = 3
 _DAILY_HISTORY_RETRY_BACKOFF_SECONDS = 0.5
 _DAILY_HISTORY_RETRY_BACKOFF_MAX_SECONDS = 2.0
+_DAILY_HISTORY_RATE_LIMIT_BACKOFF_SECONDS = 10.0
+_DAILY_HISTORY_RATE_LIMIT_BACKOFF_MAX_SECONDS = 30.0
+_DAILY_HISTORY_RATE_LIMIT_BACKOFF_BUDGET_SECONDS = 300.0
 _INTRADAY_PLAN_DATASETS = ('intraday_ticks', 'intraday_bars')
 _INTRADAY_BAR_TIMEFRAMES = ('1m', '5m', '15m', '1H', '2H', '4H')
 _INTRADAY_PAGE_SIZE_BY_DEPTH_TIER = {
@@ -754,6 +761,7 @@ def _fetch_daily_history_with_retry(
     *,
     requested_start_date: date | None = None,
     requested_end_date: date | None = None,
+    rate_limit_backoff_budget: dict | None = None,
 ) -> tuple[list[dict], int, float]:
     attempts = max(int(_DAILY_HISTORY_RETRY_ATTEMPTS), 1)
     for attempt in range(1, attempts + 1):
@@ -770,13 +778,24 @@ def _fetch_daily_history_with_retry(
             rows = fetch_daily_history(symbol, **history_kwargs)
             latency_ms = (time.perf_counter() - started_at) * 1000.0
             return list(rows or []), attempt, latency_ms
-        except Exception:
+        except Exception as exc:
             if attempt >= attempts:
                 raise
-            backoff_seconds = min(
-                _DAILY_HISTORY_RETRY_BACKOFF_SECONDS * (2 ** (attempt - 1)),
-                _DAILY_HISTORY_RETRY_BACKOFF_MAX_SECONDS,
-            )
+            if isinstance(exc, VnbrokerRateLimitError):
+                desired_backoff = min(
+                    _DAILY_HISTORY_RATE_LIMIT_BACKOFF_SECONDS * (2 ** (attempt - 1)),
+                    _DAILY_HISTORY_RATE_LIMIT_BACKOFF_MAX_SECONDS,
+                )
+                if rate_limit_backoff_budget is not None:
+                    remaining = max(float(rate_limit_backoff_budget.get('remaining', 0.0)), 0.0)
+                    desired_backoff = min(desired_backoff, remaining)
+                    rate_limit_backoff_budget['remaining'] = remaining - desired_backoff
+                backoff_seconds = desired_backoff
+            else:
+                backoff_seconds = min(
+                    _DAILY_HISTORY_RETRY_BACKOFF_SECONDS * (2 ** (attempt - 1)),
+                    _DAILY_HISTORY_RETRY_BACKOFF_MAX_SECONDS,
+                )
             time.sleep(backoff_seconds)
 
     return [], attempts, 0.0
@@ -856,6 +875,7 @@ def _fetch_and_upsert_bucket(
     inter_symbol_delay: float = 0.12,
     plan_items: list[dict] | None = None,
     progress_callback=None,
+    rate_limit_backoff_budget: dict | None = None,
 ) -> dict:
     """
     Fetch daily history for a bucket of symbols using a single provider and
@@ -888,6 +908,7 @@ def _fetch_and_upsert_bucket(
                 requested_days,
                 requested_start_date=requested_start_date,
                 requested_end_date=requested_end_date,
+                rate_limit_backoff_budget=rate_limit_backoff_budget,
             )
             latencies_ms.append(float(latency_ms))
             total_retries_used += max(int(attempts_used) - 1, 0)
@@ -928,6 +949,8 @@ def _fetch_and_upsert_bucket(
                 skipped_existing += symbol_skipped
 
             time.sleep(inter_symbol_delay)
+        except SoftTimeLimitExceeded:
+            raise
         except Exception as exc:
             logger.warning('backfill [%s] %s failed: %s', normalized_provider, symbol, exc)
             failed.append(symbol)
@@ -2015,6 +2038,7 @@ def _backfill_daily_prices_impl(
 
     if workers <= 1 or len(non_empty_buckets) <= 1:
         for provider, bucket in non_empty_buckets:
+            rate_limit_backoff_budget = {'remaining': _DAILY_HISTORY_RATE_LIMIT_BACKOFF_BUDGET_SECONDS}
             result = _fetch_and_upsert_bucket(
                 [str(item.get('symbol') or '').strip().upper() for item in bucket],
                 provider,
@@ -2022,6 +2046,7 @@ def _backfill_daily_prices_impl(
                 _PROVIDER_INTER_SYMBOL_DELAY.get(provider.upper(), _DEFAULT_INTER_SYMBOL_DELAY),
                 bucket,
                 progress_callback=_bucket_progress,
+                rate_limit_backoff_budget=rate_limit_backoff_budget,
             )
             total_inserted += int(result.get('inserted') or 0)
             total_updated += int(result.get('updated') or 0)
@@ -2058,6 +2083,7 @@ def _backfill_daily_prices_impl(
                     _PROVIDER_INTER_SYMBOL_DELAY.get(provider.upper(), _DEFAULT_INTER_SYMBOL_DELAY),
                     bucket,
                     progress_callback=_bucket_progress,
+                    rate_limit_backoff_budget={'remaining': _DAILY_HISTORY_RATE_LIMIT_BACKOFF_BUDGET_SECONDS},
                 ): provider
                 for provider, bucket in buckets.items()
                 if bucket
@@ -2112,6 +2138,8 @@ def _backfill_daily_prices_impl(
                             ])
                         except Exception:
                             pass
+                except SoftTimeLimitExceeded:
+                    raise
                 except Exception as exc:
                     logger.error('backfill thread [%s] raised: %s', provider, exc)
                     # B02: mark batch failed

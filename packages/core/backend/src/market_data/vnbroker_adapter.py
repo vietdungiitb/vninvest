@@ -59,6 +59,41 @@ class VnbrokerAdapterError(Exception):
 class DnseRateLimitError(VnbrokerAdapterError):
     """DNSE API trả về Rate Limit Exceeded — caller nên retry sau delay."""
 
+class VnbrokerRateLimitError(VnbrokerAdapterError):
+    """VCI/KBS trả về rate limit — caller nên retry sau backoff dài."""
+
+_RATE_LIMIT_PHRASES = (
+    'too many requests', 'rate limit', 'rate_limit', 'ratelimit',
+    'http 429', 'http 418', 'status 429', 'status 418',
+    'error 429', 'error 418', 'code 429', 'code 418',
+)
+
+
+def _is_rate_limited_exception(exc) -> bool:
+    for attr in ('status_code', 'status', 'code'):
+        value = getattr(exc, attr, None)
+        if value in (418, 429):
+            return True
+    resp = getattr(exc, 'response', None)
+    if resp is not None and getattr(resp, 'status_code', None) in (418, 429):
+        return True
+    name = type(exc).__name__.lower()
+    if 'ratelimit' in name or 'rate_limit' in name or 'toomanyrequests' in name:
+        return True
+    msg = str(exc).lower()
+    for phrase in _RATE_LIMIT_PHRASES:
+        start = 0
+        while True:
+            idx = msg.find(phrase, start)
+            if idx == -1:
+                break
+            end = idx + len(phrase)
+            if end < len(msg) and msg[end].isdigit():
+                start = end
+                continue
+            return True
+    return False
+
 
 class _RateLimitWatcher(logging.Handler):
     """Intercepts vnbroker WARNING logs chứa 'rate limit' — used inside fetch_intraday_tape_history."""
@@ -834,8 +869,13 @@ def fetch_daily_history(
             record_provider_failure(current_source, 'mọi dòng OHLCV đều lỗi')
         except Exception as exc:
             last_error = exc
+            if _is_rate_limited_exception(exc):
+                record_provider_failure(current_source, str(exc), rate_limited=True)
+                logger.warning('fetch_daily_history %s rate-limited for %s: %s', current_source, symbol_upper, exc)
+                raise VnbrokerRateLimitError(f'{current_source} rate limited for {symbol_upper}: {exc}') from exc
             record_provider_failure(current_source, str(exc))
             logger.warning('fetch_daily_history %s failed for %s: %s', current_source, symbol_upper, exc)
+            continue
 
 
     if last_error:
