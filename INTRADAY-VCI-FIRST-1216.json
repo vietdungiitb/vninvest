@@ -1,0 +1,26 @@
+{
+  "slice": "INTRADAY-VCI-FIRST-1216",
+  "agent": "intraday-vci-first-1216",
+  "branch": "feat/intraday-vci-first-1216",
+  "worktrees": {
+    "repo": "D:\\Mujoco Projects\\wt\\intraday-vci-first-1216"
+  },
+  "files": [
+    "packages/core/backend/src/data_ingest/tasks.py",
+    "packages/core/backend/src/market_data/vnbroker_adapter.py",
+    "packages/core/backend/src/market_data/vnbroker_provider_health.py",
+    "packages/core/backend/src/data_ingest/tests/**",
+    "packages/core/backend/src/market_data/tests/**",
+    "docs/PLAN_INTRADAY_VCI_FIRST_1216.md",
+    "docs/evidence/intraday-vci-first-1216/**",
+    "docs/CLAIMS.md",
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md",
+    "docs/handoffs/**"
+  ],
+  "denyExemptions": [],
+  "startedAt": "2026-12-16T15:34:31.082Z",
+  "heartbeat": "2026-12-16T15:34:31.083Z",
+  "ttlMinutes": 480,
+  "status": "in-progress",
+  "note": "Intraday tick blackout tu 03/12: KBS-first + 8s timeout giet attempt truoc khi VCI fallback + warm circuit skip 24h; siet: VCI-first/bo qua provider bi health-circuit mo + circuit per-(symbol,provider) + huy thread timeout; lessons L-002 L-M02 L-005 L-B01 L-B02 L-V01 L-V04 L-G02"
+}
