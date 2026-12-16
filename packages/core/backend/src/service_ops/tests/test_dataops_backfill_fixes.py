@@ -165,7 +165,6 @@ class BackfillSoftTimeLimitTestCase(TestCase):
         service = get_registered_service('backfill_daily_prices')
         run_log = ServiceRunLog.objects.create(
             service=service,
-            job_key='slow-job',
             celery_task_id='task-slow',
             trigger='beat_schedule',
             status='running',
