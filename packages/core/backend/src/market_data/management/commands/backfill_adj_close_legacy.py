@@ -5,7 +5,9 @@ Ops command, KHÔNG phải Django migration. Mặc định `--dry-run` (0 ghi).
 """
 from __future__ import annotations
 
+import logging
 import random
+import time
 from datetime import timedelta
 from decimal import Decimal
 
@@ -17,7 +19,9 @@ from django.utils.timezone import now
 from market_data.cafef.integrity import RELABEL_BASIS, TOLERANCE, _diff_ratio
 from market_data.management.commands.anchor_a_relabel import iter_keyset_batches
 from market_data.models import CafefDailyPrice, DailyPrice
-from market_data.vnbroker_adapter import fetch_daily_history
+from market_data.vnbroker_adapter import VnbrokerRateLimitError, fetch_daily_history
+
+logger = logging.getLogger(__name__)
 
 TARGET_SOURCE = 'vnbroker_legacy'
 LEGACY_BASIS = RELABEL_BASIS
@@ -99,12 +103,18 @@ def classify_symbol(dates, close_by_date, fetcher, tolerance=TOLERANCE):
 
 def _fetcher_for(symbol: str):
     def fetch(trade_date):
-        rows = fetch_daily_history(
-            symbol,
-            start_date=trade_date - timedelta(days=5),
-            end_date=trade_date + timedelta(days=5),
-            source='VCI',
-        )
+        try:
+            rows = fetch_daily_history(
+                symbol,
+                start_date=trade_date - timedelta(days=5),
+                end_date=trade_date + timedelta(days=5),
+                source='VCI',
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning('backfill_adj_close_legacy %s failed: %s', symbol, exc)
+            if isinstance(exc, VnbrokerRateLimitError):
+                time.sleep(5.0)
+            return None
         for item in rows:
             if str(item['date'])[:10] == str(trade_date):
                 return Decimal(str(item['close']))

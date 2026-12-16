@@ -1,0 +1,129 @@
+Found 82 test(s).
+Creating test database for alias 'default'...
+  [0012] chuyen 0 credential copilot -> openclaw
+Portfolio tenant backfill complete: 0 updated, 0 orphaned
+Watchlist tenant backfill complete: 0 updated, 0 orphaned
+backfill_transaction_tenant: No transactions to update
+backfill_subaccount_tenant: No subaccounts to update
+backfill_broker_config_tenant: assigned=0 quarantined=0 unresolved=0
+repair_transaction_tenant: No transactions to update
+repair_subaccount_tenant: No subaccounts to update
+System check identified no issues (0 silenced).
+[2026-12-16 17:59:01,804] WARNING data_ingest.tasks: backfill [VCI] ACB failed: temporary upstream failure
+.[2026-12-16 17:59:01,808] WARNING data_ingest.tasks: backfill [VCI] ACB failed: 429 Too Many Requests
+.[2026-12-16 17:59:01,812] WARNING data_ingest.tasks: backfill [VCI] ACB failed: 429 Too Many Requests
+.[2026-12-16 17:59:01,815] WARNING data_ingest.tasks: backfill [VCI] ACB failed: 429 Too Many Requests
+...[2026-12-16 17:59:03,407] WARNING data_ingest.tasks: backfill_daily_prices auto-closed stale runs: job_key=daily-backfill-prices-1700 run_logs=1 backfill_runs=1
+.F...........F[2026-12-16 17:59:11,941] WARNING data_ingest.tasks: warm_intraday_universe [ACB] failed: DataIngestBackfillTaskTests.test_warm_intraday_universe_consumes_plan_items_and_persists_rows.<locals>._fetch_side_effect() got an unexpected keyword argument 'bypass_cache'
+[2026-12-16 17:59:11,942] WARNING data_ingest.tasks: warm_intraday_universe [FPT] failed: DataIngestBackfillTaskTests.test_warm_intraday_universe_consumes_plan_items_and_persists_rows.<locals>._fetch_side_effect() got an unexpected keyword argument 'bypass_cache'
+FF..[2026-12-16 17:59:12,146] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: timeout after 429ms
+[2026-12-16 17:59:12,146] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: timeout after 429ms
+[2026-12-16 17:59:12,146] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: timeout after 429ms
+[2026-12-16 17:59:12,147] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: connection refused port 4290
+[2026-12-16 17:59:12,147] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: connection refused port 4290
+[2026-12-16 17:59:12,147] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: connection refused port 4290
+[2026-12-16 17:59:12,148] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: count 418 rows
+[2026-12-16 17:59:12,148] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: count 418 rows
+[2026-12-16 17:59:12,148] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: count 418 rows
+[2026-12-16 17:59:12,149] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: code 4290
+[2026-12-16 17:59:12,149] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: code 4290
+[2026-12-16 17:59:12,149] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: code 4290
+[2026-12-16 17:59:12,150] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: error 4290
+[2026-12-16 17:59:12,150] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: error 4290
+[2026-12-16 17:59:12,150] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: error 4290
+.[2026-12-16 17:59:12,157] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: connection timeout
+.[2026-12-16 17:59:12,164] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: connection timeout
+[2026-12-16 17:59:12,165] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: connection timeout
+[2026-12-16 17:59:12,165] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: connection timeout
+.[2026-12-16 17:59:12,168] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI rate-limited for ACB: HTTP 429 Too Many Requests
+.[2026-12-16 17:59:12,174] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI rate-limited for ACB: teapot
+.[2026-12-16 17:59:12,180] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI rate-limited for ACB: HTTP 429 Too Many Requests
+.[2026-12-16 17:59:12,185] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI rate-limited for ACB: Too Many Requests from upstream
+...................[2026-12-16 17:59:14,723] WARNING service_ops.tasks: queue_tier_scheduler recovered inflight run_log_id=16 tier=hot_user_demand action=queue_tier_missing_worker_task elapsed=400.05s stale_after=900s
+.[2026-12-16 17:59:14,856] WARNING service_ops.tasks: queue_tier_scheduler recovered inflight run_log_id=17 tier=hot_user_demand action=queue_tier_stale_inflight_recovered elapsed=1200.06s stale_after=900s
+.[2026-12-16 17:59:14,985] WARNING service_ops.tasks: queue_tier_scheduler recovered inflight run_log_id=19 tier=hot_user_demand action=queue_tier_stale_inflight_recovered elapsed=1200.06s stale_after=900s
+.....F...............[2026-12-16 17:59:15,891] WARNING data_ingest.tasks: backfill_daily_prices dedup skip: job_key=dedup-job task_id=task-2 already inflight
+..[2026-12-16 17:59:15,979] WARNING data_ingest.tasks: backfill_daily_prices: soft time limit exceeded! job_key=slow-job task_id=task-slow
+.[2026-12-16 17:59:16,000] WARNING data_ingest.tasks: backfill_daily_prices: soft time limit exceeded! job_key=slow-job task_id=task-slow
+...[2026-12-16 17:59:16,068] WARNING market_data.vnbroker_adapter: fetch_price_board_snapshots_batch skipped: circuit open for provider KBS
+[2026-12-16 17:59:16,068] WARNING market_data.vnbroker_adapter: fetch_price_board_snapshots_batch skipped: circuit open for provider VCI
+[2026-12-16 17:59:16,068] WARNING market_data.vnbroker_adapter: fallback_exhausted: attempted=0 skipped=['KBS', 'VCI']
+.[2026-12-16 17:59:16,072] WARNING market_data.vnbroker_adapter: fetch_price_board_snapshots_batch: realtime source DNSE unsupported â€” override VCI
+.[2026-12-16 17:59:16,075] WARNING market_data.vnbroker_adapter: fetch_price_board_snapshots_batch skipped: circuit open for provider KBS
+..
+======================================================================
+FAIL: test_backfill_daily_prices_consumes_plan_items_with_detailed_counts (data_ingest.tests.test_tasks.DataIngestBackfillTaskTests.test_backfill_daily_prices_consumes_plan_items_with_detailed_counts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_tasks.py", line 168, in test_backfill_daily_prices_consumes_plan_items_with_detailed_counts
+    self.assertEqual(result['updated'], 1)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 1
+
+======================================================================
+FAIL: test_warm_intraday_universe_applies_intraday_page_size_from_plan_window (data_ingest.tests.test_tasks.DataIngestBackfillTaskTests.test_warm_intraday_universe_applies_intraday_page_size_from_plan_window)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_tasks.py", line 754, in test_warm_intraday_universe_applies_intraday_page_size_from_plan_window
+    fetch_intraday_tape_mock.assert_any_call('ACB', page_size=120)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1050, in assert_any_call
+    raise AssertionError(
+        '%s call not found' % expected_string
+    ) from cause
+AssertionError: fetch_intraday_tape('ACB', page_size=120) call not found
+
+======================================================================
+FAIL: test_warm_intraday_universe_consumes_plan_items_and_persists_rows (data_ingest.tests.test_tasks.DataIngestBackfillTaskTests.test_warm_intraday_universe_consumes_plan_items_and_persists_rows)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_tasks.py", line 676, in test_warm_intraday_universe_consumes_plan_items_and_persists_rows
+    self.assertEqual(result['warmed_up_count'], 1)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1
+
+======================================================================
+FAIL: test_warm_intraday_universe_defaults_to_global_symbol_registry_when_symbols_missing (data_ingest.tests.test_tasks.DataIngestBackfillTaskTests.test_warm_intraday_universe_defaults_to_global_symbol_registry_when_symbols_missing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_tasks.py", line 603, in test_warm_intraday_universe_defaults_to_global_symbol_registry_when_symbols_missing
+    fetch_intraday_tape_mock.assert_any_call('ACB', page_size=50)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1050, in assert_any_call
+    raise AssertionError(
+        '%s call not found' % expected_string
+    ) from cause
+AssertionError: fetch_intraday_tape('ACB', page_size=50) call not found
+
+======================================================================
+FAIL: test_scrape_cell_task_claims_fetches_and_marks_done (service_ops.tests.test_soc_tasks.ServiceOpsTasksTestCase.test_scrape_cell_task_claims_fetches_and_marks_done)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/service_ops/tests/test_soc_tasks.py", line 256, in test_scrape_cell_task_claims_fetches_and_marks_done
+    price_board_snapshot.assert_called_once_with(['VCI', 'VNM', 'SSI'], source='VCI')
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 991, in assert_called_once_with
+    return self.assert_called_with(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 979, in assert_called_with
+    raise AssertionError(_error_message()) from cause
+AssertionError: expected call not found.
+Expected: fetch_price_board_snapshot(['VCI', 'VNM', 'SSI'], source='VCI')
+  Actual: fetch_price_board_snapshot(['SSI', 'VCI', 'VNM'], source='VCI')
+
+----------------------------------------------------------------------
+Ran 82 tests in 14.286s
+
+FAILED (failures=5)
+Destroying test database for alias 'default'...
+===EXIT:1===

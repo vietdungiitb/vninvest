@@ -754,3 +754,107 @@ class DataIngestBackfillTaskTests(TestCase):
         fetch_intraday_tape_mock.assert_any_call('ACB', page_size=120)
         fetch_intraday_tape_mock.assert_any_call('FPT', page_size=25)
         self.assertEqual(result['symbols_count'], 2)
+
+
+class DailyHistoryRateLimitGuardTests(TestCase):
+    def test_provider_inter_symbol_delay_vci_is_1_5(self):
+        from data_ingest.tasks import _DEFAULT_INTER_SYMBOL_DELAY, _PROVIDER_INTER_SYMBOL_DELAY
+
+        self.assertEqual(_PROVIDER_INTER_SYMBOL_DELAY['VCI'], 1.5)
+        self.assertEqual(_PROVIDER_INTER_SYMBOL_DELAY['KBS'], 0.12)
+        self.assertEqual(_DEFAULT_INTER_SYMBOL_DELAY, 0.12)
+
+    @patch('data_ingest.tasks.time.sleep')
+    @patch('data_ingest.tasks.fetch_daily_history')
+    def test_fetch_and_upsert_bucket_rate_limit_uses_long_backoff(self, fetch_daily_history_mock, sleep_mock):
+        try:
+            from market_data.vnbroker_adapter import VnbrokerRateLimitError
+        except ImportError:
+            self.fail('VnbrokerRateLimitError chưa tồn tại (RED contract)')
+
+        fetch_daily_history_mock.side_effect = VnbrokerRateLimitError('429 Too Many Requests')
+
+        result = _fetch_and_upsert_bucket(['ACB'], 'VCI', days=5, inter_symbol_delay=0)
+
+        self.assertEqual(fetch_daily_history_mock.call_count, 3)
+        self.assertEqual(result['failed'], ['ACB'])
+        sleep_mock.assert_any_call(10.0)
+        sleep_mock.assert_any_call(20.0)
+        sleep_values = [call.args[0] for call in sleep_mock.call_args_list]
+        self.assertEqual(sleep_values[:2], [10.0, 20.0])
+
+    @patch('data_ingest.tasks.time.sleep')
+    @patch('data_ingest.tasks.fetch_daily_history')
+    def test_fetch_and_upsert_bucket_rate_limit_budget_exhausted(self, fetch_daily_history_mock, sleep_mock):
+        try:
+            from market_data.vnbroker_adapter import VnbrokerRateLimitError
+        except ImportError:
+            self.fail('VnbrokerRateLimitError chưa tồn tại (RED contract)')
+
+        fetch_daily_history_mock.side_effect = VnbrokerRateLimitError('429 Too Many Requests')
+        budget = {'remaining': 0.0}
+
+        try:
+            result = _fetch_and_upsert_bucket(
+                ['ACB'],
+                'VCI',
+                days=5,
+                inter_symbol_delay=0,
+                rate_limit_backoff_budget=budget,
+            )
+        except TypeError as exc:
+            self.fail(f'_fetch_and_upsert_bucket chưa nhận rate_limit_backoff_budget (RED contract): {exc}')
+
+        self.assertEqual(fetch_daily_history_mock.call_count, 3)
+        self.assertEqual(result['failed'], ['ACB'])
+        sleep_values = [call.args[0] for call in sleep_mock.call_args_list]
+        self.assertEqual(sleep_values[:2], [0.0, 0.0])
+        self.assertEqual(budget['remaining'], 0.0)
+
+    @patch('data_ingest.tasks.time.sleep')
+    @patch('data_ingest.tasks.fetch_daily_history')
+    def test_fetch_and_upsert_bucket_rate_limit_budget_decrements(self, fetch_daily_history_mock, sleep_mock):
+        try:
+            from market_data.vnbroker_adapter import VnbrokerRateLimitError
+        except ImportError:
+            self.fail('VnbrokerRateLimitError chưa tồn tại (RED contract)')
+
+        fetch_daily_history_mock.side_effect = VnbrokerRateLimitError('429 Too Many Requests')
+        budget = {'remaining': 300.0}
+
+        try:
+            result = _fetch_and_upsert_bucket(
+                ['ACB'],
+                'VCI',
+                days=5,
+                inter_symbol_delay=0,
+                rate_limit_backoff_budget=budget,
+            )
+        except TypeError as exc:
+            self.fail(f'_fetch_and_upsert_bucket chưa nhận rate_limit_backoff_budget (RED contract): {exc}')
+
+        self.assertEqual(result['failed'], ['ACB'])
+        sleep_values = [call.args[0] for call in sleep_mock.call_args_list]
+        self.assertEqual(sleep_values[:2], [10.0, 20.0])
+        self.assertEqual(budget['remaining'], 270.0)
+
+    @patch('data_ingest.tasks.time.sleep')
+    @patch('data_ingest.tasks.fetch_daily_history')
+    def test_fetch_and_upsert_bucket_normal_error_keeps_short_backoff(self, fetch_daily_history_mock, sleep_mock):
+        fetch_daily_history_mock.side_effect = RuntimeError('temporary upstream failure')
+
+        result = _fetch_and_upsert_bucket(['ACB'], 'VCI', days=5, inter_symbol_delay=0)
+
+        self.assertEqual(fetch_daily_history_mock.call_count, 3)
+        self.assertEqual(result['failed'], ['ACB'])
+        sleep_values = [call.args[0] for call in sleep_mock.call_args_list]
+        self.assertEqual(sleep_values[:2], [0.5, 1.0])
+
+    @patch('data_ingest.tasks.fetch_daily_history')
+    def test_fetch_and_upsert_bucket_reraises_soft_time_limit(self, fetch_daily_history_mock):
+        from celery.exceptions import SoftTimeLimitExceeded
+
+        fetch_daily_history_mock.side_effect = SoftTimeLimitExceeded()
+
+        with self.assertRaises(SoftTimeLimitExceeded):
+            _fetch_and_upsert_bucket(['ACB'], 'VCI', days=5, inter_symbol_delay=0)

@@ -165,8 +165,10 @@ def record_provider_failure(
     row.last_error = str(error or '')[:500]
 
     if row.consecutive_failures >= max(1, threshold):
+        was_open = row.circuit_state == model.CircuitStateChoices.OPEN
+        was_half_open = row.circuit_state == model.CircuitStateChoices.HALF_OPEN
         row.circuit_state = model.CircuitStateChoices.OPEN
-        if row.circuit_opened_at is None:
+        if (not was_open) or was_half_open or row.circuit_opened_at is None:
             row.circuit_opened_at = now
     else:
         row.circuit_state = model.CircuitStateChoices.CLOSED

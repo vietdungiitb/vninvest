@@ -1,0 +1,302 @@
+Found 82 test(s).
+Creating test database for alias 'default'...
+  [0012] chuyen 0 credential copilot -> openclaw
+Portfolio tenant backfill complete: 0 updated, 0 orphaned
+Watchlist tenant backfill complete: 0 updated, 0 orphaned
+backfill_transaction_tenant: No transactions to update
+backfill_subaccount_tenant: No subaccounts to update
+backfill_broker_config_tenant: assigned=0 quarantined=0 unresolved=0
+repair_transaction_tenant: No transactions to update
+repair_subaccount_tenant: No subaccounts to update
+System check identified no issues (0 silenced).
+[2026-12-16 17:49:39,247] WARNING data_ingest.tasks: backfill [VCI] ACB failed: temporary upstream failure
+.FFF[2026-12-16 17:49:40,762] WARNING data_ingest.tasks: backfill [VCI] ACB failed: SoftTimeLimitExceeded()
+FF[2026-12-16 17:49:40,835] WARNING data_ingest.tasks: backfill_daily_prices auto-closed stale runs: job_key=daily-backfill-prices-1700 run_logs=1 backfill_runs=1
+.F...........F[2026-12-16 17:49:44,377] WARNING data_ingest.tasks: warm_intraday_universe [ACB] failed: DataIngestBackfillTaskTests.test_warm_intraday_universe_consumes_plan_items_and_persists_rows.<locals>._fetch_side_effect() got an unexpected keyword argument 'bypass_cache'
+[2026-12-16 17:49:44,377] WARNING data_ingest.tasks: warm_intraday_universe [FPT] failed: DataIngestBackfillTaskTests.test_warm_intraday_universe_consumes_plan_items_and_persists_rows.<locals>._fetch_side_effect() got an unexpected keyword argument 'bypass_cache'
+FF..[2026-12-16 17:49:44,629] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: timeout after 429ms
+[2026-12-16 17:49:44,629] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: timeout after 429ms
+[2026-12-16 17:49:44,630] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: timeout after 429ms
+[2026-12-16 17:49:44,630] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: connection refused port 4290
+[2026-12-16 17:49:44,631] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: connection refused port 4290
+[2026-12-16 17:49:44,631] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: connection refused port 4290
+[2026-12-16 17:49:44,631] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: count 418 rows
+[2026-12-16 17:49:44,632] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: count 418 rows
+[2026-12-16 17:49:44,632] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: count 418 rows
+[2026-12-16 17:49:44,633] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: code 4290
+[2026-12-16 17:49:44,633] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: code 4290
+[2026-12-16 17:49:44,633] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: code 4290
+[2026-12-16 17:49:44,634] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: error 4290
+[2026-12-16 17:49:44,634] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: error 4290
+[2026-12-16 17:49:44,634] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: error 4290
+.[2026-12-16 17:49:44,641] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: connection timeout
+.[2026-12-16 17:49:44,649] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: connection timeout
+[2026-12-16 17:49:44,649] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: connection timeout
+[2026-12-16 17:49:44,650] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: connection timeout
+.F[2026-12-16 17:49:44,660] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: teapot
+[2026-12-16 17:49:44,661] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: teapot
+[2026-12-16 17:49:44,661] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: teapot
+F[2026-12-16 17:49:44,666] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: HTTP 429 Too Many Requests
+[2026-12-16 17:49:44,666] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: HTTP 429 Too Many Requests
+[2026-12-16 17:49:44,666] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: HTTP 429 Too Many Requests
+F[2026-12-16 17:49:44,670] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: Too Many Requests from upstream
+[2026-12-16 17:49:44,671] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: Too Many Requests from upstream
+[2026-12-16 17:49:44,671] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: Too Many Requests from upstream
+F.F................[2026-12-16 17:49:47,161] WARNING service_ops.tasks: queue_tier_scheduler recovered inflight run_log_id=16 tier=hot_user_demand action=queue_tier_missing_worker_task elapsed=400.04s stale_after=900s
+.[2026-12-16 17:49:47,260] WARNING service_ops.tasks: queue_tier_scheduler recovered inflight run_log_id=17 tier=hot_user_demand action=queue_tier_stale_inflight_recovered elapsed=1200.04s stale_after=900s
+.[2026-12-16 17:49:47,347] WARNING service_ops.tasks: queue_tier_scheduler recovered inflight run_log_id=19 tier=hot_user_demand action=queue_tier_stale_inflight_recovered elapsed=1200.04s stale_after=900s
+.....F...............[2026-12-16 17:49:48,133] WARNING data_ingest.tasks: backfill_daily_prices dedup skip: job_key=dedup-job task_id=task-2 already inflight
+..E[2026-12-16 17:49:48,251] WARNING data_ingest.tasks: backfill_daily_prices: soft time limit exceeded! job_key=slow-job task_id=task-slow
+...[2026-12-16 17:49:48,332] WARNING market_data.vnbroker_adapter: fetch_price_board_snapshots_batch skipped: circuit open for provider KBS
+[2026-12-16 17:49:48,333] WARNING market_data.vnbroker_adapter: fetch_price_board_snapshots_batch skipped: circuit open for provider VCI
+[2026-12-16 17:49:48,333] WARNING market_data.vnbroker_adapter: fallback_exhausted: attempted=0 skipped=['KBS', 'VCI']
+.[2026-12-16 17:49:48,337] WARNING market_data.vnbroker_adapter: fetch_price_board_snapshots_batch: realtime source DNSE unsupported â€” override VCI
+.[2026-12-16 17:49:48,341] WARNING market_data.vnbroker_adapter: fetch_price_board_snapshots_batch skipped: circuit open for provider KBS
+..
+======================================================================
+ERROR: test_soft_time_limit_marks_run_and_log_failed (service_ops.tests.test_dataops_backfill_fixes.BackfillSoftTimeLimitTestCase.test_soft_time_limit_marks_run_and_log_failed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/service_ops/tests/test_dataops_backfill_fixes.py", line 166, in test_soft_time_limit_marks_run_and_log_failed
+    run_log = ServiceRunLog.objects.create(
+        service=service,
+    ...<3 lines>...
+        status='running',
+    )
+  File "/usr/local/lib/python3.13/site-packages/django/db/models/manager.py", line 87, in manager_method
+    return getattr(self.get_queryset(), name)(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/django/db/models/query.py", line 663, in create
+    obj = self.model(**kwargs)
+  File "/usr/local/lib/python3.13/site-packages/django/db/models/base.py", line 569, in __init__
+    raise TypeError(
+    ...<2 lines>...
+    )
+TypeError: ServiceRunLog() got unexpected keyword arguments: 'job_key'
+
+======================================================================
+FAIL: test_fetch_and_upsert_bucket_rate_limit_budget_decrements (data_ingest.tests.test_tasks.DailyHistoryRateLimitGuardTests.test_fetch_and_upsert_bucket_rate_limit_budget_decrements)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/src/data_ingest/tests/test_tasks.py", line 818, in test_fetch_and_upsert_bucket_rate_limit_budget_decrements
+    from market_data.vnbroker_adapter import VnbrokerRateLimitError
+ImportError: cannot import name 'VnbrokerRateLimitError' from 'market_data.vnbroker_adapter' (/app/src/market_data/vnbroker_adapter.py)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_tasks.py", line 820, in test_fetch_and_upsert_bucket_rate_limit_budget_decrements
+    self.fail('VnbrokerRateLimitError chÆ°a tá»“n táº¡i (RED contract)')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: VnbrokerRateLimitError chÆ°a tá»“n táº¡i (RED contract)
+
+======================================================================
+FAIL: test_fetch_and_upsert_bucket_rate_limit_budget_exhausted (data_ingest.tests.test_tasks.DailyHistoryRateLimitGuardTests.test_fetch_and_upsert_bucket_rate_limit_budget_exhausted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/src/data_ingest/tests/test_tasks.py", line 790, in test_fetch_and_upsert_bucket_rate_limit_budget_exhausted
+    from market_data.vnbroker_adapter import VnbrokerRateLimitError
+ImportError: cannot import name 'VnbrokerRateLimitError' from 'market_data.vnbroker_adapter' (/app/src/market_data/vnbroker_adapter.py)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_tasks.py", line 792, in test_fetch_and_upsert_bucket_rate_limit_budget_exhausted
+    self.fail('VnbrokerRateLimitError chÆ°a tá»“n táº¡i (RED contract)')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: VnbrokerRateLimitError chÆ°a tá»“n táº¡i (RED contract)
+
+======================================================================
+FAIL: test_fetch_and_upsert_bucket_rate_limit_uses_long_backoff (data_ingest.tests.test_tasks.DailyHistoryRateLimitGuardTests.test_fetch_and_upsert_bucket_rate_limit_uses_long_backoff)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/src/data_ingest/tests/test_tasks.py", line 771, in test_fetch_and_upsert_bucket_rate_limit_uses_long_backoff
+    from market_data.vnbroker_adapter import VnbrokerRateLimitError
+ImportError: cannot import name 'VnbrokerRateLimitError' from 'market_data.vnbroker_adapter' (/app/src/market_data/vnbroker_adapter.py)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_tasks.py", line 773, in test_fetch_and_upsert_bucket_rate_limit_uses_long_backoff
+    self.fail('VnbrokerRateLimitError chÆ°a tá»“n táº¡i (RED contract)')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: VnbrokerRateLimitError chÆ°a tá»“n táº¡i (RED contract)
+
+======================================================================
+FAIL: test_fetch_and_upsert_bucket_reraises_soft_time_limit (data_ingest.tests.test_tasks.DailyHistoryRateLimitGuardTests.test_fetch_and_upsert_bucket_reraises_soft_time_limit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_tasks.py", line 859, in test_fetch_and_upsert_bucket_reraises_soft_time_limit
+    with self.assertRaises(SoftTimeLimitExceeded):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: SoftTimeLimitExceeded not raised
+
+======================================================================
+FAIL: test_provider_inter_symbol_delay_vci_is_1_5 (data_ingest.tests.test_tasks.DailyHistoryRateLimitGuardTests.test_provider_inter_symbol_delay_vci_is_1_5)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/src/data_ingest/tests/test_tasks.py", line 763, in test_provider_inter_symbol_delay_vci_is_1_5
+    self.assertEqual(_PROVIDER_INTER_SYMBOL_DELAY['VCI'], 1.5)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0.5 != 1.5
+
+======================================================================
+FAIL: test_backfill_daily_prices_consumes_plan_items_with_detailed_counts (data_ingest.tests.test_tasks.DataIngestBackfillTaskTests.test_backfill_daily_prices_consumes_plan_items_with_detailed_counts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_tasks.py", line 168, in test_backfill_daily_prices_consumes_plan_items_with_detailed_counts
+    self.assertEqual(result['updated'], 1)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 1
+
+======================================================================
+FAIL: test_warm_intraday_universe_applies_intraday_page_size_from_plan_window (data_ingest.tests.test_tasks.DataIngestBackfillTaskTests.test_warm_intraday_universe_applies_intraday_page_size_from_plan_window)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_tasks.py", line 754, in test_warm_intraday_universe_applies_intraday_page_size_from_plan_window
+    fetch_intraday_tape_mock.assert_any_call('ACB', page_size=120)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1050, in assert_any_call
+    raise AssertionError(
+        '%s call not found' % expected_string
+    ) from cause
+AssertionError: fetch_intraday_tape('ACB', page_size=120) call not found
+
+======================================================================
+FAIL: test_warm_intraday_universe_consumes_plan_items_and_persists_rows (data_ingest.tests.test_tasks.DataIngestBackfillTaskTests.test_warm_intraday_universe_consumes_plan_items_and_persists_rows)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_tasks.py", line 676, in test_warm_intraday_universe_consumes_plan_items_and_persists_rows
+    self.assertEqual(result['warmed_up_count'], 1)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1
+
+======================================================================
+FAIL: test_warm_intraday_universe_defaults_to_global_symbol_registry_when_symbols_missing (data_ingest.tests.test_tasks.DataIngestBackfillTaskTests.test_warm_intraday_universe_defaults_to_global_symbol_registry_when_symbols_missing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_tasks.py", line 603, in test_warm_intraday_universe_defaults_to_global_symbol_registry_when_symbols_missing
+    fetch_intraday_tape_mock.assert_any_call('ACB', page_size=50)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1050, in assert_any_call
+    raise AssertionError(
+        '%s call not found' % expected_string
+    ) from cause
+AssertionError: fetch_intraday_tape('ACB', page_size=50) call not found
+
+======================================================================
+FAIL: test_fetch_daily_history_rate_limit_no_fallback_to_kbs (market_data.tests.test_vnbroker_daily_history_guard.VnbrokerDailyHistoryRateLimitTests.test_fetch_daily_history_rate_limit_no_fallback_to_kbs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/src/market_data/tests/test_vnbroker_daily_history_guard.py", line 219, in test_fetch_daily_history_rate_limit_no_fallback_to_kbs
+    from market_data.vnbroker_adapter import VnbrokerRateLimitError
+ImportError: cannot import name 'VnbrokerRateLimitError' from 'market_data.vnbroker_adapter' (/app/src/market_data/vnbroker_adapter.py)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/market_data/tests/test_vnbroker_daily_history_guard.py", line 221, in test_fetch_daily_history_rate_limit_no_fallback_to_kbs
+    self.fail('VnbrokerRateLimitError chÆ°a tá»“n táº¡i (RED contract)')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: VnbrokerRateLimitError chÆ°a tá»“n táº¡i (RED contract)
+
+======================================================================
+FAIL: test_fetch_daily_history_records_rate_limited_on_418 (market_data.tests.test_vnbroker_daily_history_guard.VnbrokerDailyHistoryRateLimitTests.test_fetch_daily_history_records_rate_limited_on_418)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/market_data/tests/test_vnbroker_daily_history_guard.py", line 126, in test_fetch_daily_history_records_rate_limited_on_418
+    record_failure_mock.assert_any_call('VCI', str(exc), rate_limited=True)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1050, in assert_any_call
+    raise AssertionError(
+        '%s call not found' % expected_string
+    ) from cause
+AssertionError: record_provider_failure('VCI', 'teapot', rate_limited=True) call not found
+
+======================================================================
+FAIL: test_fetch_daily_history_records_rate_limited_on_429 (market_data.tests.test_vnbroker_daily_history_guard.VnbrokerDailyHistoryRateLimitTests.test_fetch_daily_history_records_rate_limited_on_429)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/market_data/tests/test_vnbroker_daily_history_guard.py", line 99, in test_fetch_daily_history_records_rate_limited_on_429
+    record_failure_mock.assert_any_call('VCI', str(exc), rate_limited=True)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1050, in assert_any_call
+    raise AssertionError(
+        '%s call not found' % expected_string
+    ) from cause
+AssertionError: record_provider_failure('VCI', 'HTTP 429 Too Many Requests', rate_limited=True) call not found
+
+======================================================================
+FAIL: test_fetch_daily_history_records_rate_limited_on_phrase (market_data.tests.test_vnbroker_daily_history_guard.VnbrokerDailyHistoryRateLimitTests.test_fetch_daily_history_records_rate_limited_on_phrase)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/market_data/tests/test_vnbroker_daily_history_guard.py", line 152, in test_fetch_daily_history_records_rate_limited_on_phrase
+    record_failure_mock.assert_any_call('VCI', str(exc), rate_limited=True)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1050, in assert_any_call
+    raise AssertionError(
+        '%s call not found' % expected_string
+    ) from cause
+AssertionError: record_provider_failure('VCI', 'Too Many Requests from upstream', rate_limited=True) call not found
+
+======================================================================
+FAIL: test_circuit_opened_at_refreshes_on_half_open_failure (market_data.tests.test_vnbroker_provider_health.VnbrokerProviderHealthCircuitRefreshTests.test_circuit_opened_at_refreshes_on_half_open_failure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/market_data/tests/test_vnbroker_provider_health.py", line 41, in test_circuit_opened_at_refreshes_on_half_open_failure
+    self.assertGreaterEqual(row.circuit_opened_at, before_failure - timedelta(seconds=2))
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: datetime.datetime(2026, 12, 16, 10, 44, 43, 728975, tzinfo=datetime.timezone.utc) not greater than or equal to datetime.datetime(2026, 12, 16, 10, 49, 42, 742383, tzinfo=datetime.timezone.utc)
+
+======================================================================
+FAIL: test_scrape_cell_task_claims_fetches_and_marks_done (service_ops.tests.test_soc_tasks.ServiceOpsTasksTestCase.test_scrape_cell_task_claims_fetches_and_marks_done)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/service_ops/tests/test_soc_tasks.py", line 256, in test_scrape_cell_task_claims_fetches_and_marks_done
+    price_board_snapshot.assert_called_once_with(['VCI', 'VNM', 'SSI'], source='VCI')
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 991, in assert_called_once_with
+    return self.assert_called_with(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 979, in assert_called_with
+    raise AssertionError(_error_message()) from cause
+AssertionError: expected call not found.
+Expected: fetch_price_board_snapshot(['VCI', 'VNM', 'SSI'], source='VCI')
+  Actual: fetch_price_board_snapshot(['SSI', 'VCI', 'VNM'], source='VCI')
+
+----------------------------------------------------------------------
+Ran 82 tests in 9.106s
+
+FAILED (failures=15, errors=1)
+Destroying test database for alias 'default'...
+===EXIT:1===
