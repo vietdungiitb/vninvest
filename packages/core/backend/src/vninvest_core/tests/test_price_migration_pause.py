@@ -37,3 +37,11 @@ class PauseTests(SimpleTestCase):
     def test_flag_off_keeps_jobs(self):
         mod = _reload_settings(False)
         self.assertIn('daily-backfill-prices-1700', mod.CELERY_BEAT_SCHEDULE)
+
+    def test_daily_backfill_days_contract(self):
+        mod = _reload_settings(False)
+        daily = mod.CELERY_BEAT_SCHEDULE['daily-backfill-prices-1700']
+        self.assertEqual(daily['kwargs']['days'], 10)
+        self.assertEqual(daily['kwargs']['_scheduler_job_key'], 'daily-backfill-prices-1700')
+        deep = mod.CELERY_BEAT_SCHEDULE['deep-history-bootstrap-weekly']
+        self.assertEqual(deep['kwargs']['days'], 1825)
