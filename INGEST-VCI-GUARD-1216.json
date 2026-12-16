@@ -1,0 +1,28 @@
+{
+  "slice": "INGEST-VCI-GUARD-1216",
+  "agent": "ingest-vci-guard-1216",
+  "branch": "feat/ingest-vci-guard-1216",
+  "worktrees": {
+    "repo": "D:\\Mujoco Projects\\wt\\ingest-vci-guard-1216"
+  },
+  "files": [
+    "packages/core/backend/src/data_ingest/tasks.py",
+    "packages/core/backend/src/market_data/vnbroker_adapter.py",
+    "packages/core/backend/src/market_data/vnbroker_provider_health.py",
+    "packages/core/backend/src/data_ingest/tests/**",
+    "packages/core/backend/src/market_data/tests/**",
+    "packages/core/backend/src/market_data/management/commands/**",
+    "packages/core/backend/src/service_ops/tests/**",
+    "docs/PLAN_INGEST_VCI_GUARD_1216.md",
+    "docs/evidence/ingest-vci-guard-1216/**",
+    "docs/CLAIMS.md",
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md",
+    "docs/handoffs/**"
+  ],
+  "denyExemptions": [],
+  "startedAt": "2026-12-16T08:15:54.988Z",
+  "heartbeat": "2026-12-16T08:15:54.989Z",
+  "ttlMinutes": 480,
+  "status": "in-progress",
+  "note": "Siet VCI: delay 0.5->1.5s, backoff dai khi 418/429, ghi nhan rate_limited, fix circuit_opened_at khong refresh; lessons L-002 L-M02 L-005 L-B01 L-B02 L-V01 L-V04 L-G02"
+}
