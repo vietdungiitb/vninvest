@@ -170,12 +170,11 @@ class BackfillSoftTimeLimitTestCase(TestCase):
             status='running',
         )
         exec_run = BackfillExecutionRun.objects.create(
-            service=service,
+            run_id='test-soft-limit-run',
             job_key='slow-job',
             trigger='beat_schedule',
             mode='daily_delta',
             status='running',
-            celery_task_id='task-slow',
         )
 
         with self.assertRaises(SoftTimeLimitExceeded):
