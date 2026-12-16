@@ -783,11 +783,12 @@ CELERY_BEAT_SCHEDULE = {
     },
 
     # === Daily OHLCV backfill — after HOSE close (17:00 ICT = UTC+7) ===
-    # Upserts 365 days of daily candles for all tracked symbols via VCI+KBS parallel.
+    # Upserts 10 days (delta) of daily candles for all tracked symbols via VCI.
+    # Deep history is covered by weekly deep-history-bootstrap (1825 days).
     'daily-backfill-prices-1700': {
         'task': 'data_ingest.tasks.backfill_daily_prices',
         'schedule': crontab(hour=17, minute=5),  # 17:05 ICT (UTC+7)
-        'kwargs': {'days': 365, '_scheduler_job_key': 'daily-backfill-prices-1700'},
+        'kwargs': {'days': 10, '_scheduler_job_key': 'daily-backfill-prices-1700'},
         'options': {'queue': SCHEDULER_QUEUE_MAP.get('daily-backfill-prices-1700', 'enrichment_offhours')},
     },
 

@@ -75,10 +75,9 @@ def run_vnbroker_price_board_benchmark(self, payload: dict | None = None) -> dic
 # Provider registry for daily history backfill.
 # Add entries here when a new explorer module gains a working .history() call.
 # ---------------------------------------------------------------------------
-_HISTORY_PROVIDERS = [
-    'VCI',
-    'KBS',
-]
+# VCI-only for daily backfill: KBS disabled due VPS/provider-side IP block timeouts.
+# Re-enable KBS only after VPS IP is unblocked and backfill stability is confirmed.
+_HISTORY_PROVIDERS = ['VCI']
 # Per-provider inter-symbol delay (seconds).
 # VCI: tăng delay để giảm rate-limit; KBS: giữ nguyên default.
 _PROVIDER_INTER_SYMBOL_DELAY: dict[str, float] = {
