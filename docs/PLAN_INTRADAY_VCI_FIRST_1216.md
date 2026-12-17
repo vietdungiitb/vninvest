@@ -1,27 +1,29 @@
 ﻿# PLAN: INTRADAY-VCI-FIRST-1216 — VCI-first intraday + bỏ qua provider chết + circuit per-(symbol,provider)
 
+> **Owner waiver vượt LIMIT (duyệt trực tiếp 17/12):** slice được audit thêm B3 vong 4 (vượt LIMIT 3 vòng) theo verdict r3 (118cdf40b, dc5388fd7). Ghi rõ waiver này trong plan/ledger.
 > Slice ID: `INTRADAY-VCI-FIRST-1216` · Branch: `feat/intraday-vci-first-1216` · Claim commit: `7ae882886`.
 > Tác giả plan: planner Tier-E (opencode-go/beam-contributor#max). Chỉ planning, **KHÔNG sửa source**.
-> Revision B3 vong 1 (commit b9c3a1ab1): đóng O1-O11.
-> Revision B3 vong 2 (commit này): đóng blocker O4/O7/R1/R2/R3 + minor O8/O9/O11/O12/O1/O3 per verdict r2 (249d8e7b7, 9cb234837).
+> Revision B3 vong 4 (commit này): đóng N1-N6 per waiver.
 > Mục tiêu: intraday tick/bar được hydrate lại (warmed_up_count>0) bằng VCI, không bị KBS burn timeout và warm circuit deadlock.
 
-## 0. Phản biện B3 (vòng 1 + vòng 2) — ánh xạ blocker → vị trí plan
+## 0. Phản biện B3 (vòng 1-4) — ánh xạ blocker → vị trí plan
 
 | Blocker/Minor | Loại | Đã đóng ở | Bằng chứng file:line |
 |---|---|---|---|
-| O4 (subq-go) + O4 (iceman): giữ `_circuit_open(symbol)` đầu loop | Blocker | §4 SCOPE, §7.3, AC2, AC5 | `tasks.py:496-498`, `test_queue_recovery_slice_c.py:151-172` |
-| O7 (subq-go) + O2 (iceman): không đổi signature fetch; chọn provider trong adapter | Blocker | §4 SCOPE, §7.1, §7.3, §8.1 | `vnbroker_adapter.py:1065`, `:226-246` |
-| R1 (subq-go): bỏ công thức `max(2,T//N)`; giữ T nguyên | Blocker | §3, §7.3, §8.1 | `tasks.py:456-457` |
-| R2 (subq-go): tape rỗng không failure/circuit | Blocker | §4 SCOPE, §7.3, AC? tests | `tasks.py:550-551`; `test_tasks.py:602,674,753`; `test_queue_recovery_slice_c.py:124-131` |
-| R3 (subq-go): nhánh exception ghi provider key mới | Blocker | §4 SCOPE, §7.3 | `tasks.py:648-651` |
-| O1 (iceman) + R4 (subq-go): baseline tên test + SHA; AC3 patch preferred=KBS | Blocker | AC5, §8.1 | `docs/evidence/.../gates.md:61-65,85-93`; handoff §(f) lines 38-51; base `1e112eb3d` |
-| O8 (subq-go): candidate exact list phụ thuộc `_provider_available` | Minor | AC1, §8.1 | `vnbroker_adapter.py:50-53` (chỉ lọc SSI) |
-| O9 (subq-go): verify KBS health row tồn tại | Minor | AC4, §7.5 | `get_provider_health('KBS')` |
-| O11 (subq-go): append trùng symbol | Minor | §4 SCOPE, §7.3 | plan pseudo-code |
-| O12/O3 (iceman): citation + ops order | Minor | §7.5, §8.3 | `vnbroker_provider_health.py:180-207` |
+| N1 (subq-go) AC3 "cùng attempt" mâu thuẫn | Blocker | AC3, §7.3, §8.1 | plan:85 (cũ) → bỏ từ "cùng attempt" |
+| N2 (subq-go) consumer runtime cho `_circuit_open_provider` | Blocker | §7.1, §8.1 | `_fetch_intraday_frame` trước mỗi source |
+| N3 (subq-go) lệnh verify KBS health row | Minor | AC4, §7.5 | `docker exec -w /app/src ...` |
+| N4 (subq-go) per_symbol_timeout dead code | Minor | §7.3, §8.1 | `tasks.py:233-254` (không dùng plan_item timeout) |
+| N5 (subq-go) text plan:96 khớp pseudo :259-262 | Minor | §3, §7.3 | sửa số |
+| N6 (subq-go) test exception assert provider key | Minor | §8.1 | `_circuit_record_provider(symbol, provider, False)` |
+| O4 (subq-go) + O4 (iceman): giữ `_circuit_open(symbol)` đầu loop | Blocker (đã đóng v3) | §4 SCOPE, §7.3, AC2, AC5 | `tasks.py:496-498`, `test_queue_recovery_slice_c.py:151-172` |
+| O7 (subq-go) + O2 (iceman): không đổi signature fetch | Blocker (đã đóng v3) | §4 SCOPE, §7.1, §7.3, §8.1 | `vnbroker_adapter.py:1065`, `:226-246` |
+| R1 (subq-go): bỏ `max(2,T//N)` | Blocker (đã đóng v3) | §3, §7.3, §8.1 | `tasks.py:456-457` |
+| R2 (subq-go): tape rỗng không failure/circuit | Blocker (đã đóng v3) | §4 SCOPE, §7.3 | `tasks.py:550-551` |
+| R3 (subq-go): nhánh exception ghi provider key mới | Blocker (đã đóng v3) | §4 SCOPE, §7.3 | `tasks.py:648-651` |
+| O1 (iceman) + R4 (subq-go): baseline tên test + SHA; AC3 patch preferred=KBS | Blocker (đã đóng v3) | AC5, §8.1 | `gates.md:61-65,85-93`; handoff §(f) lines 38-51; base `1e112eb3d` |
 
-Bác bỏ: không bác bỏ blocker nào. Nếu blocker nào không thể đóng mà không mở rộng scope, ghi rõ để coordinator quyết waiver — ở đây tất cả đã đóng trong plan.
+Bác bỏ: không bác bỏ blocker nào.
 
 ## 1. Mục tiêu + bằng chứng đã tự mở đọc
 
@@ -39,7 +41,7 @@ Bác bỏ: không bác bỏ blocker nào. Nếu blocker nào không thể đóng
 | 6 | `_hydrate_intraday_symbols` skip circuit + record fail on timeout | `data_ingest/tasks.py:491-506` | khớp |
 | 7 | FR-03 bound 600s | `data_ingest/tasks.py:108-112` | khớp (30×8=240s + DB < 600s) |
 | 8 | global planner intraday path | `market_data/global_symbol_planner.py:215-260` | khớp |
-| 9 | provider health is_circuit_open | `market_data/vnbroker_provider_health.py:180-207` | khớp (O12 sửa citation) |
+| 9 | provider health is_circuit_open | `market_data/vnbroker_provider_health.py:180-207` | khớp |
 | 10 | get_active_config row creation | `market_data/vnbroker_adapter.py:268-284` | filter(is_active=True).first(); row `Default Config` |
 | 11 | IntradayTick db_table | `market_data/models.py:361` | `market_data_intraday_tick` |
 | 12 | test_queue_recovery callsite positional | `data_ingest/tests/test_queue_recovery_slice_c.py:151-185` | `_circuit_record('X01', False)` positional |
@@ -61,14 +63,15 @@ Bác bỏ: không bác bỏ blocker nào. Nếu blocker nào không thể đóng
   - Given `_circuit_record_provider('VNM', 'KBS', False)` ×3 → `_circuit_open_provider('VNM','KBS')` True; `_circuit_open_provider('VNM','VCI')` False.
   - Given `_circuit_record_provider('VNM', 'VCI', True)` → key `warm:circuit:VNM:VCI` bị xóa; assert equality exact `assertEqual(_circuit_key_provider('VNM','KBS'), 'warm:circuit:VNM:KBS')`.
   - VCI success reset đúng scope (không reset toàn symbol).
-- **AC3** Timeout budget + VCI fallback hoàn thành trong cùng attempt:
-  - Given patch preferred=KBS (qua `get_active_config`/`get_soc_vnbroker_config`) và mock KBS timeout, When hydrate, Then VCI fallback hoàn thành trong cùng attempt: `warmed_up_count=1`, `sources=['VCI']`, không `_timed_out` trong result, elapsed < budget.
+- **AC3** Timeout budget + VCI fallback (KHÔNG "cùng attempt"):
+  - Given patch preferred=KBS (qua `get_active_config`/`get_soc_vnbroker_config`) và mock KBS fail nhanh (không timeout 8s) → VCI success; When hydrate, Then assert `warmed_up_count=1`, `sources=['VCI']`, không `_timed_out` trong result, elapsed < budget.
+  - Giải thích: VCI fallback xảy ra ở attempt SAU (chứ không phải cùng attempt), do per-symbol timeout ngắn; mock KBS fail nhanh để tránh assert không chứng minh được.
   - Timeout per-symbol GIỮ NGUYÊN giá trị caller truyền (`T=1 -> 1s`, `None -> None`/không timeout như `tasks.py:456-457`). Không dùng `max(2, T//N)`.
   - Không assert `future.cancelled()/done()` (bất khả thi với thread đang chạy); `shutdown(cancel_futures=True)` đã có `tasks.py:469`.
 - **AC4** Ops mitigation (thứ tự chốt §7.5) + verify tick mới:
   - Baseline capture (tick max/count) → ops đổi data_source KBS→VCI + xóa `warm:circuit:*` → verify trong cửa sổ giao dịch (nếu ngoài giờ → CHƯA CHẠY) → deploy code → verify lại.
   - Tiêu chí: `VnbrokerRuntimeConfig.data_source='VCI'` cho row active; cache rỗng; `market_data_intraday_tick` max timestamp > thời điểm ops.
-  - Verify KBS health row: `get_provider_health('KBS')` — nếu không có row thì code-skip chưa hiệu lực, `data_source=VCI` là đường chính.
+  - Verify KBS health row: `docker exec -w /app/src vninvest-core-api python manage.py shell -c "from market_data.vnbroker_provider_health import get_provider_health; print(get_provider_health('KBS'))"` — nếu không có row thì code-skip chưa hiệu lực, `data_source=VCI` là đường chính.
 - **AC5** Test liên quan pass trên VPS Postgres (liệt kê module):
   - `data_ingest.tests.test_tasks`
   - `data_ingest.tests.test_queue_recovery_slice_c` (bổ sung — WarmCircuitBreakerTest)
@@ -95,6 +98,7 @@ Bác bỏ: không bác bỏ blocker nào. Nếu blocker nào không thể đóng
 - `packages/core/backend/src/data_ingest/tasks.py:449-471` — `_fetch_tape_with_timeout`: GIỮ signature `fetch_intraday_tape(symbol, page_size, bypass_cache)` (không thêm source); timeout T nguyên.
 - `packages/core/backend/src/data_ingest/tasks.py:473-506` — `_hydrate_intraday_symbols`: giữ `_circuit_open(symbol)` đầu loop; rỗng → `continue` (không record, không failed); exception branch → `_circuit_record_provider(symbol, resolved_source or 'UNKNOWN', False)` (R3) + giữ `_circuit_record(symbol, False)` ở nhánh timeout.
 - `packages/core/backend/src/data_ingest/tasks.py:648-651` — exception branch ghi provider key mới.
+- `packages/core/backend/src/market_data/vnbroker_adapter.py:226-246` — consumer runtime: trước mỗi source attempt, `if _circuit_open_provider(symbol_upper, source_code): continue` (record provider failure nếu cần); sau fetch thành công/thất bại, `_circuit_record_provider(symbol_upper, source_code, ok)`.
 - Tests:
   - `data_ingest/tests/test_tasks.py` — AC1/AC2/AC3.
   - `data_ingest/tests/test_queue_recovery_slice_c.py` — giữ nguyên (WarmCircuitBreakerTest).
@@ -110,7 +114,7 @@ Bác bỏ: không bác bỏ blocker nào. Nếu blocker nào không thể đóng
 - **Không** xử lý backlog queue (EOD DNSE kẹt) — slice ops riêng.
 - **Không** loại DNSE khỏi intraday candidates khi thiếu key.
 
-**LIMIT:** tối đa 3 vòng sửa plan/code. Đây là vòng 3/3 — sau lần này nếu vẫn NEED_REVISION → ghi blocker + dừng, không loop.
+**LIMIT:** tối đa 3 vòng sửa plan/code. Owner waiver vượt LIMIT cho vong 4 (duyệt trực tiếp 17/12) — ghi rõ waiver trong plan/ledger. Sau vong này nếu vẫn NEED_REVISION → ghi blocker + dừng, không loop.
 
 **Rollback (code + runtime):**
 
@@ -217,7 +221,7 @@ def _circuit_record_provider(symbol, provider, ok):
         pass
 ```
 
-### 7.3 Hydrate: GIỮ `_circuit_open(symbol)` đầu loop + rỗng không record + exception provider key
+### 7.3 Hydrate: GIỮ `_circuit_open(symbol)` đầu loop + rỗng không record + exception provider key + consumer runtime trong adapter
 
 ```python
 for plan_item in symbol_plan:
@@ -229,9 +233,7 @@ for plan_item in symbol_plan:
         skipped_circuit += 1
         continue
     symbol_page_size = max(int(plan_item.get('page_size') or page_size), 1000)
-    per_symbol_timeout = plan_item.get('per_symbol_timeout_seconds') if isinstance(plan_item, dict) else None
-    if per_symbol_timeout is None:
-        per_symbol_timeout = per_symbol_timeout_seconds
+    per_symbol_timeout = per_symbol_timeout_seconds  # GIỮ T từ caller, không dùng plan_item (dead code)
     resolved_source = ''
     try:
         tape_result = _fetch_tape_with_timeout(symbol, symbol_page_size, per_symbol_timeout, bypass_cache=bypass_cache)
@@ -262,25 +264,42 @@ for plan_item in symbol_plan:
             _circuit_record(symbol, False)
 ```
 
-Timeout T nguyên: `_fetch_tape_with_timeout` dùng `timeout_seconds` trực tiếp (T=1→1s, None→không timeout như `tasks.py:456-457`).
+Consumer runtime trong adapter (`_fetch_intraday_frame`, `vnbroker_adapter.py:226-246`):
+```python
+for source in _build_intraday_source_candidates(preferred_source):
+    if _circuit_open_provider(symbol_upper, source):
+        logger.info('Bỏ qua %s (warm circuit open) cho %s', source, symbol_upper)
+        continue
+    try:
+        client = Vnbroker().stock(symbol=symbol_upper, source=source)
+        frame = client.quote.intraday(symbol=symbol_upper, page_size=page_size)
+        if frame is not None and not frame.empty:
+            _circuit_record_provider(symbol_upper, source, True)
+            return frame, source
+        _circuit_record_provider(symbol_upper, source, False)
+    except Exception as exc:
+        last_error = exc
+        _circuit_record_provider(symbol_upper, source, False)
+        logger.warning('Intraday fetch failed for %s via %s: %s', symbol_upper, source, exc)
+```
+(Nếu `_circuit_open_provider` import được trong adapter; nếu không, expose qua `data_ingest.tasks` import.)
 
 ### 7.4 Thread cancellation (giữ nguyên)
 
-`_fetch_tape_with_timeout` giữ `executor.shutdown(wait=False, cancel_futures=True)` trên timeout (`tasks.py:469`). Không assert `future.cancelled()/done()`. Fail-before thật = VCI fallback `warmed_up_count=1`, `sources=['VCI']`, elapsed < budget.
+`_fetch_tape_with_timeout` giữ `executor.shutdown(wait=False, cancel_futures=True)` trên timeout (`tasks.py:469`). Không assert `future.cancelled()/done()`.
 
 ### 7.5 Ops mitigation (thứ tự chốt — Owner: coordinator/ops VPS)
 
 1. **Baseline capture (trước ops):**
    ```
    docker exec vninvest-core-db psql -U vninvest -d vninvest_core -c "SELECT count(*) AS n, max(timestamp) AS max_ts FROM market_data_intraday_tick;"
-   python -c "from market_data.vnbroker_provider_health import get_provider_health; print(get_provider_health('KBS'))"
+   docker exec -w /app/src vninvest-core-api python manage.py shell -c "from market_data.vnbroker_provider_health import get_provider_health; print(get_provider_health('KBS'))"
    ```
 2. **Ops đổi data_source KBS→VCI + xóa circuit cache:**
    ```
    docker exec vninvest-core-api python manage.py shell -c "from market_data.models import VnbrokerRuntimeConfig; cfg=VnbrokerRuntimeConfig.objects.filter(is_active=True).first(); cfg.data_source='VCI'; cfg.save(update_fields=['data_source']); print(cfg.name, cfg.data_source)"
    docker exec vninvest-core-api python manage.py shell -c "from django.core.cache import cache; cache.delete_pattern('warm:circuit:*'); print('deleted')"
    ```
-   (Nếu row tên `default` is_active=True — coordinator đo — `filter(is_active=True).first()` trả đúng row; nếu không có row active, `get_active_config()` tự tạo `Default Config` với data_source VCI.)
 3. **Verify trong cửa sổ giao dịch:** chạy warm manual hoặc chờ beat, query lại:
    ```
    docker exec vninvest-core-db psql -U vninvest -d vninvest_core -c "SELECT count(*) AS n, max(timestamp) AS max_ts FROM market_data_intraday_tick;"
@@ -316,10 +335,11 @@ Test cụ thể:
   - `test_build_intraday_source_candidates_skips_open_circuit`: patch preferred=KBS + is_circuit_open(KBS)=True → assert `result == ['VCI', 'DNSE']`; is_circuit_open(KBS)=False → assert result[0]=='KBS'.
   - `test_circuit_key_provider_exact_equality`: assertEqual `_circuit_key_provider('VNM','KBS')` == `'warm:circuit:VNM:KBS'`.
   - `test_circuit_open_per_provider`: `_circuit_record_provider('VNM','KBS', False)` ×3 → `_circuit_open_provider('VNM','KBS')` True; `_circuit_open_provider('VNM','VCI')` False.
-  - `test_hydrate_vci_fallback_on_kbs_timeout`: patch preferred=KBS (qua `get_active_config`/`get_soc_vnbroker_config`) + mock KBS timeout → VCI success; assert `warmed_up_count==1`, `sources==['VCI']`, không `_timed_out`, elapsed < budget.
+  - `test_hydrate_vci_fallback_on_kbs_fail`: patch preferred=KBS (qua `get_active_config`/`get_soc_vnbroker_config`) + mock KBS fail nhanh → VCI success; assert `warmed_up_count==1`, `sources==['VCI']`, không `_timed_out`, elapsed < budget. (N1: không dùng "cùng attempt")
   - `test_hydrate_empty_tape_no_circuit_poison`: tape rỗng → assert `_circuit_record`/`_circuit_record_provider` not called, `failed_count==0`, `fetch_intraday_tape` call_count theo hiện tại (`test_tasks.py:602,674,753`).
-  - `test_hydrate_exception_records_provider_key`: mock exception → assert `_circuit_record_provider(symbol, resolved_source, False)` called.
+  - `test_hydrate_exception_records_provider_key`: mock exception → assert `_circuit_record_provider(symbol, provider, False)` được gọi (N6).
   - `test_hydrate_timeout_keeps_old_circuit_key`: timeout → assert `_circuit_record(symbol, False)` called (compat).
+  - `test_consumer_runtime_skips_open_provider_circuit`: mock `_circuit_open_provider(symbol, 'KBS')=True` → assert KBS not attempted in adapter (consumer test).
 - `test_queue_recovery_slice_c.py`: giữ nguyên (WarmCircuitBreakerTest) — không phá callsite positional.
 
 ### 8.2 Gates
@@ -332,7 +352,7 @@ Test cụ thể:
 
 - Merge `--ff-only`, push.
 - Deploy staging: `bash scripts/deploy-staging.sh` rồi `--verify`.
-- Ops mitigation §7.5 (chốt thứ tự: baseline→ops(verify)→deploy→verify) — KHÔNG "trước hoặc sau deploy".
+- Ops mitigation §7.5 (chốt thứ tự: baseline→ops(verify)→deploy→verify).
 
 ### 8.4 Verify sau deploy
 
