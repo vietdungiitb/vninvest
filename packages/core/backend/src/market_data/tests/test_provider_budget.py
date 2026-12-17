@@ -17,9 +17,9 @@ def _make_redis_client():
     url = os.environ.get('REDIS_URL', 'redis://localhost:6379/15')
     client = redis.Redis.from_url(url, socket_connect_timeout=1, socket_timeout=1, decode_responses=True)
     client.ping()
-    # Guard: only use DB 15 (or explicit test db) to avoid polluting shared db.
+    # Guard: only use DB 15 to avoid polluting shared redis dbs (plan S1 uses db15).
     db = client.connection_pool.connection_kwargs.get('db')
-    if str(db) not in ('15', '14'):
+    if str(db) != '15':
         raise RuntimeError(f'Refusing to run budget atomic tests on Redis db={db}; use db 15')
     return client
 
