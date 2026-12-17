@@ -73,7 +73,7 @@ def _consume() -> None:
         try:
             _write(*item)
         except Exception:
-            pass  # worker khA'ng bao gi??? ch???t
+            pass  # worker không bao giờ chết
         finally:
             _queue.task_done()
 
@@ -89,7 +89,7 @@ def _ensure_worker() -> None:
 
 
 def record_provider_call(provider, domain, outcome) -> None:
-    """Enqueue 1 sample. KhA'ng I/O, khA'ng raise, khA'ng block."""
+    """Enqueue 1 sample (best-effort). Không I/O Redis trên caller; không raise; put_nowait (có thể drop khi queue đầy)."""
     if not _enabled():
         return
     provider = str(provider or '').strip().upper()
@@ -107,7 +107,7 @@ def record_provider_call(provider, domain, outcome) -> None:
 
 
 def flush_pending(timeout: float = 2.0) -> bool:
-    """Test/evidence: ch??? queue r???ng. KhA'ng dA1ng trA�n hot path."""
+    """Test/evidence: chờ queue rỗng. Không dùng trên hot path."""
     deadline = time.monotonic() + timeout
     while _queue.unfinished_tasks and time.monotonic() < deadline:
         time.sleep(0.01)

@@ -14,7 +14,6 @@ from market_data.vnbroker_adapter import (
     _DAILY_HISTORY_ALLOWED_SOURCES,
     _DAILY_HISTORY_FALLBACK_SOURCE,
     _fetch_intraday_frame,
-    _load_quote_class,
     fetch_price_board_snapshot,
 )
 
@@ -174,8 +173,10 @@ def _benchmark_single_provider_concurrency(
         started_run = time.monotonic()
         executor = ThreadPoolExecutor(max_workers=concurrency)
         futures = [executor.submit(_run_worker_once, provider, symbol) for _ in range(concurrency)]
+        merged: set[int] = set()
         try:
             for future in as_completed(futures, timeout=max(timeout_seconds, 1) + 2):
+                merged.add(id(future))
                 try:
                     counter, latency, source = future.result(timeout=0)
                     total.merge(counter)
@@ -194,7 +195,10 @@ def _benchmark_single_provider_concurrency(
         except FuturesTimeoutError:
             # n1/R3: drain done futures first, then count not-done as timeout samples.
             for future in futures:
+                if id(future) in merged:
+                    continue
                 if future.done():
+                    merged.add(id(future))
                     try:
                         counter, latency, source = future.result(timeout=0)
                         total.merge(counter)
@@ -235,9 +239,17 @@ def _benchmark_single_provider_concurrency(
         p95_latency = sorted_latencies[0]
 
     requested = str(provider or '').strip().upper()
-    payload_source = observed_sources[0] if observed_sources else None
-    provider_effective = _provider_effective_from_payload(requested, payload_source)
-    label_valid = provider_effective == requested
+    if observed_sources:
+        unique_sources = list(dict.fromkeys(observed_sources))
+        if len(unique_sources) == 1:
+            provider_effective = unique_sources[0]
+        else:
+            # mixed batch: mark invalid and surface first non-requested source
+            provider_effective = next((s for s in unique_sources if s != requested), unique_sources[0])
+        label_valid = (len(unique_sources) == 1 and provider_effective == requested)
+    else:
+        provider_effective = _provider_effective_from_payload(requested, None)
+        label_valid = provider_effective == requested
 
     return {
         'provider': requested,
@@ -385,6 +397,7 @@ def run_price_board_provider_benchmark(payload: dict[str, Any] | None = None) ->
         'providers': providers,
         'concurrency_levels': concurrency_levels,
         'results': results,
+        'dnse_intraday_leg': _run_dnse_intraday_leg(symbol),
         'recommendation': build_runtime_recommendation(results),
     }
     set_latest_price_board_benchmark_report(report)

@@ -152,7 +152,7 @@ Nguồn ngoài repo (vnbroker): `dnse/core/http_client.py:146` không pool/khôn
 coordinator: opencode-go/muse-ember-1.1-free
 planner: opencode-go/subq-savant-1.4-free#max        # rev2 — beam-contributor đã bị loại khỏi pool do rate limit
 coder: opencode-go/iceman-contributor-free (highest-variant: none-available; bằng chứng model list phải ghi trong brief/ledger)
-auditors: CHỜ COORDINATOR CHỐT trước vòng audit kế tiếp
+auditors: opencode/muse-ember-1.1-free#max (B3/B8), opencode/subq-savant-1.4-free#max (B3/B8) — chốt theo B4 consensus; khác slot coordinator/planner/coder
            # ràng buộc: đúng 2 slot khác nhau, khác planner (subq-savant), khác coder (iceman), không trùng slot coordinator;
            # độc lập tính theo model+provider (Owner directive 2026-12-16), không theo provider
 ```

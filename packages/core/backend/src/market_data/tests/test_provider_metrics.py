@@ -54,6 +54,10 @@ class ProviderMetricsTests(SimpleTestCase):
         from market_data import provider_metrics as pm
 
         pm.flush_pending(timeout=1)
+        # isolate: reset module globals so next test doesn't inherit warn throttle/queue state
+        pm._last_warn = 0.0
+        pm._queue = queue.Queue(maxsize=pm._QUEUE_MAX)
+        pm._worker_started = False
 
     def test_record_provider_call_increments_both_windows(self):
         from market_data import provider_metrics as pm
@@ -191,12 +195,15 @@ class ProviderMetricsTests(SimpleTestCase):
 
         fake = _FakeCache()
         pm._queue = queue.Queue(maxsize=1)
-        # fill queue and prevent worker from draining
+        # prevent worker start so queue stays full deterministically
+        pm._worker_started = True
         pm._queue.put(('VCI', 'daily', 'success'))
         with patch('market_data.provider_metrics.cache', fake):
-            # should not raise even when full
+            # should not raise even when full; drops extra items
             pm.record_provider_call('VCI', 'daily', 'success')
             pm.record_provider_call('VCI', 'daily', 'success')
+        self.assertEqual(pm._queue.qsize(), 1)
+        self.assertEqual(fake.add_calls, [])
         # drain manually
         while not pm._queue.empty():
             try:
@@ -221,6 +228,10 @@ class ProviderMetricsWiringTests(SimpleTestCase):
         from market_data import provider_metrics as pm
 
         pm.flush_pending(timeout=1)
+        # isolate: reset module globals so next test doesn't inherit warn throttle/queue state
+        pm._last_warn = 0.0
+        pm._queue = queue.Queue(maxsize=pm._QUEUE_MAX)
+        pm._worker_started = False
 
     @patch('market_data.provider_metrics.record_provider_call')
     def test_wiring_daily_success(self, record_mock):
