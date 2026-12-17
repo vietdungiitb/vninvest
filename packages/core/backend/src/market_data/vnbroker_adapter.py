@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import re
 import time
 from datetime import date as dt_date
@@ -228,6 +229,68 @@ def _publish_intraday_stream(symbol_upper: str, trades: list[dict[str, Any]]) ->
         logger.warning('Failed to publish intraday stream for %s: %s', symbol_upper, exc)
 
 
+def _dnse_quote(symbol: str, *, api_key=None, api_secret=None):
+    """Single factory/import point for DNSEQuote (D1). Do not import DNSEQuote elsewhere."""
+    from vnbroker.explorer.dnse.quote import DNSEQuote
+
+    return DNSEQuote(symbol=symbol, api_key=api_key, api_secret=api_secret, show_log=False)
+
+
+def _resolve_dnse_realtime_credentials() -> tuple[str | None, str | None]:
+    # Reuse backfill credential source (purpose backfill) until S5a splits realtime purpose.
+    try:
+        from identity_access.models import get_system_broker_secrets, get_system_provider_credentials
+    except Exception:
+        return None, None
+
+    api_key = api_secret = None
+    try:
+        secrets = get_system_broker_secrets('dnse', 'backfill')
+    except Exception:
+        secrets = None
+    if secrets:
+        api_key = secrets.get('client_id') or secrets.get('api_key')
+        api_secret = secrets.get('client_secret') or secrets.get('api_secret')
+    if not api_key or not api_secret:
+        try:
+            creds = get_system_provider_credentials()
+        except Exception:
+            creds = None
+        if creds:
+            api_key, api_secret = creds
+    if not api_key or not api_secret:
+        logger.warning('DNSE realtime credentials unavailable or unreadable (symbol scope omitted)')
+    return api_key, api_secret
+
+
+def _fetch_dnse_realtime_frame(symbol_upper: str, page_size: int, api_key: str, api_secret: str):
+    max_pages = int(os.getenv('INTRADAY_DNSE_RT_MAX_PAGES', '20') or '20')
+    # realtime fetch is single-page (get_all=False); cap protects against accidental pagination loops.
+    if max_pages < 1:
+        logger.warning('DNSE realtime skipped: INTRADAY_DNSE_RT_MAX_PAGES=%s < 1 (symbol=%s)', max_pages, symbol_upper)
+        return pd.DataFrame()
+    q = _dnse_quote(symbol_upper, api_key=api_key, api_secret=api_secret)
+    today_str = timezone.localdate().isoformat()
+    _watcher = _RateLimitWatcher()
+    _vnbroker_log = logging.getLogger('vnbroker')
+    _vnbroker_log.addHandler(_watcher)
+    try:
+        frame = q.intraday(
+            symbol=symbol_upper,
+            date=today_str,
+            page_size=page_size,
+            get_all=False,
+            order='desc',
+        )
+    finally:
+        _vnbroker_log.removeHandler(_watcher)
+    if _watcher.triggered:
+        raise DnseRateLimitError(f'DNSE rate limit exceeded: symbol={symbol_upper} date={today_str}')
+    if frame is not None and not frame.empty and 'time' in frame.columns:
+        frame = frame.sort_values('time', ascending=True).reset_index(drop=True)
+    return frame
+
+
 def _fetch_intraday_frame(symbol: str, page_size: int = 50) -> tuple[pd.DataFrame, str | None]:
     from vnbroker import Vnbroker
 
@@ -241,8 +304,19 @@ def _fetch_intraday_frame(symbol: str, page_size: int = 50) -> tuple[pd.DataFram
             logger.info('B? qua %s (warm circuit open) cho %s', source, symbol_upper)
             continue
         try:
-            client = Vnbroker().stock(symbol=symbol_upper, source=source)
-            frame = client.quote.intraday(symbol=symbol_upper, page_size=page_size)
+            if source == 'DNSE':
+                enabled = str(os.getenv('INTRADAY_DNSE_RT_ENABLED', 'true')).strip().lower()
+                if enabled in ('false', '0', 'no', 'off'):
+                    logger.info('DNSE realtime disabled by INTRADAY_DNSE_RT_ENABLED (symbol=%s)', symbol_upper)
+                    continue
+                api_key, api_secret = _resolve_dnse_realtime_credentials()
+                if not api_key or not api_secret:
+                    logger.warning('DNSE realtime skipped: no system credentials (symbol=%s)', symbol_upper)
+                    continue  # skip, no circuit record, no crash
+                frame = _fetch_dnse_realtime_frame(symbol_upper, page_size, api_key, api_secret)
+            else:
+                client = Vnbroker().stock(symbol=symbol_upper, source=source)
+                frame = client.quote.intraday(symbol=symbol_upper, page_size=page_size)
             if frame is not None and not frame.empty:
                 _circuit_record_provider(symbol_upper, source, True)
                 return frame, source
@@ -250,7 +324,8 @@ def _fetch_intraday_frame(symbol: str, page_size: int = 50) -> tuple[pd.DataFram
         except Exception as exc:
             last_error = exc
             _circuit_record_provider(symbol_upper, source, False)
-            logger.warning('Intraday fetch failed for %s via %s: %s', symbol_upper, source, exc)
+            # no secret: log type only
+            logger.warning('Intraday fetch failed for %s via %s: %s', symbol_upper, source, type(exc).__name__)
 
     if last_error:
         logger.info('Intraday fetch exhausted all sources for %s: %s', symbol_upper, last_error)
@@ -1120,8 +1195,8 @@ def fetch_intraday_tape(symbol: str, page_size: int = 50, bypass_cache: bool = F
 # ---------------------------------------------------------------------------
 # DNSE Historical Tape — SSOT (D01)
 # ---------------------------------------------------------------------------
-# SSOT duy nhất cho fetch tape lịch sử DNSE.
-# Tuyệt đối cấm import DNSEQuote từ bất kỳ nơi nào khác ngoài hàm này.
+# SSOT duy nhất cho DNSE historical tape. Factory `_dnse_quote(...)` là điểm
+# duy nhất được import/khởi tạo DNSEQuote (dùng cho cả realtime và history).
 # ---------------------------------------------------------------------------
 
 _DNSE_SIDE_BUY = frozenset({'bu', 'b', 'buy', '+', 'side_buy'})
@@ -1218,8 +1293,8 @@ def fetch_intraday_tape_history(
     """
     Fetch historical intraday tape từ DNSE cho một ngày giao dịch cụ thể.
 
-    SSOT duy nhất cho DNSE historical tape — tuyệt đối không import DNSEQuote
-    từ bất kỳ module nào khác ngoài hàm này.
+    SSOT duy nhất cho DNSE historical tape. DNSEQuote chỉ được import/khởi tạo
+    qua factory `_dnse_quote(...)` (điểm duy nhất trong module này).
 
     Args:
         symbol:     Mã CK, e.g. 'HPG'.
@@ -1241,14 +1316,7 @@ def fetch_intraday_tape_history(
     # DNSEQuote.intraday() chỉ nhận string 'YYYY-MM-DD', không nhận datetime.date
     trade_date_str = trade_date.strftime('%Y-%m-%d') if hasattr(trade_date, 'strftime') else str(trade_date)
     try:
-        from vnbroker.explorer.dnse.quote import DNSEQuote
-
-        q = DNSEQuote(
-            symbol=symbol_upper,
-            api_key=api_key,
-            api_secret=api_secret,
-            show_log=False,
-        )
+        q = _dnse_quote(symbol_upper, api_key=api_key, api_secret=api_secret)
         # Intercept vnbroker rate-limit WARNING log để phân biệt "no data" vs "rate limited"
         _watcher = _RateLimitWatcher()
         _vnbroker_log = logging.getLogger('vnbroker')
