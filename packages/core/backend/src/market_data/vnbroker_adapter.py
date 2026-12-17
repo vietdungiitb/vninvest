@@ -264,7 +264,12 @@ def _resolve_dnse_realtime_credentials() -> tuple[str | None, str | None]:
 
 
 def _fetch_dnse_realtime_frame(symbol_upper: str, page_size: int, api_key: str, api_secret: str):
-    max_pages = int(os.getenv('INTRADAY_DNSE_RT_MAX_PAGES', '20') or '20')
+    raw_max_pages = os.getenv('INTRADAY_DNSE_RT_MAX_PAGES', '20')
+    try:
+        max_pages = int(raw_max_pages or '20')
+    except (TypeError, ValueError):
+        logger.warning('DNSE realtime skipped: invalid INTRADAY_DNSE_RT_MAX_PAGES=%r (symbol=%s)', raw_max_pages, symbol_upper)
+        return pd.DataFrame()
     # realtime fetch is single-page (get_all=False); cap protects against accidental pagination loops.
     if max_pages < 1:
         logger.warning('DNSE realtime skipped: INTRADAY_DNSE_RT_MAX_PAGES=%s < 1 (symbol=%s)', max_pages, symbol_upper)
@@ -328,7 +333,7 @@ def _fetch_intraday_frame(symbol: str, page_size: int = 50) -> tuple[pd.DataFram
             logger.warning('Intraday fetch failed for %s via %s: %s', symbol_upper, source, type(exc).__name__)
 
     if last_error:
-        logger.info('Intraday fetch exhausted all sources for %s: %s', symbol_upper, last_error)
+        logger.info('Intraday fetch exhausted all sources for %s: %s', symbol_upper, type(last_error).__name__)
     return pd.DataFrame(), None
 
 
