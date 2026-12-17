@@ -490,18 +490,27 @@ class ProviderBudgetWiringTests(SimpleTestCase):
 class ProviderBudgetTaskRetryTests(SimpleTestCase):
     def test_r4_task_retries_on_provider_budget_exhausted(self):
         from data_ingest.tasks import backfill_intraday_tick_system
-        with mock.patch('market_data.vnbroker_adapter.fetch_intraday_tape_history',
-                        side_effect=provider_budget.ProviderBudgetExhausted('budget denied')), \
-             mock.patch('data_ingest.tasks.get_or_fetch_system_dnse_credentials',
-                        return_value=('k', 's'), create=True), \
-             mock.patch('market_data.intraday_tick_realtime.get_or_fetch_system_dnse_credentials',
-                        return_value=('k', 's'), create=True):
+
+        class _FakeQS:
+            def exists(self):
+                return False
+            def filter(self, *a, **k):
+                return self
+            def aggregate(self, *a, **k):
+                return {'total': 0}
+
+        with mock.patch('identity_access.broker_credentials.resolve_dnse_credentials',
+                        return_value=('k', 's', 'test')), \
+             mock.patch('market_data.models.IntradayTick') as m_tick, \
+             mock.patch('market_data.vnbroker_adapter.fetch_intraday_tape_history',
+                        side_effect=provider_budget.ProviderBudgetExhausted('budget denied')):
+            m_tick.objects.filter.return_value = _FakeQS()
             task = backfill_intraday_tick_system
             task.request.retries = 0
             with self.assertRaises(Exception) as ctx:
                 task.run('VNM', '2026-01-02')
-        # Celery retry raises Retry; at minimum it should not swallow into empty success.
-        self.assertNotIsInstance(getattr(ctx, 'exception', None), dict)
+        # must not swallow into normal dict return
+        self.assertFalse(isinstance(ctx.exception, dict))
 
 
 class ProviderBudgetSeedCommandTests(SimpleTestCase):
