@@ -32,6 +32,27 @@ from .vnbroker_provider_health import (
 
 logger = logging.getLogger(__name__)
 
+
+try:
+    from market_data.provider_budget import ProviderBudgetExhausted as ProviderBudgetExhausted  # type: ignore
+except Exception:  # pragma: no cover
+    class ProviderBudgetExhausted(RuntimeError):
+        """Budget provider bị từ chối (rate/quota/reserve)."""
+
+
+def acquire_provider_budget(provider: str, domain: str | None = None, priority: str = 'normal', timeout: float | int | None = 0) -> bool:
+    """Lazy wrapper để patch trong test và tránh import vòng."""
+    try:
+        from market_data.provider_budget import acquire as _acquire
+        return bool(_acquire(provider, domain=domain, priority=priority, timeout=timeout))
+    except ProviderBudgetExhausted:
+        return False
+    except Exception:
+        # Fail-open có trần được xử lý bên trong provider_budget.acquire;
+        # nếu import/lỗi bất ngờ thì không chặn luồng dữ liệu.
+        return True
+
+
 _SUPPORTED_PROVIDER_SOURCES = ('VCI', 'KBS', 'DNSE', 'SSI')
 _DAILY_HISTORY_ALLOWED_SOURCES = ('VCI', 'KBS')
 _DAILY_HISTORY_FALLBACK_SOURCE = 'VCI'
@@ -302,8 +323,14 @@ def _fetch_intraday_frame(symbol: str, page_size: int = 50) -> tuple[pd.DataFram
                 if not api_key or not api_secret:
                     logger.warning('DNSE realtime skipped: no system credentials (symbol=%s)', symbol_upper)
                     continue  # skip, no circuit record, no crash
+                if not acquire_provider_budget('DNSE', domain='intraday', priority='normal'):
+                    logger.warning('Intraday %s skipped: provider budget denied (symbol=%s)', source, symbol_upper)
+                    continue
                 frame = _fetch_dnse_realtime_frame(symbol_upper, page_size, api_key, api_secret)
             else:
+                if not acquire_provider_budget(source, domain='intraday', priority='normal'):
+                    logger.warning('Intraday %s skipped: provider budget denied (symbol=%s)', source, symbol_upper)
+                    continue
                 client = Vnbroker().stock(symbol=symbol_upper, source=source)
                 frame = client.quote.intraday(symbol=symbol_upper, page_size=page_size)
             if frame is not None and not frame.empty:
@@ -603,6 +630,9 @@ def _fetch_realtime_price_with_quote_class(
     started = time.perf_counter()
     for lookback_days in (0, 3, 7, 30):
         start = today - dt_timedelta(days=lookback_days)
+        if not acquire_provider_budget(source, domain='realtime_price', priority='realtime'):
+            logger.warning('realtime_price budget denied provider=%s symbol=%s lookback=%s', source, symbol_upper, lookback_days)
+            return None
         try:
             frame = quote_client.history(
                 start=start.isoformat(),
@@ -787,17 +817,23 @@ def fetch_price_board_snapshots_batch(symbols: list[str], *, source: str | None 
             )
             skipped.append(provider)
             continue
-        attempted += 1
-        if attempted > 2:
-            logger.warning('fallback_exhausted: attempted=%d skipped=%s', attempted, skipped)
-            break
+        # budget: 1 token per symbol (plan §5)
+        allowed_symbols = []
+        for _sym in cleaned_symbols:
+            if acquire_provider_budget(provider, domain='price_board', priority='normal'):
+                allowed_symbols.append(_sym)
+            else:
+                logger.warning('price_board budget denied provider=%s symbol=%s', provider, _sym)
+        if not allowed_symbols:
+            logger.warning('fetch_price_board_snapshots_batch: all symbols budget-denied for %s', provider)
+            continue
         quote_class = _load_quote_class(provider)
-        logger.info('Fetching batch price board snapshot from %s for %d symbols.', provider, len(cleaned_symbols))
+        logger.info('Fetching batch price board snapshot from %s for %d symbols.', provider, len(allowed_symbols))
 
-        # A5 (v34 upgrade): max_concurrency 8 — concurrency cao bị throttle, CHẬM hơn.
+        # A5 (v34 upgrade): max_concurrency 8
         try:
             raw_res = quote_class.fetch_multiple(
-                symbols=cleaned_symbols,
+                symbols=allowed_symbols,
                 start=today.isoformat(),
                 end=today.isoformat(),
                 interval='1D',
@@ -948,6 +984,9 @@ def fetch_daily_history(
             logger.warning(
                 'fetch_daily_history skipped %s: circuit open', current_source
             )
+            continue
+        if not acquire_provider_budget(current_source, domain='daily', priority='normal'):
+            logger.warning('fetch_daily_history skipped %s: provider budget denied', current_source)
             continue
         started = time.perf_counter()
         try:
@@ -1321,6 +1360,8 @@ def _fetch_dnse_raw_trades(q: Any, symbol_upper: str, trade_date_str: str) -> li
     next_token: str | None = None
     seen_tokens: set[str] = set()
     for _ in range(500):
+        if not acquire_provider_budget('DNSE', domain='intraday_tape_history', priority='backfill'):
+            raise ProviderBudgetExhausted(f'budget denied for DNSE intraday_tape_history symbol={symbol_upper} date={trade_date_str}')
         _, body = get_trades(
             symbol=symbol_upper,
             from_date=from_ts,
@@ -1389,7 +1430,11 @@ def fetch_intraday_tape_history(
         try:
             raw_records = _fetch_dnse_raw_trades(q, symbol_upper, trade_date_str)
             if raw_records is None:
+                if not acquire_provider_budget('DNSE', domain='intraday_tape_history', priority='backfill'):
+                    raise ProviderBudgetExhausted(f'budget denied for DNSE intraday_tape_history symbol={symbol_upper} date={trade_date_str}')
                 df = q.intraday(date=trade_date_str, get_all=True, page_size=1000)
+        except ProviderBudgetExhausted:
+            raise
         except Exception as exc:
             if type(exc).__name__ == 'RateLimitError' or 'rate limit' in str(exc).lower():
                 raise DnseRateLimitError(f'DNSE rate limit exceeded: symbol={symbol_upper} date={trade_date_str}') from exc
@@ -1491,13 +1536,20 @@ def fetch_intraday_tape_history(
             pass
         return results
 
+    except ProviderBudgetExhausted:
+        try:
+            from market_data.provider_metrics import record_provider_call
+            record_provider_call('DNSE', 'intraday_tape_history', 'rate_limited')
+        except Exception:
+            pass
+        raise
     except DnseRateLimitError:
         try:
             from market_data.provider_metrics import record_provider_call
             record_provider_call('DNSE', 'intraday_tape_history', 'rate_limited')
         except Exception:
             pass
-        raise  # Propagate rate limit — caller (Celery task) sẽ retry
+        raise  # Propagate rate limit — caller (Celery task) sẽ retry — caller (Celery task) sẽ retry
     except Exception:
         # Không log exception message nếu nó chứa credential info.
         # Chỉ log symbol và date.
@@ -1524,6 +1576,8 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
         
         # 1. overview
         try:
+            if not acquire_provider_budget(source, domain='company', priority='normal'):
+                raise ProviderBudgetExhausted('budget denied company overview')
             overview_df = company.overview()
             if overview_df is not None and not overview_df.empty:
                 overview_df = overview_df.loc[:, ~overview_df.columns.duplicated()]
@@ -1537,6 +1591,8 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
 
         # 2. officers
         try:
+            if not acquire_provider_budget(source, domain='company', priority='normal'):
+                raise ProviderBudgetExhausted('budget denied company officers')
             officers_df = company.officers()
             if officers_df is not None and not officers_df.empty:
                 officers_df = officers_df.loc[:, ~officers_df.columns.duplicated()]
@@ -1550,6 +1606,8 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
 
         # 3. shareholders
         try:
+            if not acquire_provider_budget(source, domain='company', priority='normal'):
+                raise ProviderBudgetExhausted('budget denied company shareholders')
             shareholders_df = company.shareholders()
             if shareholders_df is not None and not shareholders_df.empty:
                 shareholders_df = shareholders_df.loc[:, ~shareholders_df.columns.duplicated()]
@@ -1563,6 +1621,8 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
 
         # 4. events
         try:
+            if not acquire_provider_budget(source, domain='company', priority='normal'):
+                raise ProviderBudgetExhausted('budget denied company events')
             events_df = company.events()
             if events_df is not None and not events_df.empty:
                 events_df = events_df.loc[:, ~events_df.columns.duplicated()]
@@ -1612,6 +1672,8 @@ def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'qu
 
         # 1. ratios
         try:
+            if not acquire_provider_budget(source, domain='financials', priority='normal'):
+                raise ProviderBudgetExhausted('budget denied financials ratio')
             ratios_df = finance.ratio(period=period_token)
             if ratios_df is not None and not ratios_df.empty:
                 ratios_df = ratios_df.loc[:, ~ratios_df.columns.duplicated()]
@@ -1625,6 +1687,8 @@ def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'qu
 
         # 2. income statement
         try:
+            if not acquire_provider_budget(source, domain='financials', priority='normal'):
+                raise ProviderBudgetExhausted('budget denied financials income')
             income_df = finance.income_statement(period=period_token)
             if income_df is not None and not income_df.empty:
                 income_df = income_df.loc[:, ~income_df.columns.duplicated()]
@@ -1638,6 +1702,8 @@ def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'qu
 
         # 3. balance sheet
         try:
+            if not acquire_provider_budget(source, domain='financials', priority='normal'):
+                raise ProviderBudgetExhausted('budget denied financials balance')
             balance_df = finance.balance_sheet(period=period_token)
             if balance_df is not None and not balance_df.empty:
                 balance_df = balance_df.loc[:, ~balance_df.columns.duplicated()]

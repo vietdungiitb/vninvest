@@ -2762,6 +2762,16 @@ def backfill_intraday_tick_system(self, *, symbol: str, trade_date: str, force: 
             _countdown, self.request.retries + 1, symbol_upper, trade_date,
         )
         raise self.retry(countdown=_countdown, max_retries=3)
+    except Exception as _pb_exc:
+        # ProviderBudgetExhausted (S1) — same retry/backoff as rate limit.
+        if type(_pb_exc).__name__ == 'ProviderBudgetExhausted':
+            _countdown = 300 * (2 ** min(self.request.retries, 2))
+            logger.warning(
+                'backfill_intraday_tick_system: provider budget exhausted — retry in %ds (attempt %d). symbol=%s date=%s',
+                _countdown, self.request.retries + 1, symbol_upper, trade_date,
+            )
+            raise self.retry(exc=_pb_exc, countdown=_countdown, max_retries=3)
+        raise
     if not ticks:
         return {'status': 'empty', 'symbol': symbol_upper, 'date': trade_date, 'ticks': 0}
 
@@ -2878,11 +2888,21 @@ def backfill_intraday_tick_user(self, *, user_id: int, symbol: str, trade_date: 
     if user_ticks_exist:
         return {'status': 'skipped', 'reason': 'already_exists', 'symbol': symbol_upper, 'date': trade_date}
 
-    ticks = fetch_intraday_tape_history(
-        symbol_upper, trade_date,
-        api_key=api_key, api_secret=api_secret,
-        source='dnse_user',
-    )
+    try:
+        ticks = fetch_intraday_tape_history(
+            symbol_upper, trade_date,
+            api_key=api_key, api_secret=api_secret,
+            source='dnse_user',
+        )
+    except Exception as _pb_exc:
+        if type(_pb_exc).__name__ == 'ProviderBudgetExhausted':
+            _countdown = 300 * (2 ** min(self.request.retries, 2))
+            logger.warning(
+                'backfill_intraday_tick_user: provider budget exhausted — retry in %ds (attempt %d). symbol=%s date=%s user_id=%s',
+                _countdown, self.request.retries + 1, symbol_upper, trade_date, user_id,
+            )
+            raise self.retry(exc=_pb_exc, countdown=_countdown, max_retries=3)
+        raise
     if not ticks:
         return {'status': 'empty', 'symbol': symbol_upper, 'date': trade_date, 'ticks': 0}
 

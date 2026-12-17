@@ -72,25 +72,37 @@ class VnbrokerTimeoutConfig:
 
 @dataclass
 class VnbrokerProviderConfig:
-    """Cấu hình riêng cho từng provider."""
+    """Cau hinh rieng cho tung provider (hoac sub-bucket DNSE)."""
     timeout: VnbrokerTimeoutConfig | None = None
     max_retries: int | None = None
     retry_delay_seconds: float | None = None
     requests_per_minute: int | None = None
     burst_limit: int | None = None
+    priority_reserve_percent: int | None = None
+    quota_per_day: int | None = None
+    sub_buckets: dict[str, 'VnbrokerProviderConfig'] = field(default_factory=dict)
 
     def validate(self, provider_id: str) -> list[str]:
         errors = []
         if self.timeout:
             errors.extend([f'{provider_id}: {err}' for err in self.timeout.validate()])
         if self.max_retries is not None and (not isinstance(self.max_retries, int) or not (0 <= self.max_retries <= 10)):
-            errors.append(f'{provider_id}: max_retries phải trong khoảng [0, 10]')
+            errors.append(f'{provider_id}: max_retries phai trong khoang [0, 10]')
         if self.retry_delay_seconds is not None and (not _is_number(self.retry_delay_seconds) or float(self.retry_delay_seconds) < 0):
-            errors.append(f'{provider_id}: retry_delay_seconds phải >= 0')
+            errors.append(f'{provider_id}: retry_delay_seconds phai >= 0')
         if self.requests_per_minute is not None and (not isinstance(self.requests_per_minute, int) or self.requests_per_minute < 1):
-            errors.append(f'{provider_id}: requests_per_minute phải >= 1')
+            errors.append(f'{provider_id}: requests_per_minute phai >= 1')
         if self.burst_limit is not None and (not isinstance(self.burst_limit, int) or self.burst_limit < 1):
-            errors.append(f'{provider_id}: burst_limit phải >= 1')
+            errors.append(f'{provider_id}: burst_limit phai >= 1')
+        if self.priority_reserve_percent is not None and (not isinstance(self.priority_reserve_percent, int) or not (0 <= self.priority_reserve_percent <= 100)):
+            errors.append(f'{provider_id}: priority_reserve_percent phai trong khoang [0, 100]')
+        if self.quota_per_day is not None and (not isinstance(self.quota_per_day, int) or self.quota_per_day < 1):
+            errors.append(f'{provider_id}: quota_per_day phai None hoac >= 1')
+        for sub_name, sub_cfg in (self.sub_buckets or {}).items():
+            if not isinstance(sub_cfg, VnbrokerProviderConfig):
+                errors.append(f'{provider_id}.{sub_name}: sub_bucket config khong hop le')
+                continue
+            errors.extend(sub_cfg.validate(f'{provider_id}.{sub_name}'))
         return errors
 
     @classmethod
@@ -99,12 +111,21 @@ class VnbrokerProviderConfig:
             return cls()
         payload = dict(data or {})
         timeout_payload = payload.get('timeout')
+        raw_subs = payload.get('sub_buckets') or {}
+        sub_buckets = {}
+        if isinstance(raw_subs, dict):
+            for sub_name, sub_payload in raw_subs.items():
+                if isinstance(sub_payload, dict):
+                    sub_buckets[str(sub_name)] = cls.from_dict(sub_payload)
         return cls(
             timeout=VnbrokerTimeoutConfig.from_dict(timeout_payload) if timeout_payload else None,
             max_retries=payload.get('max_retries'),
             retry_delay_seconds=payload.get('retry_delay_seconds'),
             requests_per_minute=payload.get('requests_per_minute'),
             burst_limit=payload.get('burst_limit'),
+            priority_reserve_percent=payload.get('priority_reserve_percent'),
+            quota_per_day=payload.get('quota_per_day'),
+            sub_buckets=sub_buckets,
         )
 
     def to_dict(self) -> dict[str, Any] | None:
@@ -119,6 +140,18 @@ class VnbrokerProviderConfig:
             result['requests_per_minute'] = self.requests_per_minute
         if self.burst_limit is not None:
             result['burst_limit'] = self.burst_limit
+        if self.priority_reserve_percent is not None:
+            result['priority_reserve_percent'] = self.priority_reserve_percent
+        if self.quota_per_day is not None:
+            result['quota_per_day'] = self.quota_per_day
+        if self.sub_buckets:
+            rendered = {}
+            for sub_name, sub_cfg in self.sub_buckets.items():
+                sub_dict = sub_cfg.to_dict()
+                if sub_dict:
+                    rendered[str(sub_name)] = sub_dict
+            if rendered:
+                result['sub_buckets'] = rendered
         return result if result else None
 
 
@@ -146,6 +179,8 @@ class VnbrokerDomainConfig:
     # Rate limiting
     requests_per_minute: int = 60
     burst_limit: int = 10
+    priority_reserve_percent: int = 35
+    quota_per_day: int | None = None
 
     def validate(self) -> list[str]:
         """Trả về danh sách lỗi; list rỗng = valid."""
@@ -175,6 +210,11 @@ class VnbrokerDomainConfig:
             errors.append('requests_per_minute phải >= 1')
         if self.burst_limit < 1:
             errors.append('burst_limit phải >= 1')
+
+        if not isinstance(self.priority_reserve_percent, int) or not (0 <= self.priority_reserve_percent <= 100):
+            errors.append('priority_reserve_percent phai trong khoang [0, 100]')
+        if self.quota_per_day is not None and (not isinstance(self.quota_per_day, int) or self.quota_per_day < 1):
+            errors.append('quota_per_day phai None hoac >= 1')
         return errors
 
     @classmethod
@@ -204,6 +244,8 @@ class VnbrokerDomainConfig:
             enabled=payload.get('enabled', True),
             requests_per_minute=payload.get('requests_per_minute', 60),
             burst_limit=payload.get('burst_limit', 10),
+            priority_reserve_percent=payload.get('priority_reserve_percent', 35),
+            quota_per_day=payload.get('quota_per_day', None),
             per_provider_config={
                 provider_id: VnbrokerProviderConfig.from_dict(cfg_dict)
                 for provider_id, cfg_dict in (payload.get('per_provider_config') or {}).items()
@@ -223,6 +265,8 @@ class VnbrokerDomainConfig:
             'circuit_breaker_cooldown_seconds': self.circuit_breaker_cooldown_seconds,
             'requests_per_minute': self.requests_per_minute,
             'burst_limit': self.burst_limit,
+            'priority_reserve_percent': self.priority_reserve_percent,
+            'quota_per_day': self.quota_per_day,
             'per_provider_config': {
                 provider_id: cfg.to_dict()
                 for provider_id, cfg in self.per_provider_config.items()
