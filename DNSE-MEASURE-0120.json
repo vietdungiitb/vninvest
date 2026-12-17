@@ -18,7 +18,7 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-17T07:42:27.323Z",
-  "heartbeat": "2026-12-17T07:43:52.844Z",
+  "heartbeat": "2026-12-17T07:48:36.162Z",
   "ttlMinutes": 480,
   "status": "in-progress",
   "note": "S0 DNSE-primary: metric dem request provider/domain/outcome (Redis, additive), benchmark per-request p50/p95 + control case, live probe WS schema/subscriptions_max/quota-per-key; vnbroker http_client pooling la slice rieng repo vnbroker; lessons L-002 L-M02 L-005 L-B01 L-B02 L-V01 L-V04 L-G02"
