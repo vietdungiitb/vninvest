@@ -33,12 +33,15 @@ class _FakeRedisDown:
 
 class ProviderBudgetUnitTests(SimpleTestCase):
     def setUp(self):
+        self._env = mock.patch.dict(os.environ, {'PROVIDER_BUDGET_ENABLED': 'true'})
+        self._env.start()
         provider_budget._reset_redis_client()
         provider_budget._invalidate_config_cache()
         provider_budget._reset_local_buckets()
         provider_budget._last_fallback_warn = 0.0
 
     def tearDown(self):
+        self._env.stop()
         provider_budget._reset_redis_client()
         provider_budget._invalidate_config_cache()
         provider_budget._reset_local_buckets()
