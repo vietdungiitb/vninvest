@@ -159,6 +159,14 @@ def _circuit_record(symbol: str, ok: bool) -> None:
         pass
 
 
+# N7: per-(symbol,provider) helpers live in provider_health (no adapter import); re-export for tests/consumers.
+from market_data.vnbroker_provider_health import (  # noqa: E402
+    _circuit_key_provider,
+    _circuit_open_provider,
+    _circuit_record_provider,
+)
+
+
 def _normalize_symbols(symbols: list[str] | None) -> list[str]:
     if symbols is None:
         return []
@@ -492,20 +500,23 @@ def _hydrate_intraday_symbols(
         symbol = str(plan_item.get('symbol') or '').strip().upper()
         if not symbol:
             continue
-        # Corrective v3: circuit breaker — symbol fail 3 pass liên tiếp thì skip 24h.
+        # GI? NGUY?N (compatibility WarmCircuitBreakerTest)
         if _circuit_open(symbol):
             skipped_circuit += 1
             continue
         symbol_page_size = max(int(plan_item.get('page_size') or page_size), 1000)
+        per_symbol_timeout = per_symbol_timeout_seconds  # GI? T t? caller
+        resolved_source = ''
         try:
-            tape_result = _fetch_tape_with_timeout(symbol, symbol_page_size, per_symbol_timeout_seconds, bypass_cache=bypass_cache)
+            tape_result = _fetch_tape_with_timeout(symbol, symbol_page_size, per_symbol_timeout, bypass_cache=bypass_cache)
             if tape_result.get('_timed_out'):
                 timed_out_symbols.append(symbol)
                 failed_symbols.append(symbol)
-                _circuit_record(symbol, False)
+                _circuit_record(symbol, False)  # compat: timeout kh?ng bi?t provider
                 continue
             raw_trades = list(tape_result.get('trades') or [])
             source = str(tape_result.get('source') or '').strip()
+            resolved_source = source
             if source and source not in sources:
                 sources.append(source)
 
@@ -548,10 +559,12 @@ def _hydrate_intraday_symbols(
                 if trade_row is not None
             ]
             if not normalized_trades:
-                continue
+                continue  # R2: r?ng KH?NG record circuit, KH?NG failed
 
             warmed_up_count += 1
-            _circuit_record(symbol, True)
+            _circuit_record(symbol, True)  # compat
+            if resolved_source:
+                _circuit_record_provider(symbol, resolved_source, True)
 
             if 'intraday_ticks' in target_dataset_set:
                 tick_counts['planned_items'] += 1
@@ -648,7 +661,10 @@ def _hydrate_intraday_symbols(
         except Exception as exc:
             logger.warning('warm_intraday_universe [%s] failed: %s', symbol, exc)
             failed_symbols.append(symbol)
-            _circuit_record(symbol, False)
+            if resolved_source:
+                _circuit_record_provider(symbol, resolved_source, False)
+            else:
+                _circuit_record(symbol, False)
 
     return {
         'status': 'ok',

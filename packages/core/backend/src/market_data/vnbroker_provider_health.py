@@ -288,6 +288,48 @@ def build_provider_health_payload() -> dict[str, Any]:
     }
 
 
+# Warm per-(symbol,provider) circuit (cache-based). Shared by adapter + tasks (N7).
+WARM_CIRCUIT_FAIL_THRESHOLD = 3
+WARM_CIRCUIT_SKIP_TIMEOUT_SECONDS = 24 * 3600
+
+
+def _warm_circuit_read_int_env(name: str, default: int) -> int:
+    try:
+        import os
+        value = os.getenv(name)
+        if value is not None:
+            return int(value)
+    except (TypeError, ValueError):
+        pass
+    return default
+
+
+def _circuit_key_provider(symbol: str, provider: str) -> str:
+    return f"warm:circuit:{str(symbol or '').upper()}:{str(provider or '').upper()}"
+
+
+def _circuit_open_provider(symbol: str, provider: str) -> bool:
+    try:
+        from django.core.cache import cache as _cache
+        fails = int(_cache.get(_circuit_key_provider(symbol, provider)) or 0)
+        return fails >= _warm_circuit_read_int_env('WARM_CIRCUIT_FAIL_THRESHOLD', WARM_CIRCUIT_FAIL_THRESHOLD)
+    except Exception:
+        return False
+
+
+def _circuit_record_provider(symbol: str, provider: str, ok: bool) -> None:
+    try:
+        from django.core.cache import cache as _cache
+        key = _circuit_key_provider(symbol, provider)
+        if ok:
+            _cache.delete(key)
+        else:
+            fails = int(_cache.get(key) or 0) + 1
+            _cache.set(key, fails, timeout=WARM_CIRCUIT_SKIP_TIMEOUT_SECONDS)
+    except Exception:
+        pass
+
+
 def probe_provider(provider: str, symbol: str = 'VNM') -> dict[str, Any]:
     """
     Gọi provider THẬT và đo độ trễ — nguồn cho nút "Thử nghiệm kết nối".

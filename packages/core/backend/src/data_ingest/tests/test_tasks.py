@@ -756,6 +756,224 @@ class DataIngestBackfillTaskTests(TestCase):
         self.assertEqual(result['symbols_count'], 2)
 
 
+class IntradayVciFirstCircuitTests(TestCase):
+    def test_build_intraday_source_candidates_skips_open_circuit(self):
+        from market_data.vnbroker_adapter import _build_intraday_source_candidates
+
+        with patch('market_data.vnbroker_adapter._provider_available', side_effect=lambda s: str(s).upper() != 'SSI'):
+            with patch('market_data.vnbroker_adapter.is_circuit_open', side_effect=lambda s: str(s).upper() == 'KBS'):
+                result = _build_intraday_source_candidates('KBS')
+                self.assertEqual(result, ['VCI', 'DNSE'])
+
+            with patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False):
+                result = _build_intraday_source_candidates('KBS')
+                self.assertTrue(result[0] == 'KBS')
+
+    def test_circuit_key_provider_exact_equality(self):
+        from data_ingest.tasks import _circuit_key_provider
+
+        self.assertEqual(_circuit_key_provider('VNM', 'KBS'), 'warm:circuit:VNM:KBS')
+
+    def test_circuit_open_per_provider(self):
+        from django.core.cache import cache as _cache
+
+        from data_ingest import tasks as ingest_tasks
+
+        _cache.clear()
+        for _ in range(3):
+            ingest_tasks._circuit_record_provider('VNM', 'KBS', False)
+        self.assertTrue(ingest_tasks._circuit_open_provider('VNM', 'KBS'))
+        self.assertFalse(ingest_tasks._circuit_open_provider('VNM', 'VCI'))
+        ingest_tasks._circuit_record_provider('VNM', 'VCI', True)
+        self.assertFalse(ingest_tasks._circuit_open_provider('VNM', 'VCI'))
+        # symbol-level compat key v?n ho?t ??ng
+        _cache.clear()
+        ingest_tasks._circuit_record('X01', False)
+        ingest_tasks._circuit_record('X01', False)
+        ingest_tasks._circuit_record('X01', False)
+        self.assertTrue(ingest_tasks._circuit_open('X01'))
+
+    def test_hydrate_vci_fallback_on_kbs_fail(self):
+        from data_ingest import tasks as ingest_tasks
+
+        class _Cfg:
+            data_source = 'KBS'
+
+        def _fake_fetch(symbol, page_size=50, bypass_cache=False):
+            # Simulate adapter-resolved result: KBS failed fast, VCI succeeded.
+            return {
+                'symbol': symbol,
+                'trades': [{'timestamp': timezone.now().isoformat(), 'price': 10.0, 'volume': 1, 'side': 'buy', 'match_type': 'NormalMatch'}],
+                'source': 'VCI',
+                'stale': False,
+                'fetched_at': timezone.now().isoformat(),
+            }
+
+        with patch('data_ingest.tasks.fetch_intraday_tape', side_effect=_fake_fetch):
+            result = ingest_tasks._hydrate_intraday_symbols(
+                [{'symbol': 'VNM', 'page_size': 50}],
+                ['intraday_ticks'],
+                page_size=50,
+                per_symbol_timeout_seconds=8,
+            )
+        self.assertEqual(result['warmed_up_count'], 1)
+        self.assertEqual(result['sources'], ['VCI'])
+        self.assertEqual(result.get('timed_out_symbols'), [])
+        self.assertEqual(result['failed_count'], 0)
+
+    def test_hydrate_empty_tape_no_circuit_poison(self):
+        from django.core.cache import cache as _cache
+
+        from data_ingest import tasks as ingest_tasks
+
+        _cache.clear()
+
+        def _empty(symbol, page_size=50, bypass_cache=False):
+            return {'symbol': symbol, 'trades': [], 'source': 'VCI', 'stale': False, 'fetched_at': timezone.now().isoformat()}
+
+        with patch('data_ingest.tasks.fetch_intraday_tape', side_effect=_empty) as m_fetch:
+            with patch('data_ingest.tasks._circuit_record_provider') as m_rec_prov:
+                with patch('data_ingest.tasks._circuit_record') as m_rec_sym:
+                    result = ingest_tasks._hydrate_intraday_symbols(
+                        [{'symbol': 'VNM', 'page_size': 50}],
+                        ['intraday_ticks'],
+                        page_size=50,
+                        per_symbol_timeout_seconds=8,
+                    )
+        self.assertEqual(result['failed_count'], 0)
+        m_rec_prov.assert_not_called()
+        m_rec_sym.assert_not_called()
+        self.assertGreaterEqual(m_fetch.call_count, 1)
+
+    def test_hydrate_exception_records_provider_key(self):
+        from django.core.cache import cache as _cache
+
+        from data_ingest import tasks as ingest_tasks
+
+        _cache.clear()
+
+        def _boom_after_source(symbol, page_size=50, bypass_cache=False):
+            return {
+                'symbol': symbol,
+                'trades': [{'timestamp': timezone.now().isoformat(), 'price': 10.0, 'volume': 1, 'side': 'buy', 'match_type': 'NormalMatch'}],
+                'source': 'VCI',
+                'stale': False,
+                'fetched_at': timezone.now().isoformat(),
+            }
+
+        # Raise after resolved_source is known (during normalize/persist)
+        with patch('data_ingest.tasks.fetch_intraday_tape', side_effect=_boom_after_source):
+            with patch('data_ingest.tasks._normalize_intraday_trade_row', side_effect=RuntimeError('boom')):
+                with patch('data_ingest.tasks._circuit_record_provider') as m_rec_prov:
+                    result = ingest_tasks._hydrate_intraday_symbols(
+                        [{'symbol': 'VNM', 'page_size': 50}],
+                        ['intraday_ticks'],
+                        page_size=50,
+                        per_symbol_timeout_seconds=8,
+                    )
+        self.assertEqual(result['failed_count'], 1)
+        m_rec_prov.assert_called_once_with('VNM', 'VCI', False)
+
+    def test_hydrate_timeout_keeps_old_circuit_key(self):
+        from django.core.cache import cache as _cache
+
+        from data_ingest import tasks as ingest_tasks
+
+        _cache.clear()
+
+        with patch('data_ingest.tasks._fetch_tape_with_timeout', return_value={'trades': [], 'source': 'timeout', 'stale': True, '_timed_out': True}):
+            with patch('data_ingest.tasks._circuit_record') as m_rec_sym:
+                result = ingest_tasks._hydrate_intraday_symbols(
+                    [{'symbol': 'VNM', 'page_size': 50}],
+                    ['intraday_ticks'],
+                    page_size=50,
+                    per_symbol_timeout_seconds=8,
+                )
+        self.assertEqual(result['failed_count'], 1)
+        self.assertEqual(result['timed_out_symbols'], ['VNM'])
+        m_rec_sym.assert_called_once_with('VNM', False)
+
+    def test_consumer_runtime_skips_open_provider_circuit(self):
+        from market_data.vnbroker_adapter import _fetch_intraday_frame
+
+        calls = []
+
+        class _FakeQuote:
+            def intraday(self, symbol, page_size=50):
+                return None
+
+        class _FakeStock:
+            def __init__(self):
+                self.quote = _FakeQuote()
+
+        class _FakeClient:
+            def stock(self, symbol, source):
+                calls.append(source)
+                return _FakeStock()
+
+        with patch('market_data.vnbroker_adapter.get_active_config') as m_cfg:
+            m_cfg.return_value = type('Cfg', (), {'data_source': 'KBS'})()
+            with patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False):
+                with patch('market_data.vnbroker_adapter._provider_available', return_value=True):
+                    with patch('market_data.vnbroker_adapter._circuit_open_provider', side_effect=lambda sym, src: str(src).upper() == 'KBS'):
+                        with patch('market_data.vnbroker_adapter._circuit_record_provider') as m_rec:
+                            with patch('vnbroker.Vnbroker', return_value=_FakeClient()):
+                                _fetch_intraday_frame('VNM', page_size=10)
+        self.assertNotIn('KBS', calls)
+
+    def test_intraday_frame_empty_does_not_record_provider_failure(self):
+        import pandas as pd
+
+        from market_data.vnbroker_adapter import _fetch_intraday_frame
+
+        class _FakeQuote:
+            def intraday(self, symbol, page_size=50):
+                return pd.DataFrame()
+
+        class _FakeStock:
+            def __init__(self):
+                self.quote = _FakeQuote()
+
+        class _FakeClient:
+            def stock(self, symbol, source):
+                return _FakeStock()
+
+        with patch('market_data.vnbroker_adapter.get_active_config') as m_cfg:
+            m_cfg.return_value = type('Cfg', (), {'data_source': 'VCI'})()
+            with patch('market_data.vnbroker_adapter._build_intraday_source_candidates', return_value=['VCI']):
+                with patch('market_data.vnbroker_adapter._circuit_open_provider', return_value=False):
+                    with patch('market_data.vnbroker_adapter._circuit_record_provider') as m_rec:
+                        with patch('vnbroker.Vnbroker', return_value=_FakeClient()):
+                            frame, source = _fetch_intraday_frame('VNM', page_size=10)
+        self.assertTrue(frame.empty)
+        m_rec.assert_not_called()
+
+    def test_intraday_frame_exception_records_provider_failure(self):
+        from market_data.vnbroker_adapter import _fetch_intraday_frame
+
+        class _FakeQuote:
+            def intraday(self, symbol, page_size=50):
+                raise RuntimeError('boom')
+
+        class _FakeStock:
+            def __init__(self):
+                self.quote = _FakeQuote()
+
+        class _FakeClient:
+            def stock(self, symbol, source):
+                return _FakeStock()
+
+        with patch('market_data.vnbroker_adapter.get_active_config') as m_cfg:
+            m_cfg.return_value = type('Cfg', (), {'data_source': 'VCI'})()
+            with patch('market_data.vnbroker_adapter._build_intraday_source_candidates', return_value=['VCI']):
+                with patch('market_data.vnbroker_adapter._circuit_open_provider', return_value=False):
+                    with patch('market_data.vnbroker_adapter._circuit_record_provider') as m_rec:
+                        with patch('vnbroker.Vnbroker', return_value=_FakeClient()):
+                            frame, source = _fetch_intraday_frame('VNM', page_size=10)
+        self.assertTrue(frame.empty)
+        m_rec.assert_called_once_with('VNM', 'VCI', False)
+
+
 class DailyHistoryRateLimitGuardTests(TestCase):
     def test_provider_inter_symbol_delay_vci_is_1_5(self):
         from data_ingest.tasks import _DEFAULT_INTER_SYMBOL_DELAY, _PROVIDER_INTER_SYMBOL_DELAY

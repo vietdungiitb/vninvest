@@ -1,0 +1,365 @@
+Found 96 test(s).
+Creating test database for alias 'default'...
+  [0012] chuyen 0 credential copilot -> openclaw
+Portfolio tenant backfill complete: 0 updated, 0 orphaned
+Watchlist tenant backfill complete: 0 updated, 0 orphaned
+backfill_transaction_tenant: No transactions to update
+backfill_subaccount_tenant: No subaccounts to update
+backfill_broker_config_tenant: assigned=0 quarantined=0 unresolved=0
+repair_transaction_tenant: No transactions to update
+repair_subaccount_tenant: No subaccounts to update
+System check identified no issues (0 silenced).
+[2026-12-17 08:47:41,095] WARNING data_ingest.tasks: backfill [VCI] ACB failed: temporary upstream failure
+.[2026-12-17 08:47:41,097] WARNING data_ingest.tasks: backfill [VCI] ACB failed: 429 Too Many Requests
+.[2026-12-17 08:47:41,101] WARNING data_ingest.tasks: backfill [VCI] ACB failed: 429 Too Many Requests
+.[2026-12-17 08:47:41,105] WARNING data_ingest.tasks: backfill [VCI] ACB failed: 429 Too Many Requests
+...[2026-12-17 08:47:42,684] WARNING data_ingest.tasks: backfill_daily_prices auto-closed stale runs: job_key=daily-backfill-prices-1700 run_logs=1 backfill_runs=1
+.F...........F[2026-12-17 08:47:51,144] WARNING data_ingest.tasks: warm_intraday_universe [ACB] failed: DataIngestBackfillTaskTests.test_warm_intraday_universe_consumes_plan_items_and_persists_rows.<locals>._fetch_side_effect() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,145] WARNING data_ingest.tasks: warm_intraday_universe [FPT] failed: DataIngestBackfillTaskTests.test_warm_intraday_universe_consumes_plan_items_and_persists_rows.<locals>._fetch_side_effect() got an unexpected keyword argument 'bypass_cache'
+FFFEEEEE..EE...[2026-12-17 08:47:51,548] WARNING data_ingest.tasks: warm_intraday_universe [HOT0000] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,549] WARNING data_ingest.tasks: warm_intraday_universe [HOT0001] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,549] WARNING data_ingest.tasks: warm_intraday_universe [HOT0002] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,550] WARNING data_ingest.tasks: warm_intraday_universe [HOT0003] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,556] WARNING data_ingest.tasks: warm_intraday_universe [HOT0004] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,557] WARNING data_ingest.tasks: warm_intraday_universe [HOT0005] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,558] WARNING data_ingest.tasks: warm_intraday_universe [HOT0006] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,559] WARNING data_ingest.tasks: warm_intraday_universe [HOT0007] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,560] WARNING data_ingest.tasks: warm_intraday_universe [HOT0008] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,560] WARNING data_ingest.tasks: warm_intraday_universe [HOT0009] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,561] WARNING data_ingest.tasks: warm_intraday_universe [HOT0010] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,561] WARNING data_ingest.tasks: warm_intraday_universe [HOT0011] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,561] WARNING data_ingest.tasks: warm_intraday_universe [HOT0012] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,562] WARNING data_ingest.tasks: warm_intraday_universe [HOT0013] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,563] WARNING data_ingest.tasks: warm_intraday_universe [HOT0014] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,563] WARNING data_ingest.tasks: warm_intraday_universe [HOT0015] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,564] WARNING data_ingest.tasks: warm_intraday_universe [HOT0016] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,564] WARNING data_ingest.tasks: warm_intraday_universe [HOT0017] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,565] WARNING data_ingest.tasks: warm_intraday_universe [HOT0018] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,566] WARNING data_ingest.tasks: warm_intraday_universe [HOT0019] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,566] WARNING data_ingest.tasks: warm_intraday_universe [HOT0020] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,567] WARNING data_ingest.tasks: warm_intraday_universe [HOT0021] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,567] WARNING data_ingest.tasks: warm_intraday_universe [HOT0022] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,568] WARNING data_ingest.tasks: warm_intraday_universe [HOT0023] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,568] WARNING data_ingest.tasks: warm_intraday_universe [HOT0024] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,569] WARNING data_ingest.tasks: warm_intraday_universe [HOT0025] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,569] WARNING data_ingest.tasks: warm_intraday_universe [HOT0026] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,570] WARNING data_ingest.tasks: warm_intraday_universe [HOT0027] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,570] WARNING data_ingest.tasks: warm_intraday_universe [HOT0028] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:51,571] WARNING data_ingest.tasks: warm_intraday_universe [HOT0029] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+.E.[2026-12-17 08:47:52,127] WARNING data_ingest.tasks: warm_intraday_universe [SYM0000] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,128] WARNING data_ingest.tasks: warm_intraday_universe [SYM0001] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,128] WARNING data_ingest.tasks: warm_intraday_universe [SYM0002] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,129] WARNING data_ingest.tasks: warm_intraday_universe [SYM0003] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,129] WARNING data_ingest.tasks: warm_intraday_universe [SYM0004] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,130] WARNING data_ingest.tasks: warm_intraday_universe [SYM0005] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,130] WARNING data_ingest.tasks: warm_intraday_universe [SYM0006] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,131] WARNING data_ingest.tasks: warm_intraday_universe [SYM0007] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,131] WARNING data_ingest.tasks: warm_intraday_universe [SYM0008] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,132] WARNING data_ingest.tasks: warm_intraday_universe [SYM0009] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,132] WARNING data_ingest.tasks: warm_intraday_universe [SYM0010] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,134] WARNING data_ingest.tasks: warm_intraday_universe [SYM0011] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,135] WARNING data_ingest.tasks: warm_intraday_universe [SYM0012] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,135] WARNING data_ingest.tasks: warm_intraday_universe [SYM0013] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,136] WARNING data_ingest.tasks: warm_intraday_universe [SYM0014] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,136] WARNING data_ingest.tasks: warm_intraday_universe [SYM0015] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,137] WARNING data_ingest.tasks: warm_intraday_universe [SYM0016] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,137] WARNING data_ingest.tasks: warm_intraday_universe [SYM0017] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,138] WARNING data_ingest.tasks: warm_intraday_universe [SYM0018] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,139] WARNING data_ingest.tasks: warm_intraday_universe [SYM0019] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,139] WARNING data_ingest.tasks: warm_intraday_universe [SYM0020] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,140] WARNING data_ingest.tasks: warm_intraday_universe [SYM0021] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,140] WARNING data_ingest.tasks: warm_intraday_universe [SYM0022] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,141] WARNING data_ingest.tasks: warm_intraday_universe [SYM0023] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,141] WARNING data_ingest.tasks: warm_intraday_universe [SYM0024] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,142] WARNING data_ingest.tasks: warm_intraday_universe [SYM0025] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,142] WARNING data_ingest.tasks: warm_intraday_universe [SYM0026] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,143] WARNING data_ingest.tasks: warm_intraday_universe [SYM0027] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,144] WARNING data_ingest.tasks: warm_intraday_universe [SYM0028] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,144] WARNING data_ingest.tasks: warm_intraday_universe [SYM0029] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+..[2026-12-17 08:47:52,171] WARNING data_ingest.tasks: warm_intraday_universe [DEAD01] failed: WarmCircuitBreakerTest.test_three_fails_then_skip.<locals>._boom() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,171] WARNING data_ingest.tasks: warm_intraday_universe [DEAD01] failed: WarmCircuitBreakerTest.test_three_fails_then_skip.<locals>._boom() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,171] WARNING data_ingest.tasks: warm_intraday_universe [DEAD01] failed: WarmCircuitBreakerTest.test_three_fails_then_skip.<locals>._boom() got an unexpected keyword argument 'bypass_cache'
+.[2026-12-17 08:47:52,189] WARNING data_ingest.tasks: warm_intraday_universe [A01] failed: _empty_tape() got an unexpected keyword argument 'bypass_cache'
+F[2026-12-17 08:47:52,192] WARNING data_ingest.tasks: warm_intraday_universe [SLOW01] failed: WarmPerSymbolTimeoutTest.test_slow_symbol_skipped_without_blocking_chunk.<locals>._slow() got an unexpected keyword argument 'bypass_cache'
+[2026-12-17 08:47:52,192] WARNING data_ingest.tasks: warm_intraday_universe [FAST01] failed: WarmPerSymbolTimeoutTest.test_slow_symbol_skipped_without_blocking_chunk.<locals>._slow() got an unexpected keyword argument 'bypass_cache'
+FF..[2026-12-17 08:47:52,292] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: timeout after 429ms
+[2026-12-17 08:47:52,293] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: timeout after 429ms
+[2026-12-17 08:47:52,293] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: timeout after 429ms
+[2026-12-17 08:47:52,293] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: connection refused port 4290
+[2026-12-17 08:47:52,293] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: connection refused port 4290
+[2026-12-17 08:47:52,294] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: connection refused port 4290
+[2026-12-17 08:47:52,294] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: count 418 rows
+[2026-12-17 08:47:52,294] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: count 418 rows
+[2026-12-17 08:47:52,294] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: count 418 rows
+[2026-12-17 08:47:52,295] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: code 4290
+[2026-12-17 08:47:52,295] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: code 4290
+[2026-12-17 08:47:52,295] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: code 4290
+[2026-12-17 08:47:52,295] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: error 4290
+[2026-12-17 08:47:52,295] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: error 4290
+[2026-12-17 08:47:52,295] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: error 4290
+.[2026-12-17 08:47:52,300] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: connection timeout
+.[2026-12-17 08:47:52,305] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI failed for ACB: connection timeout
+[2026-12-17 08:47:52,306] WARNING market_data.vnbroker_adapter: fetch_daily_history KBS failed for ACB: connection timeout
+[2026-12-17 08:47:52,306] WARNING market_data.vnbroker_adapter: fetch_daily_history exhausted all sources for ACB. Last error: connection timeout
+.[2026-12-17 08:47:52,309] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI rate-limited for ACB: HTTP 429 Too Many Requests
+.[2026-12-17 08:47:52,312] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI rate-limited for ACB: teapot
+.[2026-12-17 08:47:52,315] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI rate-limited for ACB: HTTP 429 Too Many Requests
+.[2026-12-17 08:47:52,320] WARNING market_data.vnbroker_adapter: fetch_daily_history VCI rate-limited for ACB: Too Many Requests from upstream
+..................[2026-12-17 08:47:54,179] WARNING service_ops.tasks: queue_tier_scheduler recovered inflight run_log_id=16 tier=hot_user_demand action=queue_tier_missing_worker_task elapsed=400.04s stale_after=900s
+.[2026-12-17 08:47:54,268] WARNING service_ops.tasks: queue_tier_scheduler recovered inflight run_log_id=17 tier=hot_user_demand action=queue_tier_stale_inflight_recovered elapsed=1200.04s stale_after=900s
+.[2026-12-17 08:47:54,348] WARNING service_ops.tasks: queue_tier_scheduler recovered inflight run_log_id=19 tier=hot_user_demand action=queue_tier_stale_inflight_recovered elapsed=1200.04s stale_after=900s
+.....F..............[2026-12-17 08:47:54,964] WARNING market_data.vnbroker_adapter: fetch_price_board_snapshots_batch skipped: circuit open for provider KBS
+[2026-12-17 08:47:54,964] WARNING market_data.vnbroker_adapter: fetch_price_board_snapshots_batch skipped: circuit open for provider VCI
+[2026-12-17 08:47:54,964] WARNING market_data.vnbroker_adapter: fallback_exhausted: attempted=0 skipped=['KBS', 'VCI']
+.[2026-12-17 08:47:54,968] WARNING market_data.vnbroker_adapter: fetch_price_board_snapshots_batch: realtime source DNSE unsupported — override VCI
+.[2026-12-17 08:47:54,970] WARNING market_data.vnbroker_adapter: fetch_price_board_snapshots_batch skipped: circuit open for provider KBS
+..
+======================================================================
+ERROR: test_circuit_key_provider_exact_equality (data_ingest.tests.test_tasks.IntradayVciFirstCircuitTests.test_circuit_key_provider_exact_equality)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/src/data_ingest/tests/test_tasks.py", line 773, in test_circuit_key_provider_exact_equality
+    from data_ingest.tasks import _circuit_key_provider
+ImportError: cannot import name '_circuit_key_provider' from 'data_ingest.tasks' (/app/src/data_ingest/tasks.py)
+
+======================================================================
+ERROR: test_circuit_open_per_provider (data_ingest.tests.test_tasks.IntradayVciFirstCircuitTests.test_circuit_open_per_provider)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/src/data_ingest/tests/test_tasks.py", line 784, in test_circuit_open_per_provider
+    ingest_tasks._circuit_record_provider('VNM', 'KBS', False)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'data_ingest.tasks' has no attribute '_circuit_record_provider'
+
+======================================================================
+ERROR: test_consumer_runtime_skips_open_provider_circuit (data_ingest.tests.test_tasks.IntradayVciFirstCircuitTests.test_consumer_runtime_skips_open_provider_circuit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/src/data_ingest/tests/test_tasks.py", line 918, in test_consumer_runtime_skips_open_provider_circuit
+    with patch('market_data.vnbroker_adapter._circuit_open_provider', side_effect=lambda sym, src: str(src).upper() == 'KBS'):
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1503, in __enter__
+    original, local = self.get_original()
+                      ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1473, in get_original
+    raise AttributeError(
+        "%s does not have the attribute %r" % (target, name)
+    )
+AttributeError: <module 'market_data.vnbroker_adapter' from '/app/src/market_data/vnbroker_adapter.py'> does not have the attribute '_circuit_open_provider'
+
+======================================================================
+ERROR: test_hydrate_empty_tape_no_circuit_poison (data_ingest.tests.test_tasks.IntradayVciFirstCircuitTests.test_hydrate_empty_tape_no_circuit_poison)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/src/data_ingest/tests/test_tasks.py", line 835, in test_hydrate_empty_tape_no_circuit_poison
+    with patch('data_ingest.tasks._circuit_record_provider') as m_rec_prov:
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1503, in __enter__
+    original, local = self.get_original()
+                      ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1473, in get_original
+    raise AttributeError(
+        "%s does not have the attribute %r" % (target, name)
+    )
+AttributeError: <module 'data_ingest.tasks' from '/app/src/data_ingest/tasks.py'> does not have the attribute '_circuit_record_provider'
+
+======================================================================
+ERROR: test_hydrate_exception_records_provider_key (data_ingest.tests.test_tasks.IntradayVciFirstCircuitTests.test_hydrate_exception_records_provider_key)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/src/data_ingest/tests/test_tasks.py", line 867, in test_hydrate_exception_records_provider_key
+    with patch('data_ingest.tasks._circuit_record_provider') as m_rec_prov:
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1503, in __enter__
+    original, local = self.get_original()
+                      ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1473, in get_original
+    raise AttributeError(
+        "%s does not have the attribute %r" % (target, name)
+    )
+AttributeError: <module 'data_ingest.tasks' from '/app/src/data_ingest/tasks.py'> does not have the attribute '_circuit_record_provider'
+
+======================================================================
+ERROR: test_intraday_frame_empty_does_not_record_provider_failure (data_ingest.tests.test_tasks.IntradayVciFirstCircuitTests.test_intraday_frame_empty_does_not_record_provider_failure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/src/data_ingest/tests/test_tasks.py", line 944, in test_intraday_frame_empty_does_not_record_provider_failure
+    with patch('market_data.vnbroker_adapter._circuit_open_provider', return_value=False):
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1503, in __enter__
+    original, local = self.get_original()
+                      ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1473, in get_original
+    raise AttributeError(
+        "%s does not have the attribute %r" % (target, name)
+    )
+AttributeError: <module 'market_data.vnbroker_adapter' from '/app/src/market_data/vnbroker_adapter.py'> does not have the attribute '_circuit_open_provider'
+
+======================================================================
+ERROR: test_intraday_frame_exception_records_provider_failure (data_ingest.tests.test_tasks.IntradayVciFirstCircuitTests.test_intraday_frame_exception_records_provider_failure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/src/data_ingest/tests/test_tasks.py", line 969, in test_intraday_frame_exception_records_provider_failure
+    with patch('market_data.vnbroker_adapter._circuit_open_provider', return_value=False):
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1503, in __enter__
+    original, local = self.get_original()
+                      ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1473, in get_original
+    raise AttributeError(
+        "%s does not have the attribute %r" % (target, name)
+    )
+AttributeError: <module 'market_data.vnbroker_adapter' from '/app/src/market_data/vnbroker_adapter.py'> does not have the attribute '_circuit_open_provider'
+
+======================================================================
+ERROR: test_explicit_hot_only_false_restores_full_registry (data_ingest.tests.test_queue_recovery_slice_c.WarmChunkingTest.test_explicit_hot_only_false_restores_full_registry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_queue_recovery_slice_c.py", line 82, in test_explicit_hot_only_false_restores_full_registry
+    self.assertEqual(result['symbols_count'], 30)
+                     ~~~~~~^^^^^^^^^^^^^^^^^
+KeyError: 'symbols_count'
+
+======================================================================
+FAIL: test_backfill_daily_prices_consumes_plan_items_with_detailed_counts (data_ingest.tests.test_tasks.DataIngestBackfillTaskTests.test_backfill_daily_prices_consumes_plan_items_with_detailed_counts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_tasks.py", line 168, in test_backfill_daily_prices_consumes_plan_items_with_detailed_counts
+    self.assertEqual(result['updated'], 1)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 1
+
+======================================================================
+FAIL: test_warm_intraday_universe_applies_intraday_page_size_from_plan_window (data_ingest.tests.test_tasks.DataIngestBackfillTaskTests.test_warm_intraday_universe_applies_intraday_page_size_from_plan_window)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_tasks.py", line 754, in test_warm_intraday_universe_applies_intraday_page_size_from_plan_window
+    fetch_intraday_tape_mock.assert_any_call('ACB', page_size=120)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1050, in assert_any_call
+    raise AssertionError(
+        '%s call not found' % expected_string
+    ) from cause
+AssertionError: fetch_intraday_tape('ACB', page_size=120) call not found
+
+======================================================================
+FAIL: test_warm_intraday_universe_consumes_plan_items_and_persists_rows (data_ingest.tests.test_tasks.DataIngestBackfillTaskTests.test_warm_intraday_universe_consumes_plan_items_and_persists_rows)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_tasks.py", line 676, in test_warm_intraday_universe_consumes_plan_items_and_persists_rows
+    self.assertEqual(result['warmed_up_count'], 1)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1
+
+======================================================================
+FAIL: test_warm_intraday_universe_defaults_to_global_symbol_registry_when_symbols_missing (data_ingest.tests.test_tasks.DataIngestBackfillTaskTests.test_warm_intraday_universe_defaults_to_global_symbol_registry_when_symbols_missing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_tasks.py", line 603, in test_warm_intraday_universe_defaults_to_global_symbol_registry_when_symbols_missing
+    fetch_intraday_tape_mock.assert_any_call('ACB', page_size=50)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1050, in assert_any_call
+    raise AssertionError(
+        '%s call not found' % expected_string
+    ) from cause
+AssertionError: fetch_intraday_tape('ACB', page_size=50) call not found
+
+======================================================================
+FAIL: test_build_intraday_source_candidates_skips_open_circuit (data_ingest.tests.test_tasks.IntradayVciFirstCircuitTests.test_build_intraday_source_candidates_skips_open_circuit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/src/data_ingest/tests/test_tasks.py", line 766, in test_build_intraday_source_candidates_skips_open_circuit
+    self.assertEqual(result, ['VCI', 'DNSE'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['KBS', 'VCI', 'DNSE'] != ['VCI', 'DNSE']
+
+First differing element 0:
+'KBS'
+'VCI'
+
+First list contains 1 additional elements.
+First extra element 2:
+'DNSE'
+
+- ['KBS', 'VCI', 'DNSE']
+?  -------
+
++ ['VCI', 'DNSE']
+
+======================================================================
+FAIL: test_no_timeout_when_disabled (data_ingest.tests.test_queue_recovery_slice_c.WarmPerSymbolTimeoutTest.test_no_timeout_when_disabled)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_queue_recovery_slice_c.py", line 131, in test_no_timeout_when_disabled
+    self.assertEqual(result['failed_count'], 0)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0
+
+======================================================================
+FAIL: test_slow_symbol_skipped_without_blocking_chunk (data_ingest.tests.test_queue_recovery_slice_c.WarmPerSymbolTimeoutTest.test_slow_symbol_skipped_without_blocking_chunk)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/data_ingest/tests/test_queue_recovery_slice_c.py", line 122, in test_slow_symbol_skipped_without_blocking_chunk
+    self.assertIn('SLOW01', result.get('timed_out_symbols') or [])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'SLOW01' not found in []
+
+======================================================================
+FAIL: test_candidates_skip_open_provider_circuit (market_data.tests.test_vnbroker_daily_history_guard.IntradayCandidateOrderCircuitTests.test_candidates_skip_open_provider_circuit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/app/src/market_data/tests/test_vnbroker_daily_history_guard.py", line 69, in test_candidates_skip_open_provider_circuit
+    self.assertEqual(_build_intraday_source_candidates('KBS'), ['VCI', 'DNSE'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['KBS', 'VCI', 'DNSE'] != ['VCI', 'DNSE']
+
+First differing element 0:
+'KBS'
+'VCI'
+
+First list contains 1 additional elements.
+First extra element 2:
+'DNSE'
+
+- ['KBS', 'VCI', 'DNSE']
+?  -------
+
++ ['VCI', 'DNSE']
+
+======================================================================
+FAIL: test_scrape_cell_task_claims_fetches_and_marks_done (service_ops.tests.test_soc_tasks.ServiceOpsTasksTestCase.test_scrape_cell_task_claims_fetches_and_marks_done)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 1432, in patched
+    return func(*newargs, **newkeywargs)
+  File "/app/src/service_ops/tests/test_soc_tasks.py", line 256, in test_scrape_cell_task_claims_fetches_and_marks_done
+    price_board_snapshot.assert_called_once_with(['VCI', 'VNM', 'SSI'], source='VCI')
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 991, in assert_called_once_with
+    return self.assert_called_with(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/unittest/mock.py", line 979, in assert_called_with
+    raise AssertionError(_error_message()) from cause
+AssertionError: expected call not found.
+Expected: fetch_price_board_snapshot(['VCI', 'VNM', 'SSI'], source='VCI')
+  Actual: fetch_price_board_snapshot(['SSI', 'VCI', 'VNM'], source='VCI')
+
+----------------------------------------------------------------------
+Ran 96 tests in 13.883s
+
+FAILED (failures=9, errors=8)
+Destroying test database for alias 'default'...

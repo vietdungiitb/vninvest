@@ -21,6 +21,8 @@ from django.utils.timezone import now
 
 from .models import VnbrokerRuntimeConfig
 from .vnbroker_provider_health import (
+    _circuit_open_provider,
+    _circuit_record_provider,
     get_soc_vnbroker_config,
     is_circuit_open,
     record_provider_failure,
@@ -161,7 +163,10 @@ def _build_intraday_source_candidates(preferred_source: str | None) -> list[str]
         if not source_code or source_code in candidates:
             continue
         if not _provider_available(source_code):
-            logger.info('Bỏ qua SSI trong intraday candidates (thiếu key).')
+            logger.info('B? qua SSI trong intraday candidates (thi?u key).')
+            continue
+        if is_circuit_open(source_code):
+            logger.info('B? qua %s trong intraday candidates (circuit open).', source_code)
             continue
         candidates.append(source_code)
     return candidates
@@ -232,13 +237,19 @@ def _fetch_intraday_frame(symbol: str, page_size: int = 50) -> tuple[pd.DataFram
 
     last_error: Exception | None = None
     for source in _build_intraday_source_candidates(preferred_source):
+        if _circuit_open_provider(symbol_upper, source):
+            logger.info('B? qua %s (warm circuit open) cho %s', source, symbol_upper)
+            continue
         try:
             client = Vnbroker().stock(symbol=symbol_upper, source=source)
             frame = client.quote.intraday(symbol=symbol_upper, page_size=page_size)
             if frame is not None and not frame.empty:
+                _circuit_record_provider(symbol_upper, source, True)
                 return frame, source
+            # N8: frame r?ng -> KH?NG record provider failure (tr?nh poison 24h ngo?i gi?)
         except Exception as exc:
             last_error = exc
+            _circuit_record_provider(symbol_upper, source, False)
             logger.warning('Intraday fetch failed for %s via %s: %s', symbol_upper, source, exc)
 
     if last_error:
