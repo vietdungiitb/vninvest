@@ -8,6 +8,7 @@ ISOLATION RULE: No imports from backend.portfolio or backend.* are allowed here.
 """
 import hashlib
 import hmac
+import logging
 import os
 import secrets
 from datetime import timedelta
@@ -18,6 +19,8 @@ from django.db import models
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 
 def _generate_public_id(prefix: str) -> str:
@@ -999,11 +1002,22 @@ class SystemBrokerCredential(models.Model):
 
     def get_secrets(self) -> dict:
         import json
-        try:
-            data = json.loads(_decrypt_credential(bytes(self.secrets_cipher or b'')))
-            return data if isinstance(data, dict) else {}
-        except Exception:
+        cipher = bytes(self.secrets_cipher or b'')
+        if not cipher:
             return {}
+        try:
+            data = json.loads(_decrypt_credential(cipher))
+        except Exception as exc:
+            logger.error(
+                'CREDENTIAL_DECRYPT_FAILED provider=%s error_type=%s',
+                self.provider,
+                type(exc).__name__,
+            )
+            return {}
+        if not isinstance(data, dict):
+            logger.error('CREDENTIAL_DECRYPT_FAILED provider=%s error_type=NonDictPayload', self.provider)
+            return {}
+        return data
 
     def masked_preview(self) -> dict:
         preview: dict = {}

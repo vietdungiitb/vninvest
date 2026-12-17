@@ -2682,25 +2682,15 @@ def backfill_intraday_tick_system(self, *, symbol: str, trade_date: str, force: 
     if not symbol_upper or not trade_date:
         return {'status': 'error', 'reason': 'symbol và trade_date là bắt buộc'}
 
-    # §14.4: Abort khi không có system provider credentials.
-    # B2.4: đọc SystemBrokerCredential (purpose backfill) trước, fallback cách cũ (admin staff).
-    from identity_access.models import (
-        get_system_broker_secrets,
-        get_system_provider_credentials,
-    )
+    # §14.4: Abort khi không có system provider credentials (SSOT resolver S5a).
+    from identity_access.broker_credentials import resolve_dnse_credentials
 
-    api_key = api_secret = None
-    system_secrets = get_system_broker_secrets(_resolve_system_backfill_provider(), 'backfill')
-    if system_secrets:
-        api_key = system_secrets.get('client_id')
-        api_secret = system_secrets.get('client_secret')
-    if not api_key or not api_secret:
-        creds = get_system_provider_credentials()
-        if creds is None:
-            logger.warning('backfill_intraday_tick_system: no system provider credentials — abort. symbol=%s date=%s',
-                           symbol_upper, trade_date)
-            return {'status': 'aborted', 'reason': 'no_system_credentials', 'symbol': symbol_upper, 'date': trade_date}
-        api_key, api_secret = creds  # không log
+    resolved = resolve_dnse_credentials('backfill')
+    if resolved is None:
+        logger.warning('backfill_intraday_tick_system: no system provider credentials — abort. symbol=%s date=%s',
+                       symbol_upper, trade_date)
+        return {'status': 'aborted', 'reason': 'no_system_credentials', 'symbol': symbol_upper, 'date': trade_date}
+    api_key, api_secret, _source_store = resolved  # không log
 
     # Presence/coverage check truoc bulk_create.
     # BE-S1/AC-3: khong skip nhi phan khi ngay chi co partial_tick; cho phep bo sung full tape.

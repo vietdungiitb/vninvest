@@ -237,30 +237,14 @@ def _dnse_quote(symbol: str, *, api_key=None, api_secret=None):
 
 
 def _resolve_dnse_realtime_credentials() -> tuple[str | None, str | None]:
-    # Reuse backfill credential source (purpose backfill) until S5a splits realtime purpose.
     try:
-        from identity_access.models import get_system_broker_secrets, get_system_provider_credentials
+        from identity_access.broker_credentials import resolve_dnse_credentials
     except Exception:
         return None, None
-
-    api_key = api_secret = None
-    try:
-        secrets = get_system_broker_secrets('dnse', 'backfill')
-    except Exception:
-        secrets = None
-    if secrets:
-        api_key = secrets.get('client_id') or secrets.get('api_key')
-        api_secret = secrets.get('client_secret') or secrets.get('api_secret')
-    if not api_key or not api_secret:
-        try:
-            creds = get_system_provider_credentials()
-        except Exception:
-            creds = None
-        if creds:
-            api_key, api_secret = creds
-    if not api_key or not api_secret:
-        logger.warning('DNSE realtime credentials unavailable or unreadable (symbol scope omitted)')
-    return api_key, api_secret
+    resolved = resolve_dnse_credentials('realtime')
+    if resolved is None:
+        return None, None
+    return resolved[0], resolved[1]
 
 
 def _fetch_dnse_realtime_frame(symbol_upper: str, page_size: int, api_key: str, api_secret: str):
