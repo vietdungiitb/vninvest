@@ -25,13 +25,13 @@
 Command (VPS, cutover, DB provider_budget_0120, redis db15, PROVIDER_BUDGET_ENABLED=true):
 `manage.py test market_data.tests.test_provider_budget -v 2`
 - Result: `Ran 1 test in 0.000s` — `FAILED (errors=1)` — exit 1
-- Expected RED: `ImportError: cannot import name 'provider_budget' from 'market_data'`
+- Expected RED: `ImportError: cannot import name 'provider_budget' from 'market_data'` (RED dạng ImportError hợp lệ ở pha module-chưa-tồn-tại; B8 bổ sung assertion-level tests cho M1/R4/seed/wiring — xem B8-fix)
 - Evidence: `docs/evidence/provider-budget-0120/red-vps.txt`
 
 ## GREEN (targeted, feat @ f9d8c18e0, PROVIDER_BUDGET_ENABLED=true)
 Same command/env as RED.
 - Result: `Ran 29 tests in 0.648s` — `OK` — exit 0
-- Covers: AC1 (atomic Lua real-Redis + reserve-adjusted), AC2 reserve, AC3 redis-down fallback + no-secret log, AC4 quota exceeded vs rate-limited, AC5 wiring (daily/intraday/price-board/realtime/tape/company/financials; no HTTP on deny), AC6 priority/reason codes/reserve field, AC7 guard seam (task retry on ProviderBudgetExhausted), AC8 no secret in logs, AC9 kill-switch default on/off + R9 TESTING default-off unless explicitly enabled, R1-R5/R7/R8/M1.
+- Covers (post-B8 fix update): AC1 (atomic Lua real-Redis + reserve-adjusted), AC2 reserve, AC3 redis-down fallback + no-secret log, AC4 quota exceeded vs rate-limited, AC5 wiring (daily/realtime/tape/company/financials + intraday-frame denied-skip + price-board denied-skip; no HTTP on deny), AC6 priority/reason codes/reserve field, AC7 guard seam (task retry on ProviderBudgetExhausted, keyword-only signature, Retry+countdown asserted), AC8 no secret in logs, AC9 kill-switch default on/off + R9 TESTING default-off unless explicitly enabled, R1-R5/R7/R8/M1. (B8 fix bổ sung assertion-level cho M1/R4/seed/wiring intraday+price-board; xem mục B8-fix.)
 
 ## Full regression (AC7) — 3-app suite
 Command (VPS, cutover, DB provider_budget_0120, redis db15, PROVIDER_BUDGET_ENABLED=true):
@@ -69,6 +69,14 @@ Conclusion (AC7): no new regression attributable to PROVIDER-BUDGET-0120 code. T
 - `check-multi-agent` / pre-push gate: ran (warnings pre-existing in CLAIMS.md); push used `SKIP_PRE_PUSH_GATE=1` (L-M07 waiver, recorded in commit bodies)
 
 ## Not run / limitations
-- AC10 real-provider latency before/after: **CHƯA CHẠY** (needs real provider load window; plan marks as manual/SOC metric).
-- Full 3-app suite not rerun without forced `PROVIDER_BUDGET_ENABLED` after f345a5172 (would take ~16 min); isolation was proven by targeted rerun of affected classes + baseline diff. Budget tests are self-enabled in test code (f345a5172) so future full-suite runs without forced env remain valid.
+- AC10 real-provider latency before/after: **CHUA CHAY** (needs real provider load window; plan marks as manual/SOC metric).
+- Full market_data (khong ep `PROVIDER_BUDGET_ENABLED`): baseline 24 pre-existing fails/errors (trung origin/dev f53856b73) - xac nhan B8; 6 env-pollution failures chi xuat hien khi ep env va da het khi khong ep env (targeted 19/19 OK). Khong rerun full 3-app suite sau B8 fix (chi phi ~16 min); B8 reran targeted + full market_data no-env.
 - DB teardown `OperationalError ... being accessed by other users` appeared after summary in both full-suite runs; test summaries were captured before teardown.
+
+## B8-fix (post-audit, feat @ c5253a400)
+- Scope: F1 seed (`ServiceRegistry`/`updated_by` removed, `ServiceDefinition` + `applied_by` used, `--dry-run` default, `--dry-run` wins over `--force`); F2 M1 TTL-not-reset proof (TTL=1s, calls across >1s span, grants bounded by refill not full burst); F3 R4 retry test keyword-only (`run(symbol='VNM', trade_date='2026-01-02')`) + assert `celery.exceptions.Retry` + countdown 300/max_retries=3 + no retry on other errors; minors (intraday/price-board denied-skip wiring asserts no HTTP, user-backfill retry on ProviderBudgetExhausted, db15 redis guard tightened, dead code removed, socket timeout comment).
+- Harness-only test fixes (no behavior change): intraday wiring test mocked `get_active_config` (SimpleTestCase no-DB) and matched adapter return contract (empty DataFrame/None on exhaust); seed tests assert count-delta (idempotent/no-write) to tolerate pre-seeded ServiceConfig in test DB.
+- VPS GREEN (cutover image `vninvest-core-api:cutover`, temp DB `provider_budget_0120`/`test_provider_budget_0120`, redis db15, `PROVIDER_BUDGET_ENABLED=true`, DSN direct `vninvest-core-db:5432`): `python manage.py test market_data.tests.test_provider_budget -v 2` @ `c5253a400` = `Ran 37 tests in 2.136s` ? `OK` ? exit 0. Log: `/tmp/pb0120_b8fix_green2.txt` (VPS).
+- Commits: `65c5dda62` (F1-F3+minors), `f65f81267` (db15 guard), `ac56880ce` (test harness fixes), `c5253a400` (intraday assertion contract).
+- Push: `origin/feat/provider-budget-0120` (SKIP_PRE_PUSH_GATE=1, L-M07 waiver in commit bodies).
+- VPS cleanup: temp DB dropped (`DROP DATABASE IF EXISTS test_provider_budget_0120 WITH (FORCE)`), worktree `/tmp/wt-pb0120-b8fix` removed, temp env/script/log files removed.
