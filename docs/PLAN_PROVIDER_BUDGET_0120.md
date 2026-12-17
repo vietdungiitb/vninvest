@@ -30,7 +30,7 @@
 
 ## 1. Mục tiêu + AC (Given/When/Then)
 
-- **AC1 (Lua atomic, đa tiến trình):** Given Redis thật DB riêng, capacity burst `B`, When `N` thread/process gọi `acquire(provider, ...)` đồng thời (N > B, ví dụ 50 vs 10), Then tổng số lần trả `True` trong cửa sổ đầu ≤ `B` (+ refill trong thời gian test, phải đo và trừ), và không vượt `B + ceil(rate*elapsed)`; key TTL > 0.
+- **AC1 (Lua atomic, đa tiến trình):** Given Redis thật DB riêng, capacity burst `B`, When `N` thread/process gọi `acquire(provider, ...)` đồng thời (N > B, ví dụ 50 vs 10), Then tổng số lần trả `True` ≤ `B + ceil(rate*elapsed)` (elapsed đo thật); control case 1 thread trả True đúng B lần đầu; key TTL > 0.
 - **AC2 (Priority reserve):** Given bucket capacity 10, reserve 35% (= 3 token), When đã cấp 7 token (remaining 3 ≤ reserve) và priority `backfill`, Then `acquire(..., priority='backfill')` trả `False`; When priority `realtime` với remaining 3, Then trả `True` (dùng vùng reserve) cho đến khi remaining 0.
 - **AC3 (Redis-down):** Given `_redis_client().eval` raise (mock), When gọi `acquire` 3 lần liên tiếp với capacity burst 10 (local cap 20% = 2), Then 2 lần đầu `True`, lần 3 `False`; và log chứa `BUDGET_REDIS_FALLBACK` (throttled, không spam).
 - **AC4 (SOC config có hiệu lực):** Given `get_soc_vnbroker_config()` trả config với `per_provider_config['dnse'].sub_buckets['trades'].requests_per_minute=10, burst_limit=2` (sau invalidate cache), When gọi `acquire('dnse', domain='trades')` 3 lần, Then 2 lần `True`, lần 3 `False`. Seed command idempotent: chạy 2 lần → config payload ổn định (diff rỗng).
@@ -269,3 +269,142 @@ Lessons áp dụng: [L-002 (multi-agent.md:19), L-M02 (multi-agent.md:94), L-005
 ## 12. GBrain writeback
 
 GBrain writeback: none (planning slice, no durable fact mới ngoài plan).
+
+## 13. Phản biện B3 (vòng 1) — ánh xạ objection → vị trí plan (rev)
+
+Bác bỏ: **không bác bỏ objection nào** — tất cả được chấp nhận và đóng trong rev này (ghi rõ vị trí). Minor m1-m13 đóng phần lớn; phần nào để B6/B7 ghi `CHƯA CHẠY`/`CHƯA ĐO` theo L-G02.
+
+| Objection | Loại | Đóng ở |
+|---|---|---|
+| O1 token phải đếm theo HTTP thật | Major | §5 (bảng đếm token per entrypoint) + §7 (test assert HTTP not called) |
+| O2 tape partial không được im lặng | Major | §5 (raise `ProviderBudgetExhausted`, caller không enrichment/purge) |
+| O3 TESTING/isolation | Major | §2.1 (no-op khi TESTING), §8 (Redis db 15 + guard), §7 |
+| O4 default-off trước seed | Major | §4 (deploy order: flag false → seed → verify → enable) |
+| O5 quota/24h + 403 | Major | §2.6 (quota ngày + 403 handling) + AC9 |
+| O6 Redis client timeout/pool/singleton + local cap caveat | Major | §2.1, §2.5 (singleton, socket timeout) + caveat aggregate |
+| O7 priority caller-controlled | Major | §6 (bảng caller→priority) |
+| O8 wiring test 5 entrypoint + acquire=False | Major | §7 (test list mở rộng) |
+| O9 seed --dry-run/--force | Minor→Major | §4 (CLI flags) |
+| O10 scope company/financials | Minor→Major | §5 (thêm 3 entrypoint) |
+| R1-R11, m1-m13 | Minor/Reservation | §7, §8, §11 (ghi CHƯA XÁC MINH/CHƯA CHẠY) |
+
+### 13.1 Token counting per HTTP (O1, O3 subq)
+
+Bảng đếm token (mỗi outbound HTTP attempt = 1 token; SDK paginate nội bộ = N token theo số page thực tế):
+
+| Entrypoint | HTTP thật | Token count | Priority mặc định |
+|---|---|---|---|
+| fetch_daily_history | 1 HTTP/symbol (VCI/KBS history) | 1/symbol | normal |
+| _fetch_intraday_frame | 1 HTTP/symbol/source | 1/symbol/source | normal (caller override) |
+| fetch_price_board_snapshots_batch | `fetch_multiple` = 1 HTTP/symbol (max_concurrency 8) | 1/symbol (không phải 1 batch) | normal |
+| fetch_realtime_price | lookback loop (0,3,7,30) → tối đa 4 HTTP | 1/token mỗi lần thử (cap lookback configurable) | realtime |
+| fetch_intraday_tape_history | 1 HTTP/page (get_trades) + fallback q.intraday | 1/page | backfill |
+| fetch_company_info | 4 method → 4 HTTP | 1/method | normal |
+| fetch_company_financials | 5 method → 5 HTTP | 1/method | normal |
+| get_company_financials_response | wrapper → reuse fetch_company_financials | 0 (không acquire thêm) | normal |
+
+Ghi chú: nếu SDK không lộ số HTTP (VCI intraday, `fetch_multiple`), đếm theo symbol/attempt là xấp xỉ; evidence ghi `CHƯA ĐO` và so sánh với `provider_metrics`.
+
+### 13.2 Tape partial (O2)
+
+Khi budget cạn giữa pagination, `fetch_intraday_tape_history` phải **raise** `ProviderBudgetExhausted` (retryable, tương tự `DnseRateLimitError`) thay vì trả partial. Caller `backfill_intraday_tick_system`:
+- không purge/upsert/enrichment trên partial;
+- không đánh dấu full;
+- Celery retry theo backoff 5/10/20 phút (đã có).
+Test: positive (partial → exception) + negative (full → list, không exception) (L-V04).
+
+### 13.3 TESTING / isolation (O3)
+
+- `acquire` no-op (trả True) khi env `PROVIDER_BUDGET_ENABLED=false` **hoặc** Django setting `TESTING=True`/`DJANGO_TEST` truthy. Kiểm tra per-call, không cache lác import.
+- Atomic/integration test dùng Redis DB 15 với guard: nếu `REDIS_URL` không kết thúc `/15` → skip + ghi `CHƯA CHẠY` (L-G02), không chạm db 1.
+- Local fallback bucket state reset giữa test (fixture autouse clear `_LOCAL_BUCKETS`).
+
+### 13.4 Deploy order (O4)
+
+1. Deploy với `PROVIDER_BUDGET_ENABLED=false`.
+2. Chạy `seed_provider_budget --dry-run` → review diff.
+3. Chạy `seed_provider_budget --force` (ghi log change_reason).
+4. Verify `get_soc_vnbroker_config()` + `_invalidate_config_cache()`.
+5. Set `PROVIDER_BUDGET_ENABLED=true` và restart.
+6. Verify Redis key thật `core:1:budget:*` + sub-bucket `dnse:trades` (ghi `CHƯA CHẠY` cho đến khi chạy staging).
+
+### 13.5 Quota ngày + 403 (O5)
+
+- Thêm config `quota_per_day` per bucket (default None = không enforce).
+- Key `{prefix}:budget:{bucket}:day` TTL 86400s; acquire kiểm tra cả rate bucket và day quota; nếu day quota cạn → trả False.
+- 403/OA-401 handling thuộc S2 circuit, nhưng budget expose helper `report_quota_exhausted(provider, bucket)` để caller đánh dấu cooldown (không retry). Ghi rõ S2 sẽ wire.
+
+### 13.6 Redis client (O6)
+
+- Singleton client module-level với `socket_connect_timeout=2`, `socket_timeout=2`, retry on timeout.
+- Local cap là **per-worker** (20% burst/rpm); tổng fallback = N×20%. Ghi rõ caveat: khi N>5 có thể vượt tràn provider; chấp nhận hoặc giảm % theo số worker ước tính. Ghi `CHƯA ĐO` maxmemory-policy.
+
+### 13.7 Priority caller-controlled (O7)
+
+Bảng caller → priority (default `normal` nếu không khai báo):
+
+| Caller | Priority |
+|---|---|
+| user-facing realtime price/board | realtime |
+| catch-up materializer | catchup |
+| warm/prefetch nền | normal |
+| backfill intraday tick | backfill |
+| bulk historical | bulk |
+
+Priority là tham số caller; entrypoint không tự nâng cấp. Reserve chỉ bảo vệ realtime/catchup.
+
+### 13.8 Seed flags (O9)
+
+CLI: `seed_provider_budget [--dry-run] [--force]`.
+- Mặc định `--dry-run`: in diff, không ghi.
+- `--force`: ghi đè config operator (tạo current mới).
+- Nếu payload == current: skip, exit 0.
+- Deep-merge field (không nuốt timeout/max_retries operator).
+
+### 13.9 Scope company/financials (O10)
+
+Thêm `fetch_company_info`, `fetch_company_financials`, `get_company_financials_response` vào wiring với domain company/financials, priority normal. Nếu không wire, xóa domain khỏi mapping S1 (ghi non-goal). Chọn wire để giữ "mọi entrypoint REST".
+
+### 13.10 Test plan mở rộng (O8, R1-R11)
+
+Tests fail-before phải ĐỎ trước implement:
+1. Atomic real Redis (db 15 guard) — granted ≤ B + ceil(rate*elapsed); control 1 thread.
+2. Priority reserve backfill/realtime.
+3. Redis-down local cap 20%.
+4. Redis-down warning caplog.
+5. Config change reflects rpm (invalidate cache).
+6. Kill-switch no-op (env + TESTING).
+7. Timeout không treo.
+8. Wire daily (patch acquire; assert called + HTTP mocked not called khi acquire False).
+9. Wire intraday.
+10. Wire price_board.
+11. Wire realtime_price.
+12. Wire tape 2 pages → 2 acquire; partial → exception.
+13. Wire company_info (4 method → 4 acquire).
+14. Seed idempotent + --dry-run/--force.
+15. No secret in logs.
+16. Quota/day counter (AC9).
+17. Priority caller table (mock).
+
+### 13.11 AC9 (quota ngày) + AC10 (latency hot path)
+
+- AC9: Given quota_per_day=5, When acquire 6 lần trong ngày, Then 5 True, 6 False; reset sau TTL 86400.
+- AC10: p95 acquire < 5ms với 50 thread trên Redis VPS; nếu chưa đo → ghi `CHƯA ĐO` (L-G02).
+
+### 13.12 DoD / đóng phi (m13)
+
+- Merge `--ff-only`, không squash; ledger entry; claim done; handoff đủ 6 mục; worktree sạch; `HEAD == origin/dev`.
+- Post-deploy verify Redis key `core:1:budget:*` + sub-bucket + priority; ghi `CHƯA CHẠY` cho đến khi chạy staging (L-G02).
+- Rollback: flag false + seed config còn lại là vô hại; seed rollback = tạo current mới từ payload cũ + verify.
+
+### 13.13 Lessons bổ sung
+
+Lessons áp dụng thêm: [L-M05 (multi-agent-2.md:6), L-M07 (multi-agent-2.md:34), L-T01 (tooling-traps.md:44)].
+
+### 13.14 CHƯA XÁC MINH mới
+
+- maxmemory-policy Redis staging (m5).
+- Version redis thật trên VPS (m11) — requirements pin 6.x.
+- Số HTTP thật trong SDK (VCI intraday, fetch_multiple) (m3).
+- Priority classification warm loop thực tế (m2).
+- AC10 latency hot path (m4).
