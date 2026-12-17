@@ -2668,7 +2668,7 @@ def backfill_intraday_tick_system(self, *, symbol: str, trade_date: str, force: 
     System backfill: fetch DNSE tape cho một symbol/date và upsert vào IntradayTick.
 
     Hard rules (AGENTS.md §14):
-    - Abort ngay khi get_system_provider_credentials() trả về None.
+    - Abort ngay khi resolve_dnse_credentials('backfill') trả về None.
     - Presence check IntradayTick.filter(symbol, date).exists() trước bulk_create.
     - Không log api_key / api_secret.
     """
