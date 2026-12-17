@@ -96,7 +96,7 @@ class DnseRealtimeIntradayTests(SimpleTestCase):
              patch('identity_access.models.get_system_provider_credentials', return_value=None):
             frame, source = _fetch_intraday_frame('VNM', page_size=30)
 
-        get_secrets.assert_called_once_with('dnse', 'backfill')
+        get_secrets.assert_called_once_with('dnse', 'realtime')
         dnse_ctor.assert_called_once_with('VNM', api_key='K-SENTINEL-1217', api_secret='S-SENTINEL-1217')
         self.assertEqual(source, 'DNSE')
         self.assertFalse(frame.empty)
@@ -262,8 +262,60 @@ class DnseRealtimeIntradayTests(SimpleTestCase):
              patch('identity_access.models.get_system_provider_credentials', return_value=('K-LEGACY', 'S-LEGACY')) as get_legacy:
             frame, source = _fetch_intraday_frame('VNM', page_size=30)
 
-        get_secrets.assert_called_once_with('dnse', 'backfill')
+        get_secrets.assert_called_once_with('dnse', 'realtime')
         get_legacy.assert_called_once_with()
         dnse_ctor.assert_called_once_with('VNM', api_key='K-LEGACY', api_secret='S-LEGACY')
         self.assertEqual(source, 'DNSE')
         self.assertFalse(frame.empty)
+
+
+class DnseRealtimeResolverWiringTests(SimpleTestCase):
+    def test_realtime_wrapper_calls_resolver_with_realtime_purpose(self):
+        """AC4: realtime wrapper gọi resolver đúng purpose và trả đúng tuple."""
+        with patch('identity_access.broker_credentials.resolve_dnse_credentials', return_value=('K-RT-0121', 'S-RT-0121', 'system_broker')) as mock_resolve:
+            from market_data.vnbroker_adapter import _resolve_dnse_realtime_credentials
+            result = _resolve_dnse_realtime_credentials()
+        self.assertEqual(('K-RT-0121', 'S-RT-0121'), result)
+        mock_resolve.assert_called_once_with('realtime')
+
+    def test_realtime_wrapper_none_when_resolver_none(self):
+        """AC4: resolver None -> wrapper trả (None, None)."""
+        with patch('identity_access.broker_credentials.resolve_dnse_credentials', return_value=None) as mock_resolve:
+            from market_data.vnbroker_adapter import _resolve_dnse_realtime_credentials
+            result = _resolve_dnse_realtime_credentials()
+        self.assertEqual((None, None), result)
+        mock_resolve.assert_called_once_with('realtime')
+
+
+class DnseBackfillResolverWiringTests(SimpleTestCase):
+    def test_backfill_uses_resolver_and_passes_credentials(self):
+        """AC4: backfill gọi resolver('backfill') và truyền key/secret vào fetch."""
+        import data_ingest.tasks as tasks_module
+
+        fetch_mock = MagicMock(return_value=[])
+        with patch('identity_access.broker_credentials.resolve_dnse_credentials', return_value=('K-BF-0121', 'S-BF-0121', 'system_broker')) as mock_resolve, \
+             patch('market_data.vnbroker_adapter.fetch_intraday_tape_history', fetch_mock), \
+             patch('market_data.models.IntradayTick.objects') as mock_qs:
+            mock_qs.filter.return_value.exists.return_value = False
+            result = tasks_module.backfill_intraday_tick_system.run(symbol='VNM', trade_date='2026-12-17')
+
+        mock_resolve.assert_called_once_with('backfill')
+        self.assertEqual(result.get('status'), 'empty')
+        self.assertTrue(fetch_mock.called)
+        _, kwargs = fetch_mock.call_args
+        self.assertEqual(kwargs.get('api_key'), 'K-BF-0121')
+        self.assertEqual(kwargs.get('api_secret'), 'S-BF-0121')
+        self.assertEqual(kwargs.get('source'), 'dnse_system')
+
+    def test_backfill_abort_when_resolver_none(self):
+        """AC4: resolver None -> abort đúng shape, không gọi fetch."""
+        import data_ingest.tasks as tasks_module
+
+        fetch_mock = MagicMock(return_value=[])
+        with patch('identity_access.broker_credentials.resolve_dnse_credentials', return_value=None) as mock_resolve, \
+             patch('market_data.vnbroker_adapter.fetch_intraday_tape_history', fetch_mock):
+            result = tasks_module.backfill_intraday_tick_system.run(symbol='VNM', trade_date='2026-12-17')
+
+        mock_resolve.assert_called_once_with('backfill')
+        self.assertEqual(result, {'status': 'aborted', 'reason': 'no_system_credentials', 'symbol': 'VNM', 'date': '2026-12-17'})
+        fetch_mock.assert_not_called()
