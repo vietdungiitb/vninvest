@@ -2,26 +2,26 @@
 
 > Slice ID: `INTRADAY-VCI-FIRST-1216` · Branch: `feat/intraday-vci-first-1216` · Claim commit: `7ae882886`.
 > Tác giả plan: planner Tier-E (opencode-go/beam-contributor#max). Chỉ planning, **KHÔNG sửa source**.
-> Revision B3 vong 1 (commit này): đóng O1-O11 theo verdict `docs/evidence/intraday-vci-first-1216/B3-subq-go.md` (dfb9004da) và `docs/evidence/intraday-vci-first-1216/B3-iceman.md` (61a0dbd49).
+> Revision B3 vong 1 (commit b9c3a1ab1): đóng O1-O11.
+> Revision B3 vong 2 (commit này): đóng blocker O4/O7/R1/R2/R3 + minor O8/O9/O11/O12/O1/O3 per verdict r2 (249d8e7b7, 9cb234837).
 > Mục tiêu: intraday tick/bar được hydrate lại (warmed_up_count>0) bằng VCI, không bị KBS burn timeout và warm circuit deadlock.
 
-## 0. Phản biện B3 (vòng 1) — ánh xạ objection → vị trí plan
+## 0. Phản biện B3 (vòng 1 + vòng 2) — ánh xạ blocker → vị trí plan
 
-| Objection | Loại | Đã đóng ở | Bằng chứng file:line |
+| Blocker/Minor | Loại | Đã đóng ở | Bằng chứng file:line |
 |---|---|---|---|
-| O1 (subq-go) lệnh ops data_source filter sai | Major | §7.5 | `vnbroker_adapter.py:268-284` (`filter(is_active=True).first()`, row `Default Config`) |
-| O2 (subq-go) tên bảng SQL sai | Major | §7.5, AC4 | `models.py:361` db_table `market_data_intraday_tick` |
-| O3 (subq-go) signature `_circuit_record` positional phá callsite | Major | §4 SCOPE, §7.2, AC2, AC5 | `test_queue_recovery_slice_c.py:151-185` |
-| O4 (subq-go) timeout 720s > 600s | Major | §3, §7.3 | `tasks.py:108-114` FR-03 600s; budget ≤8s/symbol |
-| O5 (subq-go) AC3 assert future.cancelled bất khả thi | Major | AC3, §7.4, §8.1 | `tasks.py:469` shutdown(cancel_futures=True) đã có |
-| O6 (subq-go + iceman) chữ ký fetch_intraday_tape shadow source | Major | §7.3, §8.1 | `test_tasks.py:603-604,625,754-755` |
-| O7 (subq-go) AC1 assert không đủ | Minor | AC1, §8.1 | patch preferred=KBS + is_circuit_open(KBS)=True → assert exact `['VCI','DNSE']` |
-| O8 (subq-go + iceman) ops trước/sau deploy mâu thuẫn | Minor | §7.5, §8.3 | owner coordinator/ops VPS; rollback ops |
-| O9 (subq-go) cache key equality | Minor | AC2, §8.1 | assertEqual exact `warm:circuit:VNM:KBS` |
-| O10 (subq-go) ghi trùng symbol trong scope | Minor | §4 SCOPE | sửa citation |
-| O11 (iceman) baseline 5 failure pre-existing | Minor | AC5, §8.1 | handoff VCI-GUARD §(f) lines 38-51 |
+| O4 (subq-go) + O4 (iceman): giữ `_circuit_open(symbol)` đầu loop | Blocker | §4 SCOPE, §7.3, AC2, AC5 | `tasks.py:496-498`, `test_queue_recovery_slice_c.py:151-172` |
+| O7 (subq-go) + O2 (iceman): không đổi signature fetch; chọn provider trong adapter | Blocker | §4 SCOPE, §7.1, §7.3, §8.1 | `vnbroker_adapter.py:1065`, `:226-246` |
+| R1 (subq-go): bỏ công thức `max(2,T//N)`; giữ T nguyên | Blocker | §3, §7.3, §8.1 | `tasks.py:456-457` |
+| R2 (subq-go): tape rỗng không failure/circuit | Blocker | §4 SCOPE, §7.3, AC? tests | `tasks.py:550-551`; `test_tasks.py:602,674,753`; `test_queue_recovery_slice_c.py:124-131` |
+| R3 (subq-go): nhánh exception ghi provider key mới | Blocker | §4 SCOPE, §7.3 | `tasks.py:648-651` |
+| O1 (iceman) + R4 (subq-go): baseline tên test + SHA; AC3 patch preferred=KBS | Blocker | AC5, §8.1 | `docs/evidence/.../gates.md:61-65,85-93`; handoff §(f) lines 38-51; base `1e112eb3d` |
+| O8 (subq-go): candidate exact list phụ thuộc `_provider_available` | Minor | AC1, §8.1 | `vnbroker_adapter.py:50-53` (chỉ lọc SSI) |
+| O9 (subq-go): verify KBS health row tồn tại | Minor | AC4, §7.5 | `get_provider_health('KBS')` |
+| O11 (subq-go): append trùng symbol | Minor | §4 SCOPE, §7.3 | plan pseudo-code |
+| O12/O3 (iceman): citation + ops order | Minor | §7.5, §8.3 | `vnbroker_provider_health.py:180-207` |
 
-Bác bỏ: không bác bỏ objection nào. Tất cả đóng trong plan.
+Bác bỏ: không bác bỏ blocker nào. Nếu blocker nào không thể đóng mà không mở rộng scope, ghi rõ để coordinator quyết waiver — ở đây tất cả đã đóng trong plan.
 
 ## 1. Mục tiêu + bằng chứng đã tự mở đọc
 
@@ -39,31 +39,36 @@ Bác bỏ: không bác bỏ objection nào. Tất cả đóng trong plan.
 | 6 | `_hydrate_intraday_symbols` skip circuit + record fail on timeout | `data_ingest/tasks.py:491-506` | khớp |
 | 7 | FR-03 bound 600s | `data_ingest/tasks.py:108-112` | khớp (30×8=240s + DB < 600s) |
 | 8 | global planner intraday path | `market_data/global_symbol_planner.py:215-260` | khớp |
-| 9 | provider health is_circuit_open | `market_data/vnbroker_provider_health.py:178-205` | khớp |
+| 9 | provider health is_circuit_open | `market_data/vnbroker_provider_health.py:180-207` | khớp (O12 sửa citation) |
 | 10 | get_active_config row creation | `market_data/vnbroker_adapter.py:268-284` | filter(is_active=True).first(); row `Default Config` |
 | 11 | IntradayTick db_table | `market_data/models.py:361` | `market_data_intraday_tick` |
 | 12 | test_queue_recovery callsite positional | `data_ingest/tests/test_queue_recovery_slice_c.py:151-185` | `_circuit_record('X01', False)` positional |
-| 13 | VCI intraday standalone OK (100 rows/1.0s) | coordinator đo 16/12 tối | CHƯA XÁC MINH độc lập |
+| 13 | exception branch trong hydrate | `data_ingest/tasks.py:648-651` | `_circuit_record(symbol, False)` (cũ) |
+| 14 | empty tape hiện tại | `data_ingest/tasks.py:550-551` | `if not normalized_trades: continue` (không record, không failed) |
+| 15 | VCI intraday standalone OK (100 rows/1.0s) | coordinator đo 16/12 tối | CHƯA XÁC MINH độc lập |
 
 **Số đo coordinator (CHƯA XÁC MINH độc lập từ repo):** IntradayTick max = 2026-12-03 07:59 UTC; warm chunk warmed_up_count=0/sources=[]/inserted=0; cache VNM=4,VCB=4,VIC=4; VCI standalone 100 rows/1.0s.
 
 ## 2. Tiêu chí nghiệm thu (Given/When/Then)
 
 - **AC1** Candidate list chính xác theo config + health state:
-  - Given patch config preferred=KBS và patch `is_circuit_open` trả True cho KBS, When `_build_intraday_source_candidates('KBS')`, Then assert == `['VCI', 'DNSE']` (KBS bị bỏ qua, VCI đầu tiên). DNSE vẫn ở list (không bị `_provider_available` lọc — chỉ SSI bị lọc `:50-53`), fail nhanh thiếu key.
+  - Given patch config preferred=KBS và patch `is_circuit_open` trả True cho KBS, và patch `_provider_available` trả False cho SSI (mặc định thiếu key), When `_build_intraday_source_candidates('KBS')`, Then assert == `['VCI', 'DNSE']` (KBS bị bỏ qua, VCI đầu tiên). DNSE vẫn ở list (không bị `_provider_available` lọc — chỉ SSI bị lọc `:50-53`), fail nhanh thiếu key.
   - Given `is_circuit_open('KBS')` False, Then assert starts with `'KBS'` (hành vi cũ).
 - **AC2** Warm circuit per-(symbol,provider) qua hàm MỚI (giữ callsite cũ):
-  - `_circuit_record(symbol, ok)` và `_circuit_open(symbol)` giữ nguyên (backward compat, test_queue_recovery_slice_c line 151-185).
+  - `_circuit_record(symbol, ok)` và `_circuit_open(symbol)` giữ nguyên (backward compat, `test_queue_recovery_slice_c.py:151-185`).
   - `_circuit_record_provider(symbol, provider, ok)` + `_circuit_open_provider(symbol, provider)` mới.
+  - Giữ `_circuit_open(symbol)` ở ĐẦU LOOP (`tasks.py:496-498`) và `skipped_circuit += 1` per-symbol (compatibility `test_queue_recovery_slice_c.py:151-172`: `skipped_circuit==1`, `failed_count==0`).
   - Given `_circuit_record_provider('VNM', 'KBS', False)` ×3 → `_circuit_open_provider('VNM','KBS')` True; `_circuit_open_provider('VNM','VCI')` False.
   - Given `_circuit_record_provider('VNM', 'VCI', True)` → key `warm:circuit:VNM:VCI` bị xóa; assert equality exact `assertEqual(_circuit_key_provider('VNM','KBS'), 'warm:circuit:VNM:KBS')`.
   - VCI success reset đúng scope (không reset toàn symbol).
 - **AC3** Timeout budget + VCI fallback hoàn thành trong cùng attempt:
-  - Given KBS block > budget, When hydrate, Then VCI fallback hoàn thành trong cùng attempt: `warmed_up_count=1`, `sources=['VCI']`, không `_timed_out` trong result, elapsed < total budget (8s/symbol).
-  - Không assert `future.cancelled()/done()` (bất khả thi với thread đang chạy); `shutdown(cancel_futures=True)` đã có `tasks.py:469`. Fail-before thật là assertion VCI fallback rows>0/sources=['VCI']/elapsed<budget.
+  - Given patch preferred=KBS (qua `get_active_config`/`get_soc_vnbroker_config`) và mock KBS timeout, When hydrate, Then VCI fallback hoàn thành trong cùng attempt: `warmed_up_count=1`, `sources=['VCI']`, không `_timed_out` trong result, elapsed < budget.
+  - Timeout per-symbol GIỮ NGUYÊN giá trị caller truyền (`T=1 -> 1s`, `None -> None`/không timeout như `tasks.py:456-457`). Không dùng `max(2, T//N)`.
+  - Không assert `future.cancelled()/done()` (bất khả thi với thread đang chạy); `shutdown(cancel_futures=True)` đã có `tasks.py:469`.
 - **AC4** Ops mitigation (thứ tự chốt §7.5) + verify tick mới:
   - Baseline capture (tick max/count) → ops đổi data_source KBS→VCI + xóa `warm:circuit:*` → verify trong cửa sổ giao dịch (nếu ngoài giờ → CHƯA CHẠY) → deploy code → verify lại.
   - Tiêu chí: `VnbrokerRuntimeConfig.data_source='VCI'` cho row active; cache rỗng; `market_data_intraday_tick` max timestamp > thời điểm ops.
+  - Verify KBS health row: `get_provider_health('KBS')` — nếu không có row thì code-skip chưa hiệu lực, `data_source=VCI` là đường chính.
 - **AC5** Test liên quan pass trên VPS Postgres (liệt kê module):
   - `data_ingest.tests.test_tasks`
   - `data_ingest.tests.test_queue_recovery_slice_c` (bổ sung — WarmCircuitBreakerTest)
@@ -71,26 +76,28 @@ Bác bỏ: không bác bỏ objection nào. Tất cả đóng trong plan.
   - `market_data.tests.test_vnbroker_adapter_circuit_fallback`
   - `service_ops.tests.test_soc_tasks`
   - Không regression 2 contract test slice VCI-GUARD.
-  - Baseline pre-existing 5 failure (handoff VCI-GUARD §(f) lines 40-41): RED 82 tests / 15 fail + 1 error; GREEN 82 / 5 fail. Coder phân biệt đỏ mới bằng tên test + commit sha.
+  - Baseline pre-existing 5 failure (handoff VCI-GUARD §(f) lines 38-51; `docs/evidence/ingest-vci-guard-1216/gates.md:61-65,85-93`; base `1e112eb3d`): RED 82 tests / 15 fail + 1 error; GREEN 82 / 5 fail. Coder phân biệt đỏ mới bằng tên test + commit sha.
 - **AC6** (ops, falsifiable): sau deploy + ops, warm chunk có `warmed_up_count>0, sources non-empty`. Nếu ngoài giờ giao dịch → ghi `CHƯA CHẠY` + cách phân biệt (so tick max trước/sau, hoặc chạy warm manual trong giờ) — không PASS.
 
 ## 3. Ước lượng thời gian
 
 - Warm chunk 30 mã, VCI-first ~1s/mã → ~30s + DB/normalize → **< 60s**, dưới FR-03 bound 600s (`tasks.py:108-112`).
-- Budget timeout tổng ≤8s/symbol: per-candidate timeout = `max(2, per_symbol_timeout_seconds // max(1, len(candidates)))` → 30 symbols × ≤8s = 240s < 600s. Chứng minh: ngay cả 3 candidates, tổng per symbol ≤ per_symbol_timeout_seconds (8s) vì sequential timeouts cộng lại ≤8s.
-- Hiện tại burn 8s/mã × 3 nguồn = 24s/symbol → 720s > 600s (O4). Sau budget: ≤8s/symbol.
+- Timeout per-symbol GIỮ NGUYÊN T (caller truyền). Nếu T=8 và có 3 candidates, tổng có thể 24s/symbol (vượt 8s) — nhưng code skip KBS khi circuit mở nên thường chỉ 1 candidate. Nếu KBS circuit không mở, timeout outer `_fetch_tape_with_timeout` vẫn là T=8 cho toàn fetch (KBS burn 8s rồi fail fast, VCI không kịp) — đây là rủi ro đã ghi §9.
+- Hiện tại burn 8s/mã × 3 nguồn = 24s/symbol → 720s > 600s. Sau code skip circuit mở: ≤8s/symbol → 240s < 600s.
 
 ## 4. SCOPE + Non-goals + LIMIT + Rollback
 
 **SCOPE (file chạm khi coder implement):**
 
 - `packages/core/backend/src/market_data/vnbroker_adapter.py:156-167` — `_build_intraday_source_candidates`: skip source nếu `is_circuit_open(source)` True.
-- `packages/core/backend/src/data_ingest/tasks.py:128-159` — thêm `_circuit_record_provider(symbol, provider, ok)` + `_circuit_open_provider(symbol, provider)` + `_circuit_key_provider(symbol, provider)`; GIỮ nguyên `_circuit_record(symbol, ok)`/`_circuit_open(symbol)` (backward compat).
-- `packages/core/backend/src/data_ingest/tasks.py:449-471` — `_fetch_tape_with_timeout`: thêm param `source=None` và `per_candidate_timeout` (hoặc total budget) để fetch single source; chữ ký `fetch_intraday_tape(symbol, page_size, bypass_cache)` GIỮ NGUYÊN (không thêm source).
-- `packages/core/backend/src/data_ingest/tasks.py:473-506` — `_hydrate_intraday_symbols`: loop candidates; per candidate check `_circuit_open_provider(symbol, source)`; fetch single source; on success `_circuit_record_provider(symbol, source, True)`, warmed++, break; on timeout/fail `_circuit_record_provider(symbol, source, False)`, continue. Đổi tên biến loop để không shadow `source`.
+- `packages/core/backend/src/data_ingest/tasks.py:128-159` — GIỮ nguyên `_circuit_record(symbol, ok)`/`_circuit_open(symbol)`; THÊM `_circuit_record_provider(symbol, provider, ok)` + `_circuit_open_provider(symbol, provider)` + `_circuit_key_provider(symbol, provider)`.
+- `packages/core/backend/src/data_ingest/tasks.py:496-498` — GIỮ `_circuit_open(symbol)` đầu loop + `skipped_circuit += 1`.
+- `packages/core/backend/src/data_ingest/tasks.py:449-471` — `_fetch_tape_with_timeout`: GIỮ signature `fetch_intraday_tape(symbol, page_size, bypass_cache)` (không thêm source); timeout T nguyên.
+- `packages/core/backend/src/data_ingest/tasks.py:473-506` — `_hydrate_intraday_symbols`: giữ `_circuit_open(symbol)` đầu loop; rỗng → `continue` (không record, không failed); exception branch → `_circuit_record_provider(symbol, resolved_source or 'UNKNOWN', False)` (R3) + giữ `_circuit_record(symbol, False)` ở nhánh timeout.
+- `packages/core/backend/src/data_ingest/tasks.py:648-651` — exception branch ghi provider key mới.
 - Tests:
   - `data_ingest/tests/test_tasks.py` — AC1/AC2/AC3.
-  - `data_ingest/tests/test_queue_recovery_slice_c.py` — giữ nguyên (bổ sung AC5).
+  - `data_ingest/tests/test_queue_recovery_slice_c.py` — giữ nguyên (WarmCircuitBreakerTest).
   - `market_data/tests/test_vnbroker_daily_history_guard.py` — AC1 candidate order.
 
 **Non-goals (xác nhận, KHÔNG làm):**
@@ -103,12 +110,12 @@ Bác bỏ: không bác bỏ objection nào. Tất cả đóng trong plan.
 - **Không** xử lý backlog queue (EOD DNSE kẹt) — slice ops riêng.
 - **Không** loại DNSE khỏi intraday candidates khi thiếu key.
 
-**LIMIT:** tối đa 3 vòng sửa plan/code. Sau 3 vòng chưa xanh → ghi blocker + partial state, dừng.
+**LIMIT:** tối đa 3 vòng sửa plan/code. Đây là vòng 3/3 — sau lần này nếu vẫn NEED_REVISION → ghi blocker + dừng, không loop.
 
 **Rollback (code + runtime):**
 
 - Code: revert `_build_intraday_source_candidates` (bỏ skip circuit), revert hydrate loop, giữ hàm mới (backward compat).
-- Runtime: đổi `data_source` về KBS: `VnbrokerRuntimeConfig.objects.filter(is_active=True).first().data_source='KBS'` (hoặc row `Default Config`); circuit cache TTL 24h tự hết, hoặc xóa `warm:circuit:*`.
+- Runtime: đổi `data_source` về KBS: `VnbrokerRuntimeConfig.objects.filter(is_active=True).first().data_source='KBS'`; circuit cache TTL 24h tự hết, hoặc xóa `warm:circuit:*`.
 
 ## 5. Identity (bắt buộc)
 
@@ -158,7 +165,7 @@ def _build_intraday_source_candidates(preferred_source):
     return candidates
 ```
 
-### 7.2 Warm circuit per-(symbol,provider) — hàm MỚI, giữ cũ
+### 7.2 Warm circuit: GIỮ cũ + THÊM provider (song song)
 
 ```python
 def _circuit_key(symbol):
@@ -168,7 +175,7 @@ def _circuit_key_provider(symbol, provider):
     return f'warm:circuit:{str(symbol or "").upper()}:{str(provider or "").upper()}'
 
 def _circuit_open(symbol):
-    # backward compat: dùng key cũ (symbol only)
+    # backward compat: key cũ
     try:
         from django.core.cache import cache as _cache
         fails = int(_cache.get(_circuit_key(symbol)) or 0)
@@ -210,61 +217,63 @@ def _circuit_record_provider(symbol, provider, ok):
         pass
 ```
 
-### 7.3 Hydrate loop per candidate (không shadow biến `source`)
-
-`fetch_intraday_tape(symbol, page_size, bypass_cache)` GIỮ NGUYÊN. `_fetch_tape_with_timeout` thêm param `source=None` và `candidate_timeout` (per-candidate budget). `_fetch_intraday_frame` thêm param `source=None`: nếu source given, dùng source đó thay vì config preferred; nếu None, dùng config preferred (hành vi cũ).
+### 7.3 Hydrate: GIỮ `_circuit_open(symbol)` đầu loop + rỗng không record + exception provider key
 
 ```python
 for plan_item in symbol_plan:
     symbol = str(plan_item.get('symbol') or '').strip().upper()
     if not symbol:
         continue
+    # GIỮ NGUYÊN (compatibility WarmCircuitBreakerTest)
+    if _circuit_open(symbol):
+        skipped_circuit += 1
+        continue
     symbol_page_size = max(int(plan_item.get('page_size') or page_size), 1000)
-    preferred_source = getattr(get_active_config(), 'data_source', None)
-    candidates = _build_intraday_source_candidates(preferred_source)
-    per_candidate_timeout = max(2, (per_symbol_timeout_seconds or _DEFAULT_WARM_PER_SYMBOL_TIMEOUT_SECONDS) // max(1, len(candidates)))
-    warmed_this_symbol = False
-    for candidate_source in candidates:
-        if _circuit_open_provider(symbol, candidate_source):
-            skipped_circuit += 1
-            continue
-        tape_result = _fetch_tape_with_timeout(
-            symbol, symbol_page_size, per_candidate_timeout,
-            bypass_cache=bypass_cache, source=candidate_source,
-        )
+    per_symbol_timeout = plan_item.get('per_symbol_timeout_seconds') if isinstance(plan_item, dict) else None
+    if per_symbol_timeout is None:
+        per_symbol_timeout = per_symbol_timeout_seconds
+    resolved_source = ''
+    try:
+        tape_result = _fetch_tape_with_timeout(symbol, symbol_page_size, per_symbol_timeout, bypass_cache=bypass_cache)
         if tape_result.get('_timed_out'):
             timed_out_symbols.append(symbol)
             failed_symbols.append(symbol)
-            _circuit_record_provider(symbol, candidate_source, False)
+            _circuit_record(symbol, False)  # GIỮ (compatibility)
             continue
         raw_trades = list(tape_result.get('trades') or [])
-        resolved_source = str(tape_result.get('source') or candidate_source).strip()
+        resolved_source = str(tape_result.get('source') or '').strip()
         if not raw_trades:
-            _circuit_record_provider(symbol, candidate_source, False)
-            continue
+            continue  # R2: rỗng KHÔNG record circuit, KHÔNG failed
         ... normalize ...
         if not normalized_trades:
-            _circuit_record_provider(symbol, candidate_source, False)
-            continue
+            continue  # R2
         warmed_up_count += 1
-        _circuit_record_provider(symbol, resolved_source, True)
-        warmed_this_symbol = True
+        _circuit_record(symbol, True)  # compat
+        if resolved_source:
+            _circuit_record_provider(symbol, resolved_source, True)
         if resolved_source and resolved_source not in sources:
             sources.append(resolved_source)
-        break
-    if not warmed_this_symbol:
+    except Exception as exc:
+        logger.warning('warm_intraday_universe [%s] failed: %s', symbol, exc)
         failed_symbols.append(symbol)
+        if resolved_source:
+            _circuit_record_provider(symbol, resolved_source, False)  # R3
+        else:
+            _circuit_record(symbol, False)
 ```
 
-### 7.4 Thread cancellation
+Timeout T nguyên: `_fetch_tape_with_timeout` dùng `timeout_seconds` trực tiếp (T=1→1s, None→không timeout như `tasks.py:456-457`).
 
-`_fetch_tape_with_timeout` giữ `executor.shutdown(wait=False, cancel_futures=True)` trên timeout (đã có `tasks.py:469`). Không assert `future.cancelled()/done()` (bất khả thi với thread đang chạy). Fail-before thật là VCI fallback rows>0/sources=['VCI']/elapsed<budget.
+### 7.4 Thread cancellation (giữ nguyên)
+
+`_fetch_tape_with_timeout` giữ `executor.shutdown(wait=False, cancel_futures=True)` trên timeout (`tasks.py:469`). Không assert `future.cancelled()/done()`. Fail-before thật = VCI fallback `warmed_up_count=1`, `sources=['VCI']`, elapsed < budget.
 
 ### 7.5 Ops mitigation (thứ tự chốt — Owner: coordinator/ops VPS)
 
 1. **Baseline capture (trước ops):**
    ```
    docker exec vninvest-core-db psql -U vninvest -d vninvest_core -c "SELECT count(*) AS n, max(timestamp) AS max_ts FROM market_data_intraday_tick;"
+   python -c "from market_data.vnbroker_provider_health import get_provider_health; print(get_provider_health('KBS'))"
    ```
 2. **Ops đổi data_source KBS→VCI + xóa circuit cache:**
    ```
@@ -277,7 +286,7 @@ for plan_item in symbol_plan:
    docker exec vninvest-core-db psql -U vninvest -d vninvest_core -c "SELECT count(*) AS n, max(timestamp) AS max_ts FROM market_data_intraday_tick;"
    ```
    `max_ts` phải > thời điểm ops. Nếu ngoài giờ giao dịch → ghi `CHƯA CHẠY` + lý do (L-G02), không PASS.
-4. **Deploy code** (sau ops, hoặc trước — code skip circuit chỉ hiệu quả khi KBS đã có health row).
+4. **Deploy code** (sau ops verify).
 5. **Verify lại** sau deploy: warm chunk `warmed_up_count>0, sources non-empty`.
 
 **Rollback ops:** đổi data_source về KBS: `VnbrokerRuntimeConfig.objects.filter(is_active=True).first().data_source='KBS'`; circuit cache TTL 24h tự hết, hoặc xóa `warm:circuit:*`.
@@ -307,8 +316,10 @@ Test cụ thể:
   - `test_build_intraday_source_candidates_skips_open_circuit`: patch preferred=KBS + is_circuit_open(KBS)=True → assert `result == ['VCI', 'DNSE']`; is_circuit_open(KBS)=False → assert result[0]=='KBS'.
   - `test_circuit_key_provider_exact_equality`: assertEqual `_circuit_key_provider('VNM','KBS')` == `'warm:circuit:VNM:KBS'`.
   - `test_circuit_open_per_provider`: `_circuit_record_provider('VNM','KBS', False)` ×3 → `_circuit_open_provider('VNM','KBS')` True; `_circuit_open_provider('VNM','VCI')` False.
-  - `test_hydrate_vci_fallback_on_kbs_timeout`: mock KBS block > budget → VCI success; assert `warmed_up_count==1`, `sources==['VCI']`, không `_timed_out`, elapsed < budget.
-  - `test_hydrate_budget_total_per_symbol`: 3 candidates, tổng elapsed ≤8s per symbol.
+  - `test_hydrate_vci_fallback_on_kbs_timeout`: patch preferred=KBS (qua `get_active_config`/`get_soc_vnbroker_config`) + mock KBS timeout → VCI success; assert `warmed_up_count==1`, `sources==['VCI']`, không `_timed_out`, elapsed < budget.
+  - `test_hydrate_empty_tape_no_circuit_poison`: tape rỗng → assert `_circuit_record`/`_circuit_record_provider` not called, `failed_count==0`, `fetch_intraday_tape` call_count theo hiện tại (`test_tasks.py:602,674,753`).
+  - `test_hydrate_exception_records_provider_key`: mock exception → assert `_circuit_record_provider(symbol, resolved_source, False)` called.
+  - `test_hydrate_timeout_keeps_old_circuit_key`: timeout → assert `_circuit_record(symbol, False)` called (compat).
 - `test_queue_recovery_slice_c.py`: giữ nguyên (WarmCircuitBreakerTest) — không phá callsite positional.
 
 ### 8.2 Gates
@@ -321,7 +332,7 @@ Test cụ thể:
 
 - Merge `--ff-only`, push.
 - Deploy staging: `bash scripts/deploy-staging.sh` rồi `--verify`.
-- Ops mitigation §7.5 (trước hoặc sau deploy; khuyến nghị trước để tick mới ngay).
+- Ops mitigation §7.5 (chốt thứ tự: baseline→ops(verify)→deploy→verify) — KHÔNG "trước hoặc sau deploy".
 
 ### 8.4 Verify sau deploy
 
@@ -332,10 +343,10 @@ Test cụ thể:
 ## 9. Rủi ro / câu hỏi mở
 
 1. **DNSE không key** → fallback chain thực tế chỉ còn VCI khi KBS chết. DNSE vẫn ở candidates (không filtered), fail nhanh thiếu key. Nếu noise, thêm `_provider_available` cho DNSE trong follow-up.
-2. **Thread leak hiện tại** — Python thread không hủy ngay; `shutdown(wait=False, cancel_futures=True)` chỉ cancel chưa bắt đầu. vnbroker call blocking có thể chạy nền thêm 30s+. Risk RAM phình. Mitigation: per-symbol budget ≤8s + executor per symbol; theo dõi. Nếu nghiêm trọng, refactor fetch sang async/cancellable (follow-up).
+2. **Thread leak hiện tại** — Python thread không hủy ngay; `shutdown(wait=False, cancel_futures=True)` chỉ cancel chưa bắt đầu. vnbroker call blocking có thể chạy nền thêm 30s+. Risk RAM phình. Mitigation: per-symbol timeout T + executor per symbol; theo dõi. Nếu nghiêm trọng, refactor fetch sang async/cancellable (follow-up).
 3. **EOD DNSE kẹt queue** — xác minh bằng `celery inspect active` / run-log absence. Slice ops riêng (backlog queue).
 4. **Backward compat circuit key** — test cũ dùng `_circuit_record('X01', False)` positional; giữ nguyên. Test mới dùng hàm provider.
-5. **Provider health circuit cho KBS** — intraday `_fetch_intraday_frame` hiện không record_provider_failure, nên KBS có thể không có health row → `is_circuit_open('KBS')` False → không skip. Ops mitigation (đổi data_source) là chính; code skip chỉ hiệu quả khi KBS đã có health row (daily path record). Nếu sau ops KBS vẫn first và fail, cân nhắc record_provider_failure trong `_fetch_intraday_frame` (follow-up) — nhưng scope slice này chỉ skip khi circuit mở.
+5. **Provider health circuit cho KBS** — intraday `_fetch_intraday_frame` hiện không record_provider_failure, nên KBS có thể không có health row → `is_circuit_open('KBS')` False → không skip. Ops mitigation (đổi data_source) là chính; code skip chỉ hiệu quả khi KBS đã có health row (daily path record). Nếu sau ops KBS vẫn first và fail, cân nhắc record_provider_failure trong `_fetch_intraday_frame` (follow-up) — nhưng scope slice này chỉ skip khi circuit mở. Verify KBS health row (AC4).
 
 ## 10. Definition of Done
 
