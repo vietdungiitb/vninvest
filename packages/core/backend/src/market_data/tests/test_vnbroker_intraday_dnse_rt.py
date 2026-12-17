@@ -195,3 +195,75 @@ class DnseRealtimeIntradayTests(SimpleTestCase):
         mocks['circuit_record'].assert_not_called()
         self.assertIsNone(source)
         self.assertTrue(any('MAX_PAGES' in msg or 'max pages' in msg.lower() for msg in cm.output))
+
+    def test_dnse_realtime_exception_message_no_secret_leak(self):
+        """B8 N1 (AC3 ca 2): exception có sentinel secret -> caplog không chứa sentinel."""
+        self._patch_common()
+        quote_obj = MagicMock()
+        quote_obj.intraday.side_effect = RuntimeError('upstream auth error K-SENTINEL-1217')
+        with patch('market_data.vnbroker_adapter._dnse_quote', return_value=quote_obj, create=True), \
+             patch('identity_access.models.get_system_broker_secrets', return_value={'client_id': 'K-SENTINEL-1217', 'client_secret': 'S-SENTINEL-1217'}), \
+             patch('identity_access.models.get_system_provider_credentials', return_value=None):
+            with self.assertLogs('market_data.vnbroker_adapter', level='INFO') as cm:
+                frame, source = _fetch_intraday_frame('VNM', page_size=50)
+
+        self.assertTrue(frame.empty)
+        self.assertIsNone(source)
+        joined = '\n'.join(cm.output)
+        self.assertNotIn('K-SENTINEL-1217', joined)
+        self.assertNotIn('S-SENTINEL-1217', joined)
+
+    def test_dnse_realtime_max_pages_invalid_no_circuit(self):
+        """B8 N2/M1: MAX_PAGES không phải số -> skip/default, không record circuit, không gọi DNSE."""
+        mocks = self._patch_common()
+        with patch('market_data.vnbroker_adapter._dnse_quote', create=True) as dnse_ctor, \
+             patch('identity_access.models.get_system_broker_secrets', return_value={'client_id': 'K-SENTINEL-1217', 'client_secret': 'S-SENTINEL-1217'}), \
+             patch('identity_access.models.get_system_provider_credentials', return_value=None), \
+             patch.dict('os.environ', {'INTRADAY_DNSE_RT_MAX_PAGES': 'abc'}):
+            with self.assertLogs('market_data.vnbroker_adapter', level='WARNING') as cm:
+                frame, source = _fetch_intraday_frame('VNM', page_size=50)
+
+        dnse_ctor.assert_not_called()
+        mocks['circuit_record'].assert_not_called()
+        self.assertTrue(frame.empty)
+        self.assertIsNone(source)
+        self.assertTrue(any('MAX_PAGES' in msg or 'max pages' in msg.lower() for msg in cm.output))
+
+    def test_dnse_realtime_direct_rate_limit_error_no_retry(self):
+        """B8 N3 (AC4): q.intraday raise RateLimitError trực tiếp -> record fail once, no retry, no secret."""
+        mocks = self._patch_common()
+        quote_obj = MagicMock()
+
+        class RateLimitError(Exception):
+            pass
+
+        quote_obj.intraday.side_effect = RateLimitError('rate limit exceeded K-SENTINEL-1217')
+        with patch('market_data.vnbroker_adapter._dnse_quote', return_value=quote_obj, create=True), \
+             patch('identity_access.models.get_system_broker_secrets', return_value={'client_id': 'K-SENTINEL-1217', 'client_secret': 'S-SENTINEL-1217'}), \
+             patch('identity_access.models.get_system_provider_credentials', return_value=None):
+            with self.assertLogs('market_data.vnbroker_adapter', level='INFO') as cm:
+                frame, source = _fetch_intraday_frame('VNM', page_size=50)
+
+        self.assertEqual(quote_obj.intraday.call_count, 1)
+        mocks['circuit_record'].assert_called_once_with('VNM', 'DNSE', False)
+        self.assertTrue(frame.empty)
+        self.assertIsNone(source)
+        joined = '\n'.join(cm.output)
+        self.assertNotIn('K-SENTINEL-1217', joined)
+        self.assertNotIn('S-SENTINEL-1217', joined)
+
+    def test_dnse_realtime_legacy_fallback_credentials(self):
+        """B8 M3: backfill secrets missing -> fallback get_system_provider_credentials (legacy path)."""
+        self._patch_common()
+        quote_obj = MagicMock()
+        quote_obj.intraday.return_value = _frame_asc()
+        with patch('market_data.vnbroker_adapter._dnse_quote', return_value=quote_obj, create=True) as dnse_ctor, \
+             patch('identity_access.models.get_system_broker_secrets', return_value=None) as get_secrets, \
+             patch('identity_access.models.get_system_provider_credentials', return_value=('K-LEGACY', 'S-LEGACY')) as get_legacy:
+            frame, source = _fetch_intraday_frame('VNM', page_size=30)
+
+        get_secrets.assert_called_once_with('dnse', 'backfill')
+        get_legacy.assert_called_once_with()
+        dnse_ctor.assert_called_once_with('VNM', api_key='K-LEGACY', api_secret='S-LEGACY')
+        self.assertEqual(source, 'DNSE')
+        self.assertFalse(frame.empty)
