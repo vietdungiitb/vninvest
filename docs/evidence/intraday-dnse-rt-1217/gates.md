@@ -98,3 +98,45 @@ Ngoài baseline vci-guard (không có trong danh sách đó; không do slice nà
 - AC7 E2E staging (trong giờ giao dịch DNSE source thực): CHƯA CHẠY trong phiên này (không có cửa sổ verify realtime in-market). Cần verify sau deploy theo plan §8.4.
 - Không sửa VCI/KBS path, không đổi budget/threshold/PT kwargs/realtime intervals, không sửa backfill slice.
 - VPS cleanup đã thực hiện cho RED/GREEN/makemigrations: DROP DB tạm (`intraday_dnse_rt_1217`, `intraday_dnse_rt_1217g`) WITH (FORCE), remove worktrees `/tmp/wt-intraday-dnse-rt-1217*`, prune.
+
+## B8-fix (N1/N2/N3/M1/M3) — 2026-12-17
+
+- Commits:
+  - `0c3db9914` `test(ingest): INTRADAY-DNSE-RT-1217 B8 fix - secret leak, MAX_PAGES invalid, direct RateLimitError (RED)`
+  - `eaa2ff10f` `fix(ingest): INTRADAY-DNSE-RT-1217 B8 - khong log last_error, MAX_PAGES safe parse`
+- Scope: `packages/core/backend/src/market_data/vnbroker_adapter.py`, `packages/core/backend/src/market_data/tests/test_vnbroker_intraday_dnse_rt.py`, evidence này.
+
+### RED (VPS, image `vninvest-core-api:cutover`, DB tạm `b8rt_red`)
+
+- Worktree VPS: `/tmp/wt-b8rt-red` @ `origin/feat/intraday-dnse-rt-1217` (HEAD `0c3db9914`, test-only trên code impl cũ `2dfd8fb71`)
+- Lệnh: `manage.py test market_data.tests.test_vnbroker_intraday_dnse_rt.DnseRealtimeIntradayTests.test_dnse_realtime_exception_message_no_secret_leak market_data.tests.test_vnbroker_intraday_dnse_rt.DnseRealtimeIntradayTests.test_dnse_realtime_max_pages_invalid_no_circuit market_data.tests.test_vnbroker_intraday_dnse_rt.DnseRealtimeIntradayTests.test_dnse_realtime_direct_rate_limit_error_no_retry market_data.tests.test_vnbroker_intraday_dnse_rt.DnseRealtimeIntradayTests.test_dnse_realtime_legacy_fallback_credentials --noinput`
+- Exit: `1` | `Ran 4 tests in 0.444s` | `FAILED (failures=3)`
+
+| Test | Kết quả RED | Bằng chứng (sentinel proof / assertion) |
+|---|---|---|
+| `test_dnse_realtime_exception_message_no_secret_leak` (N1, AC3 ca 2) | FAIL (đỏ thật) | `AssertionError: 'K-SENTINEL-1217' unexpectedly found in 'WARNING:...Intraday fetch failed for VNM via DNSE: RuntimeError\nINFO:market_data.vnbroker_adapter:Intraday fetch exhausted all sources for VNM: upstream auth error K-SENTINEL-1217'` — chứng minh leak qua log INFO dòng cuối (last_error in nguyên message) |
+| `test_dnse_realtime_max_pages_invalid_no_circuit` (N2/M1) | FAIL (đỏ thật) | `AssertionError: Expected '_circuit_record_provider' to not have been called. Called 1 times. Calls: [call('VNM', 'DNSE', False)].` — `int('abc')` raise ValueError rơi vào generic except => record circuit False |
+| `test_dnse_realtime_direct_rate_limit_error_no_retry` (N3, AC4 direct) | FAIL (do leak N1) | `AssertionError: 'K-SENTINEL-1217' unexpectedly found in 'WARNING:...Intraday fetch failed for VNM via DNSE: RateLimitError\nINFO:...Intraday fetch exhausted all sources for VNM: rate limit exceeded K-SENTINEL-1217'` — hành vi swallow/fallback/no-retry đã đúng, nhưng message exception bị log ở dòng cuối |
+| `test_dnse_realtime_legacy_fallback_credentials` (M3) | PASS | fallback `get_system_provider_credentials()` đã hoạt động trên code cũ; test bổ sung để khóa hành vi (không phải fail-before) |
+
+Teardown RED: DROP DB `b8rt_red` WITH (FORCE), remove worktree `/tmp/wt-b8rt-red`, prune.
+
+### GREEN (VPS, image `vninvest-core-api:cutover`, DB tạm `b8rt_green`)
+
+- Worktree VPS: `/tmp/wt-b8rt-green` @ `origin/feat/intraday-dnse-rt-1217` (HEAD `eaa2ff10f`)
+- Lệnh (4 test B8): như RED -> Exit `0` | `Ran 4 tests in 0.392s` | `OK`
+- Lệnh (full AC5 module set): `manage.py test market_data.tests.test_vnbroker_intraday_dnse_rt market_data.tests.test_vnbroker_daily_history_guard market_data.tests.test_vnbroker_realtime_latest market_data.tests.test_vnbroker_adapter_circuit_fallback data_ingest.tests.test_tasks data_ingest.tests.test_queue_recovery_slice_c --noinput`
+- Exit: `1` (chỉ pre-existing 7 failure/error cũ, không có failure mới)
+- Kết quả: `Ran 75 tests in 12.120s` | `FAILED (failures=6, errors=1)`
+
+Pre-existing (y hệt baseline trước, không do slice): 4 `DataIngestBackfillTaskTests` (`test_backfill_daily_prices_consumes_plan_items_with_detailed_counts`, `test_warm_intraday_universe_applies_intraday_page_size_from_plan_window`, `test_warm_intraday_universe_consumes_plan_items_and_persists_rows`, `test_warm_intraday_universe_defaults_to_global_symbol_registry_when_symbols_missing`) + 3 `data_ingest.tests.test_queue_recovery_slice_c` (`WarmChunkingTest.test_explicit_hot_only_false_restores_full_registry` ERROR, `WarmPerSymbolTimeoutTest.test_no_timeout_when_disabled`, `WarmPerSymbolTimeoutTest.test_slow_symbol_skipped_without_blocking_chunk`).
+
+Teardown GREEN: DROP DB `b8rt_green` WITH (FORCE), remove worktree `/tmp/wt-b8rt-green`, prune.
+
+### Kết luận B8-fix
+
+- N1 (MAJOR, secret leak): ĐÓNG. `last_error` không còn bị log nguyên message; log chỉ `type(last_error).__name__`. Proof: test với sentinel `K-SENTINEL-1217` trong exception message ĐỎ trước (sentinel xuất hiện ở log INFO dòng cuối) và XANH sau (không chứa sentinel).
+- N2/M1 (MAX_PAGES invalid -> circuit False): ĐÓNG. Parse `INTRADAY_DNSE_RT_MAX_PAGES` an toàn (`try/except (TypeError, ValueError)`); giá trị rác -> log warning + return empty (skip), không gọi DNSE, không record circuit.
+- N3 (AC4 direct RateLimitError): ĐÓNG. Test raise `RateLimitError` trực tiếp chứng minh swallow + record failure once + no retry + fallback empty + không log secret.
+- M3 (legacy fallback chưa có test): ĐÓNG bằng test `test_dnse_realtime_legacy_fallback_credentials` (secrets None -> fallback `get_system_provider_credentials()`; _dnse_quote nhận đúng creds). Gates.md trước đó khẳng định "legacy fallback qua helper" PASS — nay có test khóa.
+- Quét diff slice: chỉ 2 điểm log trong phần mới liên quan exception (`logger.warning` type-only tại handler, `logger.info` exhausted đã đổi sang type-only). Không còn log message exception/raw `last_error` trong diff slice.
