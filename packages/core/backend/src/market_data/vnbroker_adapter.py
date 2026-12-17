@@ -324,11 +324,27 @@ def _fetch_intraday_frame(symbol: str, page_size: int = 50) -> tuple[pd.DataFram
                 frame = client.quote.intraday(symbol=symbol_upper, page_size=page_size)
             if frame is not None and not frame.empty:
                 _circuit_record_provider(symbol_upper, source, True)
+                try:
+                    from market_data.provider_metrics import record_provider_call
+                    record_provider_call(source, 'intraday', 'success')
+                except Exception:
+                    pass
                 return frame, source
-            # N8: frame r?ng -> KH?NG record provider failure (tr?nh poison 24h ngo?i gi?)
+            # N8: frame rỗng -> KHÔNG record provider failure (tránh poison 24h ngoài giờ)
+            try:
+                from market_data.provider_metrics import record_provider_call
+                record_provider_call(source, 'intraday', 'empty')
+            except Exception:
+                pass
         except Exception as exc:
             last_error = exc
             _circuit_record_provider(symbol_upper, source, False)
+            try:
+                from market_data.provider_metrics import record_provider_call
+                _outcome = 'rate_limited' if _is_rate_limited_exception(exc) or isinstance(exc, DnseRateLimitError) else 'error'
+                record_provider_call(source, 'intraday', _outcome)
+            except Exception:
+                pass
             # no secret: log type only
             logger.warning('Intraday fetch failed for %s via %s: %s', symbol_upper, source, type(exc).__name__)
 
@@ -668,8 +684,19 @@ def fetch_realtime_price(symbol: str, *, source: str | None = None) -> dict[str,
         return None
     try:
         quote_class = _load_quote_class(normalized_source)
-        return _fetch_realtime_price_with_quote_class(symbol_upper, normalized_source, quote_class)
+        result = _fetch_realtime_price_with_quote_class(symbol_upper, normalized_source, quote_class)
+        try:
+            from market_data.provider_metrics import record_provider_call
+            record_provider_call(normalized_source, 'realtime_price', 'success' if result else 'empty')
+        except Exception:
+            pass
+        return result
     except VnbrokerAdapterError as exc:
+        try:
+            from market_data.provider_metrics import record_provider_call
+            record_provider_call(normalized_source, 'realtime_price', 'error')
+        except Exception:
+            pass
         logger.warning(
             'fetch_realtime_price source resolution failed for %s via %s: %s',
             symbol_upper,
@@ -678,6 +705,12 @@ def fetch_realtime_price(symbol: str, *, source: str | None = None) -> dict[str,
         )
         return None
     except Exception as exc:
+        try:
+            from market_data.provider_metrics import record_provider_call
+            _outcome = 'rate_limited' if _is_rate_limited_exception(exc) else 'error'
+            record_provider_call(normalized_source, 'realtime_price', _outcome)
+        except Exception:
+            pass
         logger.warning('fetch_realtime_price %s failed for %s: %s', normalized_source, symbol_upper, exc)
         return None
 
@@ -797,6 +830,12 @@ def fetch_price_board_snapshots_batch(symbols: list[str], *, source: str | None 
         except Exception as exc:
             logger.error('fetch_price_board_snapshots_batch failed via %s: %s', provider, exc)
             record_provider_failure(provider, str(exc))
+            try:
+                from market_data.provider_metrics import record_provider_call
+                _outcome = 'rate_limited' if _is_rate_limited_exception(exc) else 'error'
+                record_provider_call(provider, 'price_board', _outcome)
+            except Exception:
+                pass
             continue
 
         results: dict[str, dict[str, Any]] = {}
@@ -823,8 +862,18 @@ def fetch_price_board_snapshots_batch(symbols: list[str], *, source: str | None 
                 }
         if results:
             record_provider_success(provider)
+            try:
+                from market_data.provider_metrics import record_provider_call
+                record_provider_call(provider, 'price_board', 'success')
+            except Exception:
+                pass
             return results
         record_provider_failure(provider, 'batch trả về rỗng')
+        try:
+            from market_data.provider_metrics import record_provider_call
+            record_provider_call(provider, 'price_board', 'empty')
+        except Exception:
+            pass
 
     logger.warning('fallback_exhausted: attempted=%d skipped=%s', attempted, skipped)
     return {}
@@ -931,6 +980,11 @@ def fetch_daily_history(
                 logger.warning('fetch_daily_history %s returned empty DataFrame for %s (range: %s to %s)',
                                current_source, symbol_upper, normalized_start_date, normalized_end_date)
                 record_provider_failure(current_source, 'empty DataFrame')
+                try:
+                    from market_data.provider_metrics import record_provider_call
+                    record_provider_call(current_source, 'daily', 'empty')
+                except Exception:
+                    pass
                 continue
 
             rows: list[dict[str, Any]] = []
@@ -953,18 +1007,38 @@ def fetch_daily_history(
 
             if rows:
                 record_provider_success(current_source, (time.perf_counter() - started) * 1000)
+                try:
+                    from market_data.provider_metrics import record_provider_call
+                    record_provider_call(current_source, 'daily', 'success')
+                except Exception:
+                    pass
                 if current_source != primary_source:
                     logger.info('fetch_daily_history primary source %s failed; fallback to %s succeeded for %s',
                                 primary_source, current_source, symbol_upper)
                 return rows
             record_provider_failure(current_source, 'mọi dòng OHLCV đều lỗi')
+            try:
+                from market_data.provider_metrics import record_provider_call
+                record_provider_call(current_source, 'daily', 'error')
+            except Exception:
+                pass
         except Exception as exc:
             last_error = exc
             if _is_rate_limited_exception(exc):
                 record_provider_failure(current_source, str(exc), rate_limited=True)
+                try:
+                    from market_data.provider_metrics import record_provider_call
+                    record_provider_call(current_source, 'daily', 'rate_limited')
+                except Exception:
+                    pass
                 logger.warning('fetch_daily_history %s rate-limited for %s: %s', current_source, symbol_upper, exc)
                 raise VnbrokerRateLimitError(f'{current_source} rate limited for {symbol_upper}: {exc}') from exc
             record_provider_failure(current_source, str(exc))
+            try:
+                from market_data.provider_metrics import record_provider_call
+                record_provider_call(current_source, 'daily', 'error')
+            except Exception:
+                pass
             logger.warning('fetch_daily_history %s failed for %s: %s', current_source, symbol_upper, exc)
             continue
 
@@ -1426,13 +1500,28 @@ def fetch_intraday_tape_history(
             'fetch_intraday_tape_history: symbol=%s date=%s ticks=%d source=%s',
             symbol_upper, trade_date_str, len(results), source,
         )
+        try:
+            from market_data.provider_metrics import record_provider_call
+            record_provider_call('DNSE', 'intraday_tape_history', 'success' if results else 'empty')
+        except Exception:
+            pass
         return results
 
     except DnseRateLimitError:
+        try:
+            from market_data.provider_metrics import record_provider_call
+            record_provider_call('DNSE', 'intraday_tape_history', 'rate_limited')
+        except Exception:
+            pass
         raise  # Propagate rate limit — caller (Celery task) sẽ retry
     except Exception:
         # Không log exception message nếu nó chứa credential info.
         # Chỉ log symbol và date.
+        try:
+            from market_data.provider_metrics import record_provider_call
+            record_provider_call('DNSE', 'intraday_tape_history', 'error')
+        except Exception:
+            pass
         logger.warning(
             'fetch_intraday_tape_history failed: symbol=%s date=%s',
             symbol_upper, trade_date_str,
@@ -1501,6 +1590,11 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
             logger.error('Error fetching company events for %s from vnbroker: %s', symbol_upper, e)
             events = []
 
+        try:
+            from market_data.provider_metrics import record_provider_call
+            record_provider_call(source, 'company', 'success')
+        except Exception:
+            pass
         return {
             'overview': overview,
             'officers': officers,
@@ -1508,6 +1602,11 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
             'events': events,
         }
     except Exception as e:
+        try:
+            from market_data.provider_metrics import record_provider_call
+            record_provider_call(source, 'company', 'error')
+        except Exception:
+            pass
         logger.error('Failed to fetch company info for %s from vnbroker: %s', symbol_upper, e)
         return {
             'overview': {},
@@ -1566,12 +1665,22 @@ def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'qu
             logger.error('Error fetching balance sheet for %s from vnbroker: %s', symbol_upper, e)
             balance = []
 
+        try:
+            from market_data.provider_metrics import record_provider_call
+            record_provider_call(source, 'financials', 'success')
+        except Exception:
+            pass
         return {
             'ratio': ratios,
             'income_statement': income,
             'balance_sheet': balance,
         }
     except Exception as e:
+        try:
+            from market_data.provider_metrics import record_provider_call
+            record_provider_call(source, 'financials', 'error')
+        except Exception:
+            pass
         logger.error('Failed to fetch company financials for %s from vnbroker: %s', symbol_upper, e)
         return {
             'ratio': [],

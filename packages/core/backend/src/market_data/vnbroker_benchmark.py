@@ -10,7 +10,13 @@ from typing import Any
 
 from django.core.cache import cache
 
-from market_data.vnbroker_adapter import fetch_price_board_snapshot
+from market_data.vnbroker_adapter import (
+    _DAILY_HISTORY_ALLOWED_SOURCES,
+    _DAILY_HISTORY_FALLBACK_SOURCE,
+    _fetch_intraday_frame,
+    _load_quote_class,
+    fetch_price_board_snapshot,
+)
 
 BENCHMARK_CACHE_KEY = 'core_admin_ops:vnbroker:price_board:benchmark:latest'
 BENCHMARK_CACHE_TTL_SECONDS = 60 * 60 * 24
@@ -82,16 +88,23 @@ def _is_rate_limited_error(exc: Exception) -> bool:
     return '429' in message or 'too many requests' in message or 'rate limit' in message
 
 
-def _run_worker_once(provider: str, symbol: str) -> _Counter:
+def _run_worker_once(provider: str, symbol: str) -> tuple[_Counter, float, str | None]:
     counter = _Counter(total_requests=1)
-
+    started = time.monotonic()
+    effective_source: str | None = None
     try:
         payload = fetch_price_board_snapshot([symbol], source=provider)
+        elapsed = max(time.monotonic() - started, 0.001)
         if payload:
             counter.success_requests += 1
+            first = payload[0] if isinstance(payload, list) and payload else None
+            if isinstance(first, dict):
+                effective_source = str(first.get('source') or '').strip().upper() or None
         else:
             counter.failed_requests += 1
+        return counter, elapsed, effective_source
     except Exception as exc:
+        elapsed = max(time.monotonic() - started, 0.001)
         if _is_rate_limited_error(exc):
             counter.rate_limited_requests += 1
         else:
@@ -100,8 +113,47 @@ def _run_worker_once(provider: str, symbol: str) -> _Counter:
                 counter.timeout_errors += 1
             else:
                 counter.transport_errors += 1
+        return counter, elapsed, effective_source
 
-    return counter
+
+def _provider_effective_from_payload(requested: str, payload_source: str | None) -> str:
+    requested_u = str(requested or '').strip().upper()
+    if payload_source:
+        return payload_source
+    # fallback when payload has no source: preserve requested if it is an allowed board source
+    if requested_u in _DAILY_HISTORY_ALLOWED_SOURCES:
+        return requested_u
+    return _DAILY_HISTORY_FALLBACK_SOURCE
+
+
+def _run_dnse_intraday_leg(symbol: str) -> dict[str, Any]:
+    """DNSE intraday leg: label from actual source returned by adapter (no assumption)."""
+    try:
+        frame, source = _fetch_intraday_frame(symbol, 50)
+    except Exception as exc:
+        return {
+            'provider_requested': 'DNSE',
+            'provider_effective': None,
+            'label_valid': False,
+            'status': 'ERROR',
+            'error_type': type(exc).__name__,
+        }
+    if source is None:
+        return {
+            'provider_requested': 'DNSE',
+            'provider_effective': None,
+            'label_valid': False,
+            'status': 'CHUA_CHAY',
+            'skipped_reason': 'no_source_available',
+        }
+    effective = str(source).strip().upper() or None
+    return {
+        'provider_requested': 'DNSE',
+        'provider_effective': effective,
+        'label_valid': effective == 'DNSE',
+        'status': 'completed',
+        'rows': 0 if frame is None else int(getattr(frame, 'shape', [0])[0]),
+    }
 
 
 def _benchmark_single_provider_concurrency(
@@ -115,16 +167,21 @@ def _benchmark_single_provider_concurrency(
     started_all = time.monotonic()
     total = _Counter()
     run_latencies: list[float] = []
+    request_latencies: list[float] = []
+    observed_sources: list[str] = []
 
     for _ in range(runs):
         started_run = time.monotonic()
         executor = ThreadPoolExecutor(max_workers=concurrency)
         futures = [executor.submit(_run_worker_once, provider, symbol) for _ in range(concurrency)]
-
         try:
             for future in as_completed(futures, timeout=max(timeout_seconds, 1) + 2):
                 try:
-                    total.merge(future.result(timeout=0))
+                    counter, latency, source = future.result(timeout=0)
+                    total.merge(counter)
+                    request_latencies.append(float(latency))
+                    if source:
+                        observed_sources.append(source)
                 except Exception as exc:
                     total.total_requests += 1
                     total.failed_requests += 1
@@ -132,12 +189,32 @@ def _benchmark_single_provider_concurrency(
                         total.timeout_errors += 1
                     else:
                         total.transport_errors += 1
+                    # exception path: no reliable per-request latency; record elapsed 0.001
+                    request_latencies.append(0.001)
         except FuturesTimeoutError:
+            # n1/R3: drain done futures first, then count not-done as timeout samples.
             for future in futures:
-                if not future.done():
+                if future.done():
+                    try:
+                        counter, latency, source = future.result(timeout=0)
+                        total.merge(counter)
+                        request_latencies.append(float(latency))
+                        if source:
+                            observed_sources.append(source)
+                    except Exception as exc:
+                        total.total_requests += 1
+                        total.failed_requests += 1
+                        if 'timeout' in str(exc).lower():
+                            total.timeout_errors += 1
+                        else:
+                            total.transport_errors += 1
+                        request_latencies.append(0.001)
+                else:
                     total.total_requests += 1
                     total.failed_requests += 1
                     total.timeout_errors += 1
+                    # timeout sample = timeout budget (censored lower bound)
+                    request_latencies.append(float(timeout_seconds))
         finally:
             executor.shutdown(wait=False, cancel_futures=True)
 
@@ -148,7 +225,8 @@ def _benchmark_single_provider_concurrency(
     rate_limited_pct = (total.rate_limited_requests / total.total_requests * 100.0) if total.total_requests else 0.0
     success_pct = (total.success_requests / total.total_requests * 100.0) if total.total_requests else 0.0
 
-    sorted_latencies = sorted(run_latencies or [elapsed_seconds])
+    latency_source = request_latencies or run_latencies or [elapsed_seconds]
+    sorted_latencies = sorted(latency_source)
     p50_latency = sorted_latencies[len(sorted_latencies) // 2]
     if len(sorted_latencies) >= 2:
         idx = min(max(math.ceil(0.95 * len(sorted_latencies)) - 1, 0), len(sorted_latencies) - 1)
@@ -156,8 +234,16 @@ def _benchmark_single_provider_concurrency(
     else:
         p95_latency = sorted_latencies[0]
 
+    requested = str(provider or '').strip().upper()
+    payload_source = observed_sources[0] if observed_sources else None
+    provider_effective = _provider_effective_from_payload(requested, payload_source)
+    label_valid = provider_effective == requested
+
     return {
-        'provider': provider,
+        'provider': requested,
+        'provider_requested': requested,
+        'provider_effective': provider_effective,
+        'label_valid': label_valid,
         'concurrency': concurrency,
         'runs': runs,
         'elapsed_seconds': round(elapsed_seconds, 3),
@@ -172,6 +258,7 @@ def _benchmark_single_provider_concurrency(
         'success_pct': round(success_pct, 2),
         'p50_latency_seconds': round(float(p50_latency), 3),
         'p95_latency_seconds': round(float(p95_latency), 3),
+        'request_latency_samples': len(request_latencies),
     }
 
 
@@ -189,9 +276,13 @@ def _pick_best_result(entries: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 def build_runtime_recommendation(results: list[dict[str, Any]]) -> dict[str, Any]:
+    # R1/n3: exclude invalid-labeled rows from provider conclusions.
+    valid_results = [item for item in results if item.get('label_valid', True)]
     by_provider: dict[str, list[dict[str, Any]]] = {}
-    for item in results:
-        provider = str(item.get('provider') or '').upper()
+    for item in valid_results:
+        provider = str(item.get('provider_effective') or item.get('provider') or '').upper()
+        if not provider:
+            continue
         by_provider.setdefault(provider, []).append(item)
 
     provider_best = {
