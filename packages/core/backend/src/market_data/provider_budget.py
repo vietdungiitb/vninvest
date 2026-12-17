@@ -24,7 +24,6 @@ logger = logging.getLogger(__name__)
 DEFAULT_RPM = 60
 DEFAULT_BURST = 10
 DEFAULT_RESERVE_PERCENT = 35
-DEFAULT_DAY_QUOTA = 0  # 0 = off
 RATE_WINDOW_SECONDS = 60
 RATE_TTL_SECONDS = max(120, 2 * RATE_WINDOW_SECONDS)
 DAY_TTL_SECONDS = 86400
@@ -180,7 +179,7 @@ def _get_redis_client():
 
         _redis_client = redis.Redis.from_url(
             _redis_url(),
-            socket_connect_timeout=2,
+            socket_connect_timeout=2,  # bounded: Redis hang must not block request thread
             socket_timeout=2,
             decode_responses=True,
         )
@@ -336,18 +335,6 @@ def _local_allow(bucket: str, burst: int, rpm: int) -> bool:
         return False
 
 
-def _local_remaining(bucket: str, burst: int, rpm: int) -> float:
-    cap = max(1, int(burst * LOCAL_CAP_RATIO))
-    rate = max(0.01, (rpm * LOCAL_CAP_RATIO) / 60.0)
-    now = time.monotonic()
-    with _local_lock:
-        st = _local_buckets.get(bucket)
-        if st is None:
-            return float(cap)
-        elapsed = max(0.0, now - float(st['last']))
-        return min(float(cap), float(st['tokens']) + elapsed * rate)
-
-
 def acquire(
     provider: str,
     domain: str | None = None,
@@ -410,16 +397,6 @@ def acquire(
         # have a clean signal without parsing. Cheap heuristic: if day_quota > 0, one quick recheck
         # after sleep is harmless and bounded by deadline.
         time.sleep(0.05)
-
-
-def report_quota_exhausted(provider: str, bucket: str | None = None, reason: str = 'quota') -> None:
-    """Hook cho S2/caller: log có cấu trúc khi quota bị cạn (không chứa secret)."""
-    logger.warning(
-        'PROVIDER_BUDGET_EXCEEDED provider=%s bucket=%s reason=%s',
-        _normalize_provider(provider),
-        bucket or _bucket_name(provider, None),
-        reason,
-    )
 
 
 def _reset_local_buckets() -> None:

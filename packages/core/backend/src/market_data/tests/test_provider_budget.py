@@ -1,9 +1,10 @@
+import io
 import os
 import threading
 import time
 from unittest import mock
 
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 
 # RED phase: module may not exist yet.
 from market_data import provider_budget
@@ -316,35 +317,36 @@ class ProviderBudgetAtomicRedisTests(SimpleTestCase):
             self.assertFalse(provider_budget.acquire('VCI', domain='daily', priority='realtime'))
 
     def test_m1_rate_ttl_not_reset_on_each_call(self):
-        # M1: rate key TTL refreshed but must not reset token state. We verify by checking TTL exists
-        # and bucket state not reset. Use a small rate_ttl by patching constant.
-        cfg = self._cfg(burst=5, rpm=60, reserve=0)
+        # M1 (B4 waiver): EXPIRE rate key mỗi call; key must NOT expire/reset when calls keep
+        # happening across a span > TTL. Use TTL=1s and space calls <1s apart (total >1s).
+        # If EXPIRE was set-on-create only, key would expire after 1s and tokens reset to full.
+        cfg = self._cfg(burst=5, rpm=60, reserve=0)  # refill 1 token/sec
         with mock.patch.object(provider_budget, '_load_config', return_value=cfg), \
-             mock.patch.object(provider_budget, 'RATE_TTL_SECONDS', 2):
-            # patch constant used inside acquire by also patching module attr
-            # acquire() reads RATE_TTL_SECONDS at call time
-            self.assertTrue(provider_budget.acquire('VCI', domain='daily', priority='realtime'))
+             mock.patch.object(provider_budget, 'RATE_TTL_SECONDS', 1):
             key = 'testbudget:budget:vci'
-            ttl1 = self.redis.ttl(key)
-            self.assertGreater(ttl1, 0)
-            # consume remaining
-            for _ in range(4):
-                provider_budget.acquire('VCI', domain='daily', priority='realtime')
-            # bucket now empty
+            # drain full burst
+            for _ in range(5):
+                self.assertTrue(provider_budget.acquire('VCI', domain='daily', priority='realtime'))
             self.assertFalse(provider_budget.acquire('VCI', domain='daily', priority='realtime'))
-            # wait for ttl to expire window-ish? not waiting 120s; instead verify TTL is refreshed (>=1) and
-            # key still exists (not recreated as full). Token state should remain empty-ish.
-            ttl2 = self.redis.ttl(key)
-            self.assertGreater(ttl2, 0)
-            # tokens should not have been reset to full capacity (would grant 5). Only refill by rate applies.
-            # rate is 1/sec, we didn't sleep, so at most ~0 refill.
-            granted = provider_budget.acquire('VCI', domain='daily', priority='realtime')
-            # may be false or true only if tiny refill happened; but must NOT be 5 grants in a row
-            grants = 1 if granted else 0
+
+            # Cross a window longer than TTL with periodic calls (<TTL apart).
+            # total elapsed ~1.4s > TTL(1s), so set-on-create would have expired the key.
+            time.sleep(0.7)
+            g1 = provider_budget.acquire('VCI', domain='daily', priority='realtime')  # refreshes TTL
+            time.sleep(0.7)
+            g2 = provider_budget.acquire('VCI', domain='daily', priority='realtime')  # refreshes TTL
+
+            # key must still exist (TTL refreshed by calls)
+            self.assertGreater(self.redis.ttl(key), 0)
+            # tokens must NOT have reset to full capacity (would allow 5 grants).
+            # Only refill happened (~1.4 tokens over ~1.4s), so at most ~2 grants.
+            grants = int(bool(g1)) + int(bool(g2))
             for _ in range(4):
                 if provider_budget.acquire('VCI', domain='daily', priority='realtime'):
                     grants += 1
             self.assertLess(grants, 5, 'bucket was reset to full capacity (M1 regression)')
+            # and state is refill-based, not full-burst
+            self.assertLessEqual(grants, 3)
 
     def test_ac9_quota_day_distinguishes_quota_vs_rate(self):
         # R7: burst large enough so rate doesn't block; quota=5 is the limiter.
@@ -489,11 +491,33 @@ class ProviderBudgetWiringTests(SimpleTestCase):
             vnbroker_adapter.fetch_company_financials('VNM', source='KBS')
         self.assertEqual(m_acq.call_count, 3)
 
+    def test_ac5_intraday_frame_denied_skips_http(self):
+        from market_data import vnbroker_adapter
+        with mock.patch.object(vnbroker_adapter, 'acquire_provider_budget', return_value=False) as m_acq, \
+             mock.patch.object(vnbroker_adapter, '_circuit_open_provider', return_value=False), \
+             mock.patch.object(vnbroker_adapter, '_build_intraday_source_candidates', return_value=['VCI']), \
+             mock.patch.object(vnbroker_adapter, '_load_quote_class') as m_load:
+            frame, source = vnbroker_adapter._fetch_intraday_frame('VNM')
+        self.assertIsNone(frame)
+        self.assertIsNone(source)
+        self.assertTrue(m_acq.called)
+        m_load.assert_not_called()
+
+    def test_ac5_price_board_denied_skips_http(self):
+        from market_data import vnbroker_adapter
+        with mock.patch.object(vnbroker_adapter, 'acquire_provider_budget', return_value=False) as m_acq, \
+             mock.patch.object(vnbroker_adapter, '_provider_available', return_value=True), \
+             mock.patch.object(vnbroker_adapter, 'is_circuit_open', return_value=False), \
+             mock.patch.object(vnbroker_adapter, '_load_quote_class') as m_load, \
+             mock.patch.object(vnbroker_adapter, 'record_provider_failure'):
+            out = vnbroker_adapter.fetch_price_board_snapshots_batch(['VNM'], source='VCI')
+        self.assertEqual(out, {})
+        self.assertTrue(m_acq.called)
+        m_load.assert_not_called()
+
 
 class ProviderBudgetTaskRetryTests(SimpleTestCase):
-    def test_r4_task_retries_on_provider_budget_exhausted(self):
-        from data_ingest.tasks import backfill_intraday_tick_system
-
+    def _fake_qs(self):
         class _FakeQS:
             def exists(self):
                 return False
@@ -501,22 +525,124 @@ class ProviderBudgetTaskRetryTests(SimpleTestCase):
                 return self
             def aggregate(self, *a, **k):
                 return {'total': 0}
+        return _FakeQS()
+
+    def test_r4_task_retries_on_provider_budget_exhausted(self):
+        from celery.exceptions import Retry
+        from data_ingest.tasks import backfill_intraday_tick_system
 
         with mock.patch('identity_access.broker_credentials.resolve_dnse_credentials',
                         return_value=('k', 's', 'test')), \
              mock.patch('market_data.models.IntradayTick') as m_tick, \
              mock.patch('market_data.vnbroker_adapter.fetch_intraday_tape_history',
-                        side_effect=provider_budget.ProviderBudgetExhausted('budget denied')):
-            m_tick.objects.filter.return_value = _FakeQS()
+                        side_effect=provider_budget.ProviderBudgetExhausted('budget denied')), \
+             mock.patch.object(backfill_intraday_tick_system, 'retry', side_effect=Retry()) as m_retry:
+            m_tick.objects.filter.return_value = self._fake_qs()
             task = backfill_intraday_tick_system
             task.request.retries = 0
-            with self.assertRaises(Exception) as ctx:
-                task.run('VNM', '2026-01-02')
-        # must not swallow into normal dict return
-        self.assertFalse(isinstance(ctx.exception, dict))
+            with self.assertRaises(Retry):
+                task.run(symbol='VNM', trade_date='2026-01-02')
+        m_retry.assert_called_once()
+        kwargs = m_retry.call_args.kwargs
+        self.assertIsInstance(kwargs.get('exc'), provider_budget.ProviderBudgetExhausted)
+        self.assertEqual(kwargs.get('countdown'), 300)
+        self.assertEqual(kwargs.get('max_retries'), 3)
+
+    def test_r4_task_does_not_retry_on_other_error(self):
+        from celery.exceptions import Retry
+        from data_ingest.tasks import backfill_intraday_tick_system
+
+        with mock.patch('identity_access.broker_credentials.resolve_dnse_credentials',
+                        return_value=('k', 's', 'test')), \
+             mock.patch('market_data.models.IntradayTick') as m_tick, \
+             mock.patch('market_data.vnbroker_adapter.fetch_intraday_tape_history',
+                        side_effect=RuntimeError('boom')), \
+             mock.patch.object(backfill_intraday_tick_system, 'retry', side_effect=Retry()) as m_retry:
+            m_tick.objects.filter.return_value = self._fake_qs()
+            task = backfill_intraday_tick_system
+            task.request.retries = 0
+            with self.assertRaises(RuntimeError):
+                task.run(symbol='VNM', trade_date='2026-01-02')
+        m_retry.assert_not_called()
+
+    def test_user_backfill_retries_on_provider_budget_exhausted(self):
+        from celery.exceptions import Retry
+        from data_ingest.tasks import backfill_intraday_tick_user
+
+        with mock.patch('user_workspace.models.DNSECredential') as m_cred, \
+             mock.patch('market_data.models.IntradayTick') as m_tick, \
+             mock.patch('market_data.vnbroker_adapter.fetch_intraday_tape_history',
+                        side_effect=provider_budget.ProviderBudgetExhausted('budget denied')), \
+             mock.patch.object(backfill_intraday_tick_user, 'retry', side_effect=Retry()) as m_retry:
+            cred = mock.MagicMock()
+            cred.get_client_id.return_value = 'k'
+            cred.get_client_secret.return_value = 's'
+            m_cred.objects.get.return_value = cred
+            m_tick.objects.filter.return_value.exists.return_value = False
+            backfill_intraday_tick_user.request.retries = 0
+            with self.assertRaises(Retry):
+                backfill_intraday_tick_user.run(user_id=1, symbol='VNM', trade_date='2026-01-02')
+        m_retry.assert_called_once()
+        self.assertEqual(m_retry.call_args.kwargs.get('countdown'), 300)
+        self.assertEqual(m_retry.call_args.kwargs.get('max_retries'), 3)
 
 
-class ProviderBudgetSeedCommandTests(SimpleTestCase):
-    def test_seed_command_module_exists(self):
-        from market_data.management.commands import seed_provider_budget
-        self.assertTrue(hasattr(seed_provider_budget.Command, 'handle'))
+class ProviderBudgetSeedCommandTests(TestCase):
+    def setUp(self):
+        from service_ops.models import ServiceDefinition
+        from service_ops.registry import SOC_DOMAIN_PRIMARY_SERVICE_KEYS
+        self.service_key = SOC_DOMAIN_PRIMARY_SERVICE_KEYS['vnbroker']
+        self.service, _ = ServiceDefinition.objects.get_or_create(
+            service_key=self.service_key,
+            defaults={'name': 'VNBroker Quote', 'domain': 'vnbroker'},
+        )
+
+    def test_dry_run_default_does_not_write(self):
+        from django.core.management import call_command
+        from service_ops.models import ServiceConfig
+        out = io.StringIO()
+        call_command('seed_provider_budget', stdout=out)
+        self.assertEqual(ServiceConfig.objects.filter(service=self.service).count(), 0)
+        self.assertIn('Dry-run only', out.getvalue())
+
+    def test_force_writes_config(self):
+        from django.core.management import call_command
+        from service_ops.models import ServiceConfig
+        out = io.StringIO()
+        call_command('seed_provider_budget', '--force', stdout=out)
+        cfg = ServiceConfig.objects.get(service=self.service, is_current=True)
+        self.assertEqual(cfg.applied_by, 'seed_provider_budget')
+        self.assertEqual(cfg.config_payload['per_provider_config']['dnse']['burst_limit'], 80)
+        self.assertIn('APPLIED', out.getvalue())
+
+    def test_idempotent_second_run_noop(self):
+        from django.core.management import call_command
+        from service_ops.models import ServiceConfig
+        call_command('seed_provider_budget', '--force', stdout=io.StringIO())
+        call_command('seed_provider_budget', '--force', stdout=io.StringIO())
+        self.assertEqual(ServiceConfig.objects.filter(service=self.service).count(), 1)
+
+    def test_no_operator_clobber_preserves_existing_keys(self):
+        from django.core.management import call_command
+        from service_ops.models import ServiceConfig
+        ServiceConfig.objects.create(
+            service=self.service,
+            config_payload={'requests_per_minute': 999, 'operator_note': 'keep-me'},
+            is_current=True,
+            applied_by='operator',
+        )
+        call_command('seed_provider_budget', '--force', stdout=io.StringIO())
+        cfg = ServiceConfig.objects.get(service=self.service, is_current=True)
+        # seed overrides seed-owned keys but preserves unknown operator key
+        self.assertEqual(cfg.config_payload['requests_per_minute'], 500)
+        self.assertEqual(cfg.config_payload['operator_note'], 'keep-me')
+
+    def test_dry_run_wins_over_force(self):
+        from django.core.management import call_command
+        from service_ops.models import ServiceConfig
+        out = io.StringIO()
+        call_command('seed_provider_budget', '--dry-run', '--force', stdout=out)
+        self.assertEqual(ServiceConfig.objects.filter(service=self.service).count(), 0)
+        text = out.getvalue()
+        self.assertIn('dry-run wins', text.lower())
+        self.assertIn('Dry-run only', text)

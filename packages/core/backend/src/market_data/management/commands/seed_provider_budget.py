@@ -1,4 +1,4 @@
-"""
+﻿"""
 Seed SOC VNBROKER provider budget config (S1).
 
 Default: --dry-run (prints diff, no write).
@@ -55,11 +55,15 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         from service_ops.domain_configs.vnbroker import VnbrokerDomainConfig
-        from service_ops.models import ServiceConfig
+        from service_ops.models import ServiceConfig, ServiceDefinition
         from service_ops.registry import SOC_DOMAIN_PRIMARY_SERVICE_KEYS
 
-        dry_run = bool(options.get('dry_run')) or not bool(options.get('force'))
+        dry_run_flag = bool(options.get('dry_run'))
         force = bool(options.get('force'))
+        # --dry-run wins over --force (explicit safety). Default (neither) is dry-run.
+        dry_run = dry_run_flag or (not force)
+        if dry_run_flag and force:
+            self.stdout.write(self.style.WARNING('Both --dry-run and --force given; --dry-run wins, no write.'))
 
         service_key = SOC_DOMAIN_PRIMARY_SERVICE_KEYS['vnbroker']
         current = ServiceConfig.objects.filter(service__service_key=service_key, is_current=True).first()
@@ -86,24 +90,22 @@ class Command(BaseCommand):
         self.stdout.write('DIFF_KEYS=' + json.dumps(diff['changed_top_keys'], ensure_ascii=False))
         self.stdout.write('MERGED=' + json.dumps(merged, ensure_ascii=False))
 
-        if dry_run and not force:
+        if dry_run:
             self.stdout.write(self.style.WARNING('Dry-run only. Re-run with --force to apply.'))
             return
 
         # write: create new current config (ServiceConfig.save() marks others false)
         service = current.service if current else None
         if service is None:
-            # resolve service by key
-            from service_ops.models import ServiceRegistry
-            service = ServiceRegistry.objects.filter(service_key=service_key).first()
+            service = ServiceDefinition.objects.filter(service_key=service_key).first()
         if service is None:
-            raise CommandError(f'ServiceRegistry not found for key={service_key}')
+            raise CommandError(f'ServiceDefinition not found for key={service_key}')
 
         ServiceConfig.objects.create(
             service=service,
             config_payload=merged,
             is_current=True,
-            updated_by=None,
+            applied_by='seed_provider_budget',
             change_reason='seed_provider_budget S1 (PROVIDER-BUDGET-0120)',
         )
         self.stdout.write(self.style.SUCCESS('APPLIED: provider budget seed written as current ServiceConfig.'))
