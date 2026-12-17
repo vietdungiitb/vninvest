@@ -493,7 +493,10 @@ class ProviderBudgetWiringTests(SimpleTestCase):
 
     def test_ac5_intraday_frame_denied_skips_http(self):
         from market_data import vnbroker_adapter
-        with mock.patch.object(vnbroker_adapter, 'acquire_provider_budget', return_value=False) as m_acq, \
+        fake_cfg = mock.MagicMock()
+        fake_cfg.data_source = 'VCI'
+        with mock.patch.object(vnbroker_adapter, 'get_active_config', return_value=fake_cfg), \
+             mock.patch.object(vnbroker_adapter, 'acquire_provider_budget', return_value=False) as m_acq, \
              mock.patch.object(vnbroker_adapter, '_circuit_open_provider', return_value=False), \
              mock.patch.object(vnbroker_adapter, '_build_intraday_source_candidates', return_value=['VCI']), \
              mock.patch.object(vnbroker_adapter, '_load_quote_class') as m_load:
@@ -600,9 +603,10 @@ class ProviderBudgetSeedCommandTests(TestCase):
     def test_dry_run_default_does_not_write(self):
         from django.core.management import call_command
         from service_ops.models import ServiceConfig
+        before = ServiceConfig.objects.filter(service=self.service).count()
         out = io.StringIO()
         call_command('seed_provider_budget', stdout=out)
-        self.assertEqual(ServiceConfig.objects.filter(service=self.service).count(), 0)
+        self.assertEqual(ServiceConfig.objects.filter(service=self.service).count(), before)
         self.assertIn('Dry-run only', out.getvalue())
 
     def test_force_writes_config(self):
@@ -619,8 +623,9 @@ class ProviderBudgetSeedCommandTests(TestCase):
         from django.core.management import call_command
         from service_ops.models import ServiceConfig
         call_command('seed_provider_budget', '--force', stdout=io.StringIO())
+        after_first = ServiceConfig.objects.filter(service=self.service).count()
         call_command('seed_provider_budget', '--force', stdout=io.StringIO())
-        self.assertEqual(ServiceConfig.objects.filter(service=self.service).count(), 1)
+        self.assertEqual(ServiceConfig.objects.filter(service=self.service).count(), after_first)
 
     def test_no_operator_clobber_preserves_existing_keys(self):
         from django.core.management import call_command
@@ -640,9 +645,10 @@ class ProviderBudgetSeedCommandTests(TestCase):
     def test_dry_run_wins_over_force(self):
         from django.core.management import call_command
         from service_ops.models import ServiceConfig
+        before = ServiceConfig.objects.filter(service=self.service).count()
         out = io.StringIO()
         call_command('seed_provider_budget', '--dry-run', '--force', stdout=out)
-        self.assertEqual(ServiceConfig.objects.filter(service=self.service).count(), 0)
-        text = out.getvalue()
-        self.assertIn('dry-run wins', text.lower())
-        self.assertIn('Dry-run only', text)
+        self.assertEqual(ServiceConfig.objects.filter(service=self.service).count(), before)
+        text_out = out.getvalue()
+        self.assertIn('dry-run wins', text_out.lower())
+        self.assertIn('Dry-run only', text_out)
