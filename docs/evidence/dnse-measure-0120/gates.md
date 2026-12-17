@@ -74,3 +74,74 @@ Ghi chú trung thực (R2): control case RED thực tế là `KeyError: 'request
 - AC6 verify Redis thật sau deploy: CHƯA CHẠY (chưa deploy staging, chưa merge). Lệnh theo plan §8.4.
 - Live probe (a)(b)(c): CHƯA CHẠY ngoài giờ giao dịch.
 - Deploy staging + verify metrics key/TTL: CHƯA CHẠY.
+
+
+## B8-fix (2026-12-17, coder opencode-go/iceman-contributor-free)
+
+> Ghi chú hiệu chỉnh: số test "Existing tests" ở mục RED phía trên ghi 4/5/7 nhưng đếm thực tế là 5/5/10 (circuit_fallback 5, realtime_latest 5, daily_history_guard 10) = 21 pass + 20 error = 41 tổng, đúng với log RED.
+
+### Fix commits
+- c896f6de0 — fix(market-data): B8 fixes DNSE-MEASURE-0120 (mixed-completion + AC3e test)
+- 7f3c2d7a9 — test(market-data): B8-fix AC3(e) staticmethod (DNSE-MEASURE-0120)
+- (commit này) — docs(evidence): B8-fix gates DNSE-MEASURE-0120
+
+### B8 findings đã đóng
+| # | Severity | Finding | Cách đóng |
+|---|---|---|---|
+| 1 | MAJOR | Double-count khi mixed completion (future xong nhanh merge ở as_completed rồi timeout-handler merge lại) | nbroker_benchmark.py: thêm merged: set[int] (theo id(future)); timeout-handler skip future đã merge. Test mới 	est_mixed_completion_no_double_count (concurrency=2,runs=1, 1 fast + 1 block). |
+| 2 | MAJOR | AC3(e) test vô điều kiện (patch _load_quote_class trên benchmark module nhưng benchmark không gọi symbol đó) | Thay bằng integration test thật: 	est_price_board_dnse_never_calls_dnse_quote_class gọi etch_price_board_snapshots_batch(['VNM'], source='DNSE') (adapter path thật), patch market_data.vnbroker_adapter._load_quote_class (seam thật). DNSE -> AssertionError nếu bị gọi; VCI/KBS trả _Quote hợp lệ. Assertion đỏ được. |
+| minor | minor | Số đếm test cũ lệch (4/7) | Ghi chú hiệu chỉnh ở đầu mục này (5/5/10). |
+| minor | minor | queue-full test không assert | 	est_queue_full_drops_without_raise giờ assert qsize==1 và không có add_calls; worker bị chặn (_worker_started=True) để deterministic. |
+| minor | minor | batch label lấy theo payload đầu | label_valid yêu cầu tất cả observed_sources match requested; mixed -> invalid + provider_effective = first non-requested. |
+| minor | minor | docstring record_provider_call hứa quá | Đổi sang "best-effort ... put_nowait (có thể drop khi queue đầy)". |
+| minor | minor | mojibake provider_metrics + PROBE_REPORT | Đã rewrite sạch UTF-8 (provider_metrics.py, PROBE_REPORT.md). |
+| minor | minor | _run_dnse_intraday_leg chưa wire / import thừa | Wired vào 
+un_price_board_provider_benchmark report (dnse_intraday_leg); bỏ import _load_quote_class thừa khỏi benchmark. |
+
+### RED (B8-fix, chứng minh test mới đỏ trên code cũ b97eb4264)
+
+- VPS 14.225.255.47, image ninvest-core-api:cutover, DB tạm 8mix_red (đã DROP WITH FORCE).
+- Method: checkout VPS worktree /tmp/wt-b8-old tại 97eb4264 (code cũ), chép vào worktree chỉ test file mới (có 2 test mới), chạy 1 test.
+- Command: manage.py test market_data.tests.test_vnbroker_benchmark.VnbrokerBenchmarkTests.test_mixed_completion_no_double_count --noinput
+- Result: **Ran 1 test in 3.009s — FAILED (failures=1), EXIT 1**
+- Failure: AssertionError: 3 != 2 tại 	est_vnbroker_benchmark.py:120 (self.assertEqual(result['total_requests'], 2)) — chứng minh double-count thật trên code cũ.
+- Teardown: DROP DATABASE IF EXISTS b8mix_red/test_b8mix_red WITH (FORCE), remove /tmp/wt-b8-old, prune, clean temp files. docker ps -a không còn container.
+
+Ghi chú AC3(e): test integration mới (	est_price_board_dnse_never_calls_dnse_quote_class) trên commit c896f6de0 chạy VPS cho thấy **FAIL (failures=1), EXIT 1** — TypeError: _Quote.fetch_multiple() missing 1 required positional argument: 'self' (lỗi test: adapter gọi class-level quote_class.fetch_multiple(...) nhưng test định nghĩa instance method) dẫn tới out={} và AssertionError: 'VNM' not found in {}. Đây là lỗi test (không phải bằng chứng feature đúng). Đã sửa bằng @staticmethod + giữ assertion trên đường adapter thật.
+
+### GREEN (sau fix, VPS)
+
+- Code: c896f6de0 + fix local (@staticmethod cho _Quote.fetch_multiple trong test AC3(e)); test file đã chép vào VPS worktree /tmp/wt-b8-green cho lần chạy này.
+- DB tạm: dnse_measure_fix3 (CREATE). DB test: 	est_dnse_measure_fix3 (Django tạo/xóa).
+- Command (same 5 modules): manage.py test market_data.tests.test_provider_metrics market_data.tests.test_vnbroker_benchmark market_data.tests.test_vnbroker_adapter_circuit_fallback market_data.tests.test_vnbroker_realtime_latest market_data.tests.test_vnbroker_daily_history_guard --noinput
+- Result: **Ran 43 tests in 7.200s — OK**, EXIT 0
+
+### Bảng AC (đối chiếu)
+
+| AC | Trạng thái | Bằng chứng |
+|---|---|---|
+| AC1/AC1b metric keys + TTL no-reset + async non-blocking | PASS (code+test) | ProviderMetricsTests (incl. ttl_no_reset_on_incr, record_provider_call_non_blocking, queue_full) GREEN |
+| AC2 wiring 7 entrypoints, no double-count tape | PASS (code+test) | ProviderMetricsWiringTests 5 tests GREEN |
+| AC3 benchmark per-request p50/p95, timeout, DNSE label invalid, DNSE quote class not used | PASS (code+test) | benchmark tests incl. control, timeout, mixed-completion, dnse leg, price-board invalid, AC3(e) integration GREEN |
+| AC4 live probe | CHƯA CHẠY | ngoài giờ giao dịch 17:40:28 +07:00 2026-12-17; xem PROBE_REPORT.md |
+| AC5 không regression existing tests | PASS | circuit_fallback 5, realtime_latest 5, daily_history_guard 10 GREEN cùng batch |
+| AC6 Redis thật TTL>0 sau deploy | CHƯA CHẠY | chưa deploy/merge |
+| AC7 kill-switch | PASS (code+test) | 	est_kill_switch_disables GREEN |
+
+### Waiver pre-push (L-M07/L-G02)
+
+- SKIP_PRE_PUSH_GATE=1 dùng cho mọi push nhánh eat/dnse-measure-0120 (0204bf7a1, 6e8d7137b, b97eb4264, c896f6de0, commit này).
+- Lý do: pre-push gate fail do **system-design drift pre-existing trên dev sạch** + **worktree thiếu node_modules/typescript** + **i18n selftest không liên quan** (không phải lỗi slice). Chỉ push nhánh feature, không push dev/main.
+- Bằng chứng: gate fail tương tự quan sát trên mọi lần push slice (0204bf7a1, 6e8d7137b, b97eb4264, c896f6de0 đều cần waiver; check:multi-agent PASS nhưng gate tổng thể fail ở drift/i18n không liên quan). Không có log full pre-push lưu file riêng — **CHƯA ĐO** artifact log đầy đủ; ghi nhận theo output push quan sát trong phiên.
+- Rủi ro chấp nhận: không merge trực tiếp; B8/owner review trước merge.
+
+### Teardown B8-fix
+
+- DROP DATABASE IF EXISTS dnse_measure_fix3/test_dnse_measure_fix3/b8green/test_b8green WITH (FORCE); — OK
+- git worktree remove --force /tmp/wt-b8-green && git worktree prune — OK
+- docker ps -a | grep dnse_measure_fix3|b8green — rỗng
+- Temp files /tmp/fix3* /tmp/b8dbg.py /tmp/test_vnbroker_benchmark_fix.py /tmp/b8green* — đã xóa
+
+### Còn CHƯA XÁC MINH
+- AC6 verify Redis thật sau deploy.
+- AC4 live probe (a)(b)(c) phiên giao dịch kế tiếp (owner=coder, 2026-12-18 09:00-15:00 ICT nếu ngày giao dịch), credential DNSE staging, scrub allowlist + secret scan rỗng.
