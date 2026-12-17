@@ -175,7 +175,8 @@ class VnbrokerBenchmarkTests(TestCase):
         from market_data.vnbroker_adapter import fetch_price_board_snapshots_batch
 
         class _Quote:
-            def fetch_multiple(self, **kwargs):
+            @staticmethod
+            def fetch_multiple(**kwargs):
                 import pandas as pd
                 df = pd.DataFrame([{'time': '2026-12-17', 'open': 1, 'high': 1, 'low': 1, 'close': 1, 'volume': 1}])
                 df.attrs['symbol'] = 'VNM'
