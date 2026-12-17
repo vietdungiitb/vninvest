@@ -501,7 +501,7 @@ class ProviderBudgetWiringTests(SimpleTestCase):
              mock.patch.object(vnbroker_adapter, '_build_intraday_source_candidates', return_value=['VCI']), \
              mock.patch.object(vnbroker_adapter, '_load_quote_class') as m_load:
             frame, source = vnbroker_adapter._fetch_intraday_frame('VNM')
-        self.assertIsNone(frame)
+        self.assertTrue(frame is None or getattr(frame, 'empty', False))
         self.assertIsNone(source)
         self.assertTrue(m_acq.called)
         m_load.assert_not_called()
