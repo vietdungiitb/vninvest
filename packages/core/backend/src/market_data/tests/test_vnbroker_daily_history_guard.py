@@ -60,6 +60,18 @@ class VnbrokerDailyHistoryGuardTests(TestCase):
         self.assertTrue(any('DNSE_DAILY_OHLCV_DISABLED' in line for line in logs.output))
 
 
+class IntradayCandidateOrderCircuitTests(TestCase):
+    def test_candidates_skip_open_provider_circuit(self):
+        from market_data.vnbroker_adapter import _build_intraday_source_candidates
+
+        with patch('market_data.vnbroker_adapter._provider_available', side_effect=lambda s: str(s).upper() != 'SSI'):
+            with patch('market_data.vnbroker_adapter.is_circuit_open', side_effect=lambda s: str(s).upper() == 'KBS'):
+                self.assertEqual(_build_intraday_source_candidates('KBS'), ['VCI', 'DNSE'])
+            with patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False):
+                result = _build_intraday_source_candidates('KBS')
+                self.assertTrue(result[0] == 'KBS')
+
+
 class VnbrokerDailyHistoryRateLimitTests(TestCase):
     def _mock_quote_client(self, *, side_effect=None, return_value=None):
         quote_client = Mock()
