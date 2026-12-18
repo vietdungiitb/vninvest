@@ -18,7 +18,7 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-18T03:55:21.021Z",
-  "heartbeat": "2026-12-18T07:11:19.594Z",
+  "heartbeat": "2026-12-18T07:49:07.888Z",
   "ttlMinutes": 480,
   "status": "in-progress",
   "note": "S6 amend scope: them market_serving (realtime_prefetch) theo B3 subq-go O4; gate 3 duong 24/7 (price_board, warm intraday, materialize snapshot) + cat lookback khuach dai; flags doc lap PRICE_BOARD/WARM/MATERIALIZER/TICKER_PREFETCH_SESSION_ONLY"
