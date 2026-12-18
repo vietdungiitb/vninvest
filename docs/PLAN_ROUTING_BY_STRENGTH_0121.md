@@ -1,41 +1,46 @@
-﻿# PLAN: ROUTING-BY-STRENGTH-0121 — S4 Routing theo the manh provider (DNSE-primary)
+﻿# PLAN: ROUTING-BY-STRENGTH-0121 — S4 Routing theo the manh provider (DNSE-primary) — revision B3 vong 1
 
 > Slice ID: `ROUTING-BY-STRENGTH-0121` · Branch: `feat/routing-by-strength-0121` · Claim: `ROUTING-BY-STRENGTH-0121` (CAS in-progress, heartbeat dau phien).
 > Tac gia plan: planner Tier-E `opencode-go/beam-contributor#max`. Chi planning, **KHONG sua source**.
 > Boi canh: `docs/evidence/intraday-dnse-rt-1217/DNSE_PRIMARY_STRATEGY_PLAN.md` rev2 §7.4, §8 dong 225, §9.1 O6; predecessor `docs/PLAN_CIRCUIT_V2_0120.md` (S2), `docs/PLAN_PROVIDER_BUDGET_0120.md` (S1), `docs/PLAN_CUT_DUPLICATE_LOAD_0121.md` (S6).
-> Muc tieu: SSOT bang `DOMAIN_PROVIDER_ROUTING` 7 domain, wire moi entrypoint REST qua bang, bat bien DNSE cam company/financials/daily, corporate_actions chi VCI, listing VCI/KBS->DNSE, fail-closed config tay sai, tuong thich `preferred_provider`, circuit/budget theo dung domain key.
+> Muc tieu: SSOT bang `DOMAIN_PROVIDER_ROUTING` 8 domain, wire moi entrypoint REST qua bang, bat bien DNSE cam company/financials/daily, corporate_actions chi VCI, listing VCI/KBS->DNSE, fail-closed config tay sai, tuong thich `preferred_provider`, circuit/budget theo dung domain key.
 > **KHONG lam**: WS S3, daily DNSE S10, sua budget/circuit/gate S6, thay doi schema DB, engine/widget.
 
 ## 0. Pham vi & bang chung da tu mo doc
 
-**HEAD dau phien:** worktree `D:\Mujoco Projects\wt\routing-by-strength-0121`, branch `feat/routing-by-strength-0121`, commit `5b10f733d` (claim in-progress).
+**HEAD dau phien:** worktree `D:\Mujoco Projects\wt\routing-by-strength-0121`, branch `feat/routing-by-strength-0121`, commit `5b10f733d` (claim in-progress). Plan commit truoc revision: `42587e77a`.
 
 | # | Claim | File:line da tu doc | Ket qua |
 |---|---|---|---|
 | 1 | Intraday source candidates + fallback | `packages/core/backend/src/market_data/vnbroker_adapter.py:199-210` | `_build_intraday_source_candidates(preferred)` currently `[preferred] + VCI/KBS/DNSE/SSI` |
 | 2 | Intraday realtime entrypoint | `vnbroker_adapter.py:320-394` | circuit domain `realtime`, budget domain `intraday`, metrics `intraday` |
-| 3 | Realtime price entrypoint | `vnbroker_adapter.py:712-772` | circuit `realtime_price`, budget `realtime_price`, metrics `realtime_price` |
-| 4 | Price board entrypoint | `vnbroker_adapter.py:796-942` | circuit `price_board`, budget `price_board`, metrics `price_board` |
-| 5 | Daily history entrypoint | `vnbroker_adapter.py:975-1116` | circuit `daily`, budget `daily`, metrics `daily`; DNSE hard-disabled |
-| 6 | Listing entrypoint | `vnbroker_adapter.py:1118-1161` | resolves realtime source, no circuit/budget currently |
-| 7 | Company info entrypoint | `vnbroker_adapter.py:1637-1759` | source default `KBS`; no chain currently |
-| 8 | Company financials entrypoint | `vnbroker_adapter.py:1760-1864` | source default `KBS`; no chain currently |
-| 9 | Corporate actions ingest | `packages/core/backend/src/market_data/corporate_actions/ingest.py:152-225` | VCI only, `VCICompany` |
-| 10 | DNSE sub-bucket mapping | `packages/core/backend/src/market_data/provider_budget.py:37-53` | `company/financials/meta`, `daily/ohlc`, `intraday/trades` |
-| 11 | Budget acquire | `provider_budget.py:338-401` | `_bucket_name(provider, domain)`; non-DNSE bucket = provider |
-| 12 | Circuit state key | `packages/core/backend/src/market_data/vnbroker_provider_health.py:194-200` | `{prefix}:circuit:{provider}:{domain}` |
-| 13 | acquire_probe/is_circuit_open | `vnbroker_provider_health.py:1068-1179` | domain-aware, no transition in `is_circuit_open` |
-| 14 | SOC config schema | `packages/core/backend/src/service_ops/domain_configs/vnbroker.py:158-275` | `preferred_provider`, `fallback_providers`, per-provider config |
-| 15 | Provider catalog | `packages/core/backend/src/service_ops/provider_catalog.py:8-36` | `vci`, `kbs`, `dnse`, `ssi` |
-| 16 | Provider metrics domains | `packages/core/backend/src/market_data/provider_metrics.py:19-23` | `daily,intraday,...,company,financials` |
-| 17 | Strategy routing table | `docs/evidence/intraday-dnse-rt-1217/DNSE_PRIMARY_STRATEGY_PLAN.md:160-176,225` | S4 dependency S1/S2; 7 business domains |
+| 3 | Intraday tape history entrypoint | `vnbroker_adapter.py:1433-1555` | DNSE-only system credential, nuot exception, returns [] |
+| 4 | Realtime price entrypoint | `vnbroker_adapter.py:712-772` | circuit `realtime_price`, budget `realtime_price`, metrics `realtime_price` |
+| 5 | Price board entrypoint | `vnbroker_adapter.py:796-942` | circuit `price_board`, budget `price_board`, metrics `price_board` |
+| 6 | Daily history entrypoint | `vnbroker_adapter.py:975-1116` | circuit `daily`, budget `daily`, metrics `daily`; DNSE hard-disabled; rate-limit raise at `:1106-1108` |
+| 7 | Listing entrypoint | `vnbroker_adapter.py:1118-1161` | `_resolve_realtime_source`, no circuit/budget currently |
+| 8 | Symbol group members | `vnbroker_adapter.py:1169-1208` | `_resolve_realtime_source`, custom group path |
+| 9 | Company info entrypoint | `vnbroker_adapter.py:1637-1759` | source default `KBS`; view hardcode `stock_mgmt_native_views.py:1918` |
+| 10 | Company financials entrypoint | `vnbroker_adapter.py:1760-1864` | source default `KBS`; `get_company_financials_response` hardcode `:1984` |
+| 11 | Corporate actions ingest | `packages/core/backend/src/market_data/corporate_actions/ingest.py:152-225` | VCI only, `VCICompany` |
+| 12 | DNSE sub-bucket mapping | `packages/core/backend/src/market_data/provider_budget.py:37-53` | `company/financials/meta`, `daily/ohlc`, `intraday/trades` |
+| 13 | Budget acquire | `provider_budget.py:338-401` | `_bucket_name(provider, domain)`; non-DNSE bucket = provider |
+| 14 | Circuit state key | `packages/core/backend/src/market_data/vnbroker_provider_health.py:194-200` | `{prefix}:circuit:{provider}:{domain}` |
+| 15 | acquire_probe/is_circuit_open | `vnbroker_provider_health.py:1068-1179` | domain-aware, no transition in `is_circuit_open` |
+| 16 | SOC config schema | `packages/core/backend/src/service_ops/domain_configs/vnbroker.py:158-275` | `preferred_provider`, `fallback_providers`, per-provider config |
+| 17 | Provider catalog | `packages/core/backend/src/service_ops/provider_catalog.py:8-36` | `vci`, `kbs`, `dnse`, `ssi` |
+| 18 | Provider metrics domains | `packages/core/backend/src/market_data/provider_metrics.py:19-23` | `daily,intraday,...,company,financials`; missing `corporate_actions`,`listing` |
+| 19 | Credential SSOT | `packages/core/backend/src/identity_access/broker_credentials.py:12-94` | `_VALID_PURPOSES=('realtime','backfill')`; listing not supported yet |
+| 20 | DNSE listing endpoint | `D:\Mujoco Projects\vnbroker\vnbroker\connector\dnse\client.py:704-735`, `explorer/dnse/listing.py` | `get_instruments` real; `DNSEListing` accepts api_key/api_secret |
+| 21 | Strategy routing table | `docs/evidence/intraday-dnse-rt-1217/DNSE_PRIMARY_STRATEGY_PLAN.md:160-176,225` | S4 dependency S1/S2; 8 routing domains after tape-history split |
 
 **SCOPE (file se cham trong B6):**
 - `packages/core/backend/src/market_data/provider_routing.py` (moi) — SSOT bang + helper.
-- `packages/core/backend/src/market_data/vnbroker_adapter.py` — wire chain vao 6 entrypoint hien co.
+- `packages/core/backend/src/market_data/vnbroker_adapter.py` — wire chain vao entrypoint hien co.
 - `packages/core/backend/src/market_data/corporate_actions/ingest.py` — guard VCI-only + circuit domain.
-- `packages/core/backend/src/market_data/provider_metrics.py` — them domain `corporate_actions`, `listing` (additive) neu can.
-- Tests moi/cap nhat trong `packages/core/backend/src/market_data/tests/` va `data_ingest/tests/`.
+- `packages/core/backend/src/market_data/provider_metrics.py` — them domain `corporate_actions`, `listing` (additive).
+- `packages/core/backend/src/identity_access/broker_credentials.py` — them purpose `listing` (S4 scope, ops bat allowed_purposes khi deploy).
+- Tests moi/cap nhat trong `packages/core/backend/src/market_data/tests/`, `data_ingest/tests/`, `service_ops/tests/`.
 
 **Shared-file DENY LIST:** khong sua `AGENTS.md`, `AUDIT_LEDGER.md`, `plans/**`, budget, `package.json`, beat schedule trong `settings.py` (chi doc). Neu can ghi ledger, di qua `npm run ledger:pending/flush`.
 
@@ -43,8 +48,9 @@
 
 ## 1. Muc tieu + AC
 
-- **AC1 (SSOT 7 domain):** Given `DOMAIN_PROVIDER_ROUTING` duoc import, When doc 7 key, Then dung thu tu:
+- **AC1 (SSOT 8 domain):** Given `DOMAIN_PROVIDER_ROUTING` duoc import, When doc 8 key, Then dung thu tu:
   - `intraday = ['DNSE','VCI','KBS']`
+  - `intraday_tape_history = ['DNSE']`
   - `daily = ['VCI','KBS']`
   - `price_board = ['VCI','KBS']`
   - `company = ['KBS','VCI']`
@@ -55,11 +61,14 @@
 - **AC2 (wire entrypoint):** Given mock provider dau fail hoac circuit-open, When goi entrypoint, Then provider ke tiep duoc goi; dem call tung provider; provider ngoai bang khong bao gio duoc goi.
 - **AC3 (DNSE cam domain):** Given domain `company`, `financials`, `daily`, When config tay/preferred/source dat DNSE dau hoac trong fallback, Then DNSE khong duoc goi; provider hop le dau bang chay; test am tinh DNSE call count = 0 + duong tinh provider hop le call count > 0.
 - **AC4 (corporate_actions VCI only):** Given VCI fail, When sync corporate actions, Then dung sach, khong goi KBS/DNSE; tra rong/loi da classify.
-- **AC5 (listing order):** Given VCI/KBS fail, When fetch listing, Then thu tu VCI -> KBS -> DNSE; seed fallback chi source cuoi cung trong chain.
-- **AC6 (domain isolation):** Given provider bi circuit-open o domain A, When goi domain B, Then B khong bi chan; budget key theo domain dung (`budget:{provider}:{domain}` / circuit `{prefix}:circuit:{provider}:{domain}`).
-- **AC7 (regression):** Given baseline pin commit `5b10f733d`, When chay regression matrix, Then khong do moi (pre-existing fail phai ghi ten + ly do).
+- **AC5 (listing order):** Given VCI/KBS fail, When fetch listing, Then thu tu VCI -> KBS -> DNSE; DNSE leg dung `resolve_dnse_credentials('listing')` + `get_instruments`; neu credential DNSE thieu, skip DNSE leg + log, khong fail toan chain.
+- **AC6 (domain isolation):** Given provider bi circuit-open o domain A, When goi domain B, Then B khong bi chan; budget/circuit key theo domain dung.
+- **AC7 (regression):** Given baseline pin commit `5b10f733d` (code-identical parent cua plan commit), When chay regression matrix, Then khong do moi (pre-existing fail phai ghi ten + ly do).
 - **AC8 (post-deploy):** Verify routing tren staging bang metrics theo provider/domain sau deploy; neu chua deploy ghi `CHUA CHAY` (khong suy dien PASS).
 - **AC9 (config tay sai):** Given SOC/config tay dat DNSE o domain cam hoac provider la/unknown, When resolve chain, Then fail-closed ve provider hop le dau bang + log `PROVIDER_ROUTING_CONFIG_IGNORED` hoac `PROVIDER_ROUTING_DNSE_FORBIDDEN` / `PROVIDER_ROUTING_UNSUPPORTED`; test.
+- **AC10 (flag kill-switch):** Given `PROVIDER_ROUTING_V2_ENABLED=false`, When resolve chain, Then hanh vi legacy `preferred_provider` (production default on, TESTING default false tru env explicit true); test v2 explicit bat flag de tranh false-green TESTING.
+- **AC11 (KBS-first company latency):** Given KBS timeout 30s x retry, When company endpoint cham KBS, Then circuit `KBS:company` mo sau threshold roi roi VCI; do p95 company endpoint sau deploy hoac ghi `CHUA CHAY`.
+- **AC12 (DNSE listing credential):** Given ops them `listing` vao allowed_purposes khi deploy, When fetch listing DNSE leg, Then credential resolve thanh cong; neu chua cau hinh, skip DNSE leg + log `DNSE_LISTING_CREDENTIAL_UNAVAILABLE`, khong crash.
 
 ## 2. Kien truc & API contract
 
@@ -77,6 +86,7 @@ API de xuat (planning, coder implement toi thieu):
 ```python
 DOMAIN_PROVIDER_ROUTING: dict[str, tuple[str, ...]] = {
     'intraday': ('DNSE', 'VCI', 'KBS'),
+    'intraday_tape_history': ('DNSE',),
     'daily': ('VCI', 'KBS'),
     'price_board': ('VCI', 'KBS'),
     'company': ('KBS', 'VCI'),
@@ -95,29 +105,51 @@ Quy tac sanitize (fail-closed):
 - DNSE bi loai khoi `daily`, `company`, `financials` ke ca khi config tay dat DNSE; log `PROVIDER_ROUTING_DNSE_FORBIDDEN`.
 - provider khong thuoc `_SUPPORTED_PROVIDER_SOURCES` hoac khong available (SSI thieu key) bi loai; log `PROVIDER_ROUTING_UNAVAILABLE`.
 - Neu sau sanitize rong => tra `[chain[0]]` (provider hop le dau bang) + log `PROVIDER_ROUTING_FAIL_CLOSED`.
-- `corporate_actions` luon `[VCI]` (khong fallback).
-- `listing` luon ket thuc bang DNSE neu VCI/KBS fail.
+- `intraday_tape_history` va `corporate_actions` luon single-provider, khong fallback.
+- `listing` luon ket thuc bang DNSE neu VCI/KBS fail va credential DNSE san sang.
 
-### 2.2 Mapping entrypoint -> domain key -> circuit/budget/metrics
+### 2.2 Ma tran fallthrough / stop theo lop loi x domain
 
-| Entrypoint | Routing domain | Circuit domain | Budget domain | Metrics domain | Ghi chu |
-|---|---|---|---|---|---|
-| `_fetch_intraday_frame` (REST tape realtime) | `intraday` | `realtime` | `intraday` | `intraday` | DNSE->VCI->KBS |
-| `fetch_intraday_tape_history` (backfill) | `intraday` | `intraday_history` | `intraday_tape_history` | `intraday_tape_history` | DNSE primary, fail-closed neu thieu cred |
-| `fetch_daily_history` | `daily` | `daily` | `daily` | `daily` | VCI->KBS, DNSE cam |
-| `fetch_price_board_snapshots_batch` | `price_board` | `price_board` | `price_board` | `price_board` | VCI->KBS |
-| `fetch_price_board_snapshot` | `price_board` | `price_board` | `price_board` | `price_board` | wrapper |
-| `fetch_realtime_price` | `price_board` | `realtime_price` | `realtime_price` | `realtime_price` | live price snapshot, VCI->KBS |
-| `fetch_company_info` | `company` | `company` | `company` | `company` | KBS->VCI, DNSE cam |
-| `fetch_company_financials` / `get_company_financials_response` | `financials` | `financials` | `financials` | `financials` | KBS->VCI, DNSE cam |
-| `market_data.corporate_actions.ingest.fetch_corporate_actions` | `corporate_actions` | `corporate_actions` | `corporate_actions` | `corporate_actions` (additive) | VCI only |
-| `fetch_listing_symbols` / `fetch_symbol_group_members` | `listing` | `listing` | `listing` | `listing` (additive) | VCI/KBS->DNSE |
+| Outcome / lop loi | Multi-provider domain (`intraday`, `daily`, `price_board`, `company`, `financials`, `listing`) | Single-provider domain (`intraday_tape_history`, `corporate_actions`) |
+|---|---|---|
+| `circuit_open` | skip, thu provider ke tiep | stop, tra rong/None |
+| `budget_denied` | skip, thu provider ke tiep | stop, tra rong/None |
+| `empty` | thu provider ke tiep (empty khong mo circuit) | stop, tra rong/None |
+| `timeout` | thu provider ke tiep | stop, tra rong/None |
+| `transport` | thu provider ke tiep | stop, tra rong/None |
+| `auth` (401/non-quota) | thu provider ke tiep (auth provider-specific) | stop, tra rong/None |
+| `quota_exhausted` (403 + marker) | thu provider ke tiep | stop, tra rong/None |
+| `rate_limited` | `daily`: raise `VnbrokerRateLimitError`, stop; domain khac: thu provider ke tiep | stop, tra rong/None |
 
-Ghi chu domain isolation: routing domain co the gop nhieu circuit domain (vd `intraday` gop `realtime` + `intraday_history`), nhung circuit/budget van theo domain da dung o S2; provider bi circuit-open o `realtime` khong chan `daily`/`company`. AC6 kiem theo circuit domain hien huu.
+Ly do:
+- Giu semantics hien tai da kiem chung: daily rate-limit raise dung (`vnbroker_adapter.py:1106-1108`); empty continue o intraday/price_board.
+- Empty khong bao gio mo circuit (S2).
+- Auth fail o provider dau roi provider ke tiep vi credential/provider-specific; circuit van ghi auth.
+- Single-provider domain khong fallback de tranh goi provider ngoai bang.
 
-### 2.3 Tuong thich `preferred_provider` / runtime config
+### 2.3 Mapping entrypoint -> domain key -> circuit/budget/metrics
 
-**Quyet dinh:** **bang thang**, config chi advisory.
+| Entrypoint | Routing domain | Circuit domain | Budget domain / sub-bucket | Metrics domain |
+|---|---|---|---|---|
+| `_fetch_intraday_frame` (REST tape realtime) | `intraday` | `realtime` | `intraday` / `dnse:trades` | `intraday` |
+| `fetch_intraday_tape_history` (backfill) | `intraday_tape_history` | `intraday_history` | `intraday_tape_history` / `dnse` (default, no new sub-bucket) | `intraday_tape_history` |
+| `fetch_daily_history` | `daily` | `daily` | `daily` / `dnse:ohlc` (DNSE khong dung) | `daily` |
+| `fetch_price_board_snapshots_batch` | `price_board` | `price_board` | `price_board` / provider | `price_board` |
+| `fetch_price_board_snapshot` | `price_board` | `price_board` | `price_board` / provider | `price_board` |
+| `fetch_realtime_price` | `price_board` | `realtime_price` | `realtime_price` / provider | `realtime_price` |
+| `fetch_company_info` | `company` | `company` | `company` / `dnse:meta` (DNSE khong dung) | `company` |
+| `fetch_company_financials` / `get_company_financials_response` | `financials` | `financials` | `financials` / `dnse:meta` (DNSE khong dung) | `financials` |
+| `market_data.corporate_actions.ingest.fetch_corporate_actions` | `corporate_actions` | `corporate_actions` | `corporate_actions` / provider | `corporate_actions` (additive) |
+| `fetch_listing_symbols` / `fetch_symbol_group_members` | `listing` | `listing` | `listing` / `dnse` (default) | `listing` (additive) |
+
+Ghi chu:
+- Routing domain co the gop nhieu circuit domain (vd `intraday` gop `realtime`), nhung circuit/budget van theo domain da dung o S2.
+- Provider bi circuit-open o `realtime` khong chan `daily`/`company`.
+- `provider_metrics.DOMAINS` can them `corporate_actions` va `listing` (additive, khong doi schema).
+
+### 2.4 Tuong thich `preferred_provider` / runtime config
+
+**Quyet dinh:** **bang thang**, `preferred_provider` la **FILTER**, khong reorder.
 
 Hien trang:
 - `VnbrokerRuntimeConfig.data_source` (DB) va SOC `preferred_provider` dang drive `_normalize_supported_source` (`vnbroker_adapter.py:446-485`).
@@ -126,27 +158,64 @@ Hien trang:
 Migration path S4:
 1. Giu field cu de khong pha console/operator; khong xoa schema.
 2. `_normalize_supported_source` va cac candidate builder chuyen sang goi `get_provider_chain(domain, preferred=..., soc_config=...)`.
-3. `preferred_provider` neu hop le trong chain cua domain => chi co the giu provider do neu no da nam trong chain; **khong** duoc day DNSE len dau domain cam. Neu `preferred_provider` khong nam trong chain => bo qua + log `PROVIDER_ROUTING_CONFIG_IGNORED`.
+3. `preferred_provider` neu hop le trong chain cua domain => giu; neu khong nam trong chain => bo qua + log `PROVIDER_ROUTING_CONFIG_IGNORED`.
 4. SOC `fallback_providers` duoc loc theo chain; provider ngoai chain bi loai + log.
 5. Env kill-switch `PROVIDER_ROUTING_V2_ENABLED`:
    - production default `true`
    - TESTING default `false` tru khi env set tuong minh `true` (pattern S1/S2)
    - `false` => giu behavior cu (`_normalize_supported_source` legacy) de rollback that.
 
-### 2.4 KBS IP-block tu VPS
+Blast radius: SOC config khong con kha nang doi thu tu chain; chi co the thu hep provider. Cac view hardcode KBS va command pin VCI se duoc sanitize (§3).
+
+### 2.5 KBS-first company/financials
+
+KBS-first duoc giu theo capability coverage. Hanh vi:
+- KBS timeout mac dinh 30s x retry (SOC `max_retries`), worst-case co the cham.
+- Circuit `KBS:company` / `KBS:financials` mo sau threshold (default 5), sau do roi VCI.
+- Truoc khi circuit mo, KBS fail cham co the lam cham endpoint company/financials.
+- AC11 do p95 company endpoint sau deploy hoac ghi `CHUA CHAY`.
+
+Mau thuan §2.4 (KBS IP-block tu VPS) duoc giai quyet: KBS van trong chain theo the manh, nhung circuit S2 se mo sau failure; khong loai KBS khoi chain.
+
+### 2.6 KBS IP-block tu VPS
 
 Routing khong loai KBS khoi chain du KBS bi IP-block tu VPS. KBS van dung cuoi chain theo the manh; circuit S2 se mo sau failure va cooldown/backoff. Khong special-case KBS trong S4. Hanh vi ky vong:
 - KBS call fail => circuit domain tuong ung mo => cac call sau skip KBS trong cooldown => roi ve DNSE (listing) hoac empty (company/financials neu KBS primary fail va VCI fallback).
 - Khi KBS phuc hoi, circuit half-open probe duy nhat (S2) dong lai.
 
-### 2.5 Corporate actions / listing wiring
+### 2.7 Corporate actions / listing wiring
 
 - `corporate_actions`: chain chi `VCI`; neu VCI fail => return `[]` + record failure domain `corporate_actions`; khong fallback KBS/DNSE. `DNSE_NOTE` hien tai da neu DNSE khong dung lam nguon thi truong.
-- `listing`: chain `VCI -> KBS -> DNSE`; neu VCI/KBS fail thi DNSE; seed rows source = provider cuoi cung thanh cong. Neu tat ca fail => seed rows source = `VCI` (hanh vi hien tai `_build_listing_seed_rows(normalized_source)` voi source cuoi cung; neu chain rong thi `VCI`).
+- `listing`: chain `VCI -> KBS -> DNSE`; DNSE leg dung `resolve_dnse_credentials('listing')` + `DNSEListing.all_symbols/symbols_by_exchange`; neu credential DNSE thieu, skip DNSE leg + log `DNSE_LISTING_CREDENTIAL_UNAVAILABLE`, khong fail toan chain. Ops them `listing` vao allowed_purposes khi deploy.
 
-## 3. Wiring entrypoint (thay doi du kien)
+## 3. Wiring entrypoint + explicit-source sanitizer
 
-### 3.1 Intraday realtime
+### 3.1 Explicit-source sanitizer
+
+Moi source truyen tay deu qua sanitizer cua bang. Call site hien co:
+1. `vnbroker_adapter.py:199-210` `_build_intraday_source_candidates` (`_normalize_supported_source(preferred, fallback_to_config=False)`)
+2. `vnbroker_adapter.py:446` `_normalize_supported_source` (definition)
+3. `vnbroker_adapter.py:488-502` `_resolve_realtime_source`
+4. `vnbroker_adapter.py:505-535` `_resolve_daily_history_source`
+5. `vnbroker_adapter.py:721` `fetch_realtime_price` (`_resolve_realtime_source`)
+6. `vnbroker_adapter.py:832` `fetch_price_board_snapshots_batch` (`_resolve_realtime_source`)
+7. `vnbroker_adapter.py:951` `fetch_price_board_snapshot` (`_resolve_realtime_source`)
+8. `vnbroker_adapter.py:988` `fetch_daily_history` (`_resolve_daily_history_source`)
+9. `vnbroker_adapter.py:1124` `fetch_listing_symbols` (`_resolve_realtime_source`)
+10. `vnbroker_adapter.py:1170` `fetch_symbol_group_members` (`_resolve_realtime_source`)
+11. `vnbroker_adapter.py:2150` global symbol planner (`_resolve_realtime_source(prov)`)
+
+Entrypoint bypass hien co:
+- `vnbroker_adapter.py:324-325` `_fetch_intraday_frame` doc `get_active_config().data_source` truc tiep.
+- `vnbroker_adapter.py:1637` `fetch_company_info(symbol, source='KBS')`.
+- `vnbroker_adapter.py:1760` `fetch_company_financials(symbol, source='KBS')`.
+- `vnbroker_adapter.py:1984` `get_company_financials_response` hardcode `source='KBS'`.
+- `stock_mgmt_native_views.py:1918` hardcode `source='KBS'`.
+- view/command pin VCI trong tests/views (khong nam trong repo runtime; neu co, cung sanitize).
+
+S4: tat ca cac diem tren goi `get_provider_chain(domain, preferred=source, soc_config=...)`; source khong nam trong chain => fail-closed ve provider hop le dau bang + log.
+
+### 3.2 Intraday realtime
 File: `vnbroker_adapter.py:320-394`
 - Thay `_build_intraday_source_candidates(preferred_source)` bang `get_provider_chain('intraday', preferred=preferred_source, soc_config=get_soc_vnbroker_config())`.
 - Circuit check hien co `is_circuit_open(source, domain='realtime')` giu nguyen.
@@ -154,62 +223,77 @@ File: `vnbroker_adapter.py:320-394`
 - Metrics `record_provider_call(source, 'intraday', ...)` giu nguyen.
 - DNSE handling hien tai (env disable, credential missing) giu nguyen; DNSE chi duoc goi neu chain chua DNSE.
 
-### 3.2 Daily history
+### 3.3 Intraday tape history
+File: `vnbroker_adapter.py:1433-1555`
+- Domain rieng `intraday_tape_history`, chain `[DNSE]`.
+- Khong fallback VCI/KBS.
+- Credential DNSE system (`resolve_dnse_credentials('realtime')` hien tai hoac purpose moi `intraday_tape_history` neu ops them).
+- Empty/exception tra `[]`, record failure domain `intraday_history`.
+
+### 3.4 Daily history
 File: `vnbroker_adapter.py:975-1116`
-- Primary source resolve qua `get_provider_chain('daily', ...)` thay vi `_resolve_daily_history_source`.
+- Primary source resolve qua `get_provider_chain('daily', ...)`.
 - Fallback chain dung chain bang da sanitize; SOC `fallback_providers` chi loc theo chain.
-- DNSE hard-disable hien tai (`_resolve_daily_history_source` tra `''` khi DNSE) duoc thay bang sanitizer: DNSE khong co trong chain => khong the resolve; neu config tay DNSE => fail-closed VCI + log.
+- DNSE hard-disable hien tai duoc thay bang sanitizer: DNSE khong co trong chain.
+- Rate-limit raise dung (`vnbroker_adapter.py:1106-1108`).
 - Budget/circuit domain `daily` giu nguyen.
 
-### 3.3 Price board
+### 3.5 Price board
 File: `vnbroker_adapter.py:796-942`, `946-972`
 - `primary` resolve qua `get_provider_chain('price_board', preferred=source, ...)`.
 - Fallback chi KBS.
 - `_resolve_realtime_source` legacy cho price board duoc thay bang chain `price_board`.
 - Budget/circuit domain `price_board` giu nguyen.
 
-### 3.4 Realtime price
+### 3.6 Realtime price
 File: `vnbroker_adapter.py:712-772`
-- Source resolve qua `get_provider_chain('price_board', preferred=source, ...)` (live price snapshot, VCI->KBS).
+- Source resolve qua `get_provider_chain('price_board', preferred=source, ...)`.
 - Circuit domain `realtime_price`, budget `realtime_price` giu nguyen.
-- Khong goi DNSE o duong nay (hien tai da override VCI/KBS).
+- Khong goi DNSE o duong nay.
 
-### 3.5 Company info
-File: `vnbroker_adapter.py:1637-1759`
-- Thay `source: str = 'KBS'` default bang chain `company` (`KBS -> VCI`).
-- Them circuit check `is_circuit_open(source, domain='company')` va record outcome theo S2 pattern (success/failure/empty) neu chua co.
+### 3.7 Company info
+File: `vnbroker_adapter.py:1637-1759`; view `stock_mgmt_native_views.py:1918`
+- Chain `company` (`KBS -> VCI`).
+- Them circuit check `is_circuit_open(source, domain='company')` va record outcome theo S2 pattern.
 - DNSE bi loai; neu caller truyen `source='DNSE'`, fail-closed KBS + log.
+- KBS-first latency theo AC11.
 
-### 3.6 Company financials
-File: `vnbroker_adapter.py:1760-1864`, `1961+`
+### 3.8 Company financials
+File: `vnbroker_adapter.py:1760-1864`, `1961+`, `1984`
 - Chain `financials` (`KBS -> VCI`).
 - Circuit domain `financials`, budget `financials`.
-- DNSE bi loai.
+- Hardcode `source='KBS'` duoc sanitize.
 
-### 3.7 Corporate actions
+### 3.9 Corporate actions
 File: `market_data/corporate_actions/ingest.py:152-225`
 - Giu VCI only; them guard: neu provider param/env yeu cau KBS/DNSE => fail-closed VCI + log `CORPORATE_ACTIONS_PROVIDER_FORCED_VCI`.
 - Circuit domain `corporate_actions` (additive) neu wire; neu khong wire circuit hien tai thi ghi `CHUA WIRE` trong plan va test chi provider order.
 - Khong fallback.
 
-### 3.8 Listing
-File: `vnbroker_adapter.py:1118-1161`, `1169+`
+### 3.10 Listing
+File: `vnbroker_adapter.py:1118-1161`, `1169-1208`
 - Chain `listing` (`VCI -> KBS -> DNSE`).
+- DNSE leg dung `resolve_dnse_credentials('listing')` + `DNSEListing.all_symbols/symbols_by_exchange`.
 - Neu provider dau fail, thu ke tiep; seed rows source = provider thanh cong cuoi.
-- Neu tat ca fail => seed rows source = `VCI` (hien tai).
+- Neu credential DNSE thieu, skip DNSE leg + log `DNSE_LISTING_CREDENTIAL_UNAVAILABLE`.
+- Neu tat ca fail => seed rows source = `VCI`.
 
 ## 4. Test plan & regression
 
 ### 4.1 Unit/contract
-1. `test_domain_provider_routing_has_seven_domains_and_exact_order` (AC1).
+1. `test_domain_provider_routing_has_eight_domains_and_exact_order` (AC1).
 2. `test_get_provider_chain_filters_unknown_and_unavailable` (AC9).
 3. `test_dnse_forbidden_in_daily_company_financials` (AC3).
-4. `test_corporate_actions_chain_only_vci` (AC4).
-5. `test_listing_chain_order_vci_kbs_dnse` (AC5).
-6. `test_entrypoint_respects_chain_order` cho 6 entrypoint (AC2) — mock provider dau raise/circuit-open => assert provider ke duoc goi, call count.
-7. `test_domain_isolation_circuit` (AC6) — circuit-open `realtime` khong chan `daily`.
-8. `test_config_wrong_dnse_fail_closed_and_log` (AC9).
-9. `test_preferred_provider_legacy_compat` — preferred hop le giu; preferred DNSE o domain cam bi loai.
+4. `test_intraday_tape_history_single_dnse` (AC1).
+5. `test_corporate_actions_chain_only_vci` (AC4).
+6. `test_listing_chain_order_vci_kbs_dnse` (AC5).
+7. `test_entrypoint_respects_chain_order` cho 6 entrypoint (AC2) — mock provider dau raise/circuit-open => assert provider ke duoc goi, call count.
+8. `test_domain_isolation_circuit` (AC6).
+9. `test_config_wrong_dnse_fail_closed_and_log` (AC9).
+10. `test_preferred_provider_legacy_compat` — preferred hop le giu; preferred DNSE o domain cam bi loai.
+11. `test_fallthrough_matrix_by_error_class` (§2.2).
+12. `test_flag_kill_switch_legacy_path` (AC10).
+13. `test_explicit_source_sanitizer` cho view hardcode KBS va `get_company_financials_response`.
 
 ### 4.2 Regression matrix (VPS/baseline `5b10f733d`)
 - `market_data/tests/test_circuit_v2.py`
@@ -221,6 +305,9 @@ File: `vnbroker_adapter.py:1118-1161`, `1169+`
 - `market_data/tests/test_corporate_action_ingest.py`
 - `market_data/tests/test_corporate_action_sync_task.py`
 - `data_ingest/tests/test_tasks.py`
+- `service_ops/tests/test_soc_tasks.py`
+- `service_ops/tests/test_vnbroker_console.py`
+- `service_ops/tests/test_vnbroker_batch_symbol_filter.py`
 - `service_ops/tests/test_soc_api_domain.py`
 - `service_ops/tests/test_soc_api_integration.py`
 
@@ -232,14 +319,15 @@ Neu chua deploy: ghi `CHUA CHAY`, khong suy dien PASS. Neu deploy:
 2. Code presence: `docker exec vninvest-core-api python -c "import market_data.provider_routing as m; print(m.DOMAIN_PROVIDER_ROUTING)"`.
 3. Redis metrics theo key:
    - `core:1:metrics:provider:{provider}:{domain}:{outcome}:1h`
-   - domain ∈ `{intraday,daily,price_board,company,financials,corporate_actions,listing}`
+   - domain ∈ `{intraday,intraday_tape_history,daily,price_board,company,financials,corporate_actions,listing}`
    - provider ∈ `{VCI,KBS,DNSE,SSI}`
 4. Circuit keys:
    - `core:1:circuit:{provider}:{domain}`
    - domain isolation: provider open o `company` khong lam open o `daily`.
 5. Log kiem:
-   - grep `PROVIDER_ROUTING_DNSE_FORBIDDEN`, `PROVIDER_ROUTING_CONFIG_IGNORED`, `PROVIDER_ROUTING_FAIL_CLOSED` trong backend log (khong chua secret).
+   - grep `PROVIDER_ROUTING_DNSE_FORBIDDEN`, `PROVIDER_ROUTING_CONFIG_IGNORED`, `PROVIDER_ROUTING_FAIL_CLOSED`, `DNSE_LISTING_CREDENTIAL_UNAVAILABLE` trong backend log (khong chua secret).
 6. Neu KBS bi IP-block tu VPS, ky vong circuit KBS mo o domain tuong ung va fallback chain chay.
+7. Company endpoint p95 (AC11) hoac `CHUA CHAY`.
 
 ## 5. Lenh VPS / Runbook
 
@@ -300,22 +388,21 @@ Toi da 3 vong audit B3/B8 cho loi plan/code. Loi ngoai canh (rate-limit/model un
 - Muc giam % sau deploy (can cua so do >=1 phien).
 - Whether KBS IP-block tu VPS da mo circuit o domain nao (can deploy verify).
 - Corporate actions circuit domain moi (`corporate_actions`) chua co test integration Redis; co the map sang `company` neu auditor yeu cau toi gian.
-- Listing circuit/budget hien chua wire; S4 co the wire hoac de `default` tuy auditor.
+- Listing DNSE leg can ops them `listing` vao allowed_purposes va endpoint parity.
+- Company endpoint p95 voi KBS-first.
 
 ## 11. Phan bien B3 (anh xa objection -> muc plan)
 
-| Objection du kien | Muc plan da dong |
+| Objection | Muc plan da dong |
 |---|---|
-| Placement bang sai (SOC vs constant) | §2.1 quyet dinh constant + ly do |
-| DNSE lot domain cam qua config | §2.1 sanitize + AC3/AC9 |
-| corporate_actions fallback KBS/DNSE | §2.5 + AC4 |
-| listing order sai | §2.5 + AC5 |
-| domain isolation fail | §2.2 mapping + AC6 |
-| config tay sai khong fail-closed | §2.1 + AC9 |
-| preferred_provider bi bo hoan toan | §2.3 migration path |
-| KBS IP-block bi loai khoi chain | §2.4 |
-| post-deploy khong verify | §4.3 + AC8 |
-| regression khong pin baseline | §4.2 pin `5b10f733d` |
+| iceman O1: tape-history gop intraday | §1 AC1, §2.1, §3.3 |
+| iceman O2: ma tran fallthrough/stop | §2.2 |
+| iceman O3 + subq-oc O1: explicit-source sanitizer | §3.1, AC9 |
+| iceman O4 + subq-oc O5: asserted key names | §2.3, §4.1 |
+| subq-oc O3: DNSE listing credential/endpoint | §2.7, §3.10, AC5/AC12 |
+| subq-oc O4: KBS-first latency | §2.5, AC11 |
+| subq-oc O2/O6 + iceman O5: flag kill-switch + matrix | §2.4, AC10, §4.2 |
+| Minor: citation/runbook/sub-bucket/domain count | §0, §5, §2.3 |
 
 ## 12. GBrain writeback
 
