@@ -3,13 +3,15 @@
   "agent": "routing-by-strength-0121",
   "branch": "feat/routing-by-strength-0121",
   "worktrees": {
-    "repo": "D:\\Mujoco Projects\\wt\\routing-by-strength-0121"
+    "repo": "D:/Mujoco Projects/wt/routing-by-strength-0121"
   },
   "files": [
     "packages/core/backend/src/config/**",
     "packages/core/backend/src/data_ingest/**",
     "packages/core/backend/src/market_data/**",
     "packages/core/backend/src/market_serving/**",
+    "packages/core/backend/src/service_ops/**",
+    "packages/core/backend/src/identity_access/**",
     "docs/PLAN_ROUTING_BY_STRENGTH_0121.md",
     "docs/evidence/routing-by-strength-0121/**",
     "docs/CLAIMS.md",
@@ -17,10 +19,9 @@
     "docs/handoffs/**"
   ],
   "denyExemptions": [],
-  "startedAt": "2026-12-18T08:11:45.483Z",
-  "heartbeat": "2026-12-18T08:35:53.863Z",
+  "startedAt": "2026-12-18T08:36:02.551Z",
+  "heartbeat": "2026-12-18T08:36:02.552Z",
   "ttlMinutes": 480,
-  "status": "done",
-  "note": "S4 DNSE-primary: bang DOMAIN_PROVIDER_ROUTING SSOT; intraday DNSE-VCI-KBS, daily VCI-KBS, price_board VCI-KBS, company/financials KBS-VCI (CAM DNSE), corp actions VCI only, listing VCI/KBS-DNSE; wire moi entrypoint qua bang, chan DNSE o domain cam bang test; lessons L-002 L-M02 L-005 L-B01 L-B02 L-V01 L-V04 L-G02 L-M08",
-  "closedAt": "2026-12-18T08:35:53.863Z"
+  "status": "in-progress",
+  "note": "S4 amend scope theo B3: them service_ops (test ghim thu tu) + identity_access (resolver purpose listing cho DNSE listing leg); bang DOMAIN_PROVIDER_ROUTING SSOT, explicit-source qua sanitizer, ma tran fallthrough/stop theo loi"
 }
