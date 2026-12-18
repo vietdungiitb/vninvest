@@ -539,7 +539,7 @@ class DataIngestBackfillTaskTests(TestCase):
             service_run_log_id=service_run_log.id,
         )
 
-        materialize_mock.assert_called_once_with(symbols=['ACB', 'FPT'])
+        materialize_mock.assert_called_once_with(symbols=['ACB', 'FPT'], force_session_override=False)
         service_run_log.refresh_from_db()
         self.assertEqual(result['planned_items'], 3)
         self.assertEqual(result['symbols_count'], 2)
@@ -575,7 +575,7 @@ class DataIngestBackfillTaskTests(TestCase):
 
         result = fetch_and_upsert_price_board.run()
 
-        materialize_mock.assert_called_once_with(symbols=['ACB', 'FPT'])
+        materialize_mock.assert_called_once_with(symbols=['ACB', 'FPT'], force_session_override=False)
         self.assertEqual(result['symbols_count'], 2)
         self.assertEqual(result['status'], 'ok')
 

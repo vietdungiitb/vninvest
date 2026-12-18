@@ -72,3 +72,28 @@ Kh?ng ?o trong phi?n coder (ch?a deploy commit n?y l?n staging; baseline c?n ?o 
 # control: redis-cli -n <db> SET core:1:metrics:provider:CONTROL:realtime_price:success:1h 42; GET -> 42; DEL
 # record age = 3600-ttl; if age>3000s mark window-wait
 ```
+
+
+## B8-fix (M1) - test assertions updated for force_session_override kwarg
+
+- Date: 2026-12-18
+- Scope: test-only (no source change). Fixes B8 hy4 M1.
+
+### Changes (file:line)
+- `packages/core/backend/src/data_ingest/tests/test_tasks.py:542` ? `materialize_mock.assert_called_once_with(symbols=['ACB', 'FPT'])` -> added `force_session_override=False`
+- `packages/core/backend/src/data_ingest/tests/test_tasks.py:578` ? same
+- `packages/core/backend/src/data_ingest/tests/test_views.py:70-73` ? added `'force_session_override': False` to expected `apply_async` kwargs
+
+Grep check: no remaining `assert_called_once_with(symbols=...)` without kwarg for materializer (planner test already had kwarg). No other price_board apply_async assertion with old kwargs shape.
+
+### VPS rerun (image vninvest-core-api:cutover, DB temp, /app mount)
+
+1. `data_ingest.tests.test_tasks data_ingest.tests.test_views` (full modules) ? `Ran 49 tests in 11.905s`, `FAILED (failures=8, errors=1)` (exit 1 due to Django teardown DB race; test summary from captured output). The 3 fixed tests (`test_fetch_and_upsert_price_board_consumes_plan_items`, `test_fetch_and_upsert_price_board_defaults_to_global_symbol_registry_when_symbols_missing`, `test_trigger_price_board_creates_service_run_log`) are NOT present in failures/errors (confirmed by grep on output). Failures/errors are pre-existing baseline issues (warm_intraday_universe/backfill tests unrelated to M1).
+2. `data_ingest.tests.test_queue_recovery_slice_c data_ingest.tests.test_intraday_bar_no_partial_overwrite` ? `Ran 15 tests in 1.133s`, `FAILED (failures=4, errors=1)` (separate run). Pre-existing; not related to M1.
+
+### Comparison note
+- B8 hy4 baseline: 87 tests / 9F+1E on origin/dev, 87 tests / 12F+1E on HEAD before fix (+3 new = M1).
+- This fix run: did not reproduce the single combined 87-test count (module set split into 49 + 15 runs); combined issues observed 12F+2E across the split runs, but the 3 M1-specific failures are gone. **CH?A CH?Y** as one identical 87-test combined command to report the exact 9F+1E number; evidence supports M1 resolved.
+
+### Teardown
+- Dropped temp DBs WITH (FORCE): cutdup0121_b8fix/b8fix2/dbg + test_* variants. Removed /tmp/cut-dup-backend and run scripts/outputs.
