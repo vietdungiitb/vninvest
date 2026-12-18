@@ -1140,6 +1140,9 @@ class ReconcileStaleRunningRunLogsTaskTestCase(TestCase):
 
 
 class VnbrokerAdapterTaskBridgeTestCase(TestCase):
+    # S4: các test dưới pin contract LEGACY (source requested được ưu tiên).
+    # Contract v2 (bảng SSOT thắng) nằm ở market_data.tests.test_provider_routing.
+    @patch.dict('os.environ', {'PROVIDER_ROUTING_V2_ENABLED': 'false'})
     @patch('market_data.vnbroker_adapter.import_module')
     def test_fetch_realtime_price_uses_requested_source_quote_class(self, import_module_mock):
         quote_client = Mock()
@@ -1157,6 +1160,7 @@ class VnbrokerAdapterTaskBridgeTestCase(TestCase):
         self.assertEqual(result['symbol'], 'ACB')
         self.assertEqual(result['source'], 'KBS')
 
+    @patch.dict('os.environ', {'PROVIDER_ROUTING_V2_ENABLED': 'false'})
     @patch('market_data.vnbroker_adapter.fetch_price_board_snapshots_batch')
     def test_fetch_price_board_snapshot_passes_explicit_source(self, fetch_batch_mock):
         fetch_batch_mock.return_value = {
@@ -1178,6 +1182,7 @@ class VnbrokerAdapterTaskBridgeTestCase(TestCase):
         self.assertEqual(result[0]['source'], 'KBS')
         self.assertEqual(result[0]['symbol'], 'ACB')
 
+    @patch.dict('os.environ', {'PROVIDER_ROUTING_V2_ENABLED': 'false'})
     @patch('market_data.vnbroker_adapter._load_listing_adapter_class')
     def test_fetch_listing_symbols_uses_requested_source_listing_adapter(self, load_listing_adapter_class_mock):
         listing_client = Mock()
@@ -1199,6 +1204,7 @@ class VnbrokerAdapterTaskBridgeTestCase(TestCase):
         self.assertEqual(result[0]['company_name'], 'Ngân hàng ACB')
         self.assertEqual(result[0]['source'], 'KBS')
 
+    @patch.dict('os.environ', {'PROVIDER_ROUTING_V2_ENABLED': 'false'})
     @patch('market_data.vnbroker_adapter._load_listing_adapter_class')
     def test_fetch_symbol_group_members_uses_requested_source_group(self, load_listing_adapter_class_mock):
         listing_client = Mock()
@@ -1212,6 +1218,7 @@ class VnbrokerAdapterTaskBridgeTestCase(TestCase):
         listing_client.symbols_by_group.assert_called_once_with(group='VN30')
         self.assertEqual(result, ['ACB', 'BID'])
 
+    @patch.dict('os.environ', {'PROVIDER_ROUTING_V2_ENABLED': 'false'})
     @patch('market_data.vnbroker_adapter.import_module')
     def test_fetch_daily_history_uses_requested_source_quote_class(self, import_module_mock):
         quote_client = Mock()

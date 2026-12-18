@@ -9,7 +9,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-_VALID_PURPOSES = ('realtime', 'backfill')
+_VALID_PURPOSES = ('realtime', 'backfill', 'listing')
 _warned_purpose_not_allowed: set[str] = set()
 
 

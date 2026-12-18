@@ -8,6 +8,7 @@ from market_data.vnbroker_adapter import fetch_daily_history
 
 
 class VnbrokerDailyHistoryGuardTests(TestCase):
+    @patch.dict('os.environ', {'PROVIDER_ROUTING_V2_ENABLED': 'false'})
     @patch('market_data.vnbroker_adapter.import_module')
     def test_explicit_dnse_source_is_hard_disabled_and_never_reaches_provider(self, import_module_mock):
         with self.assertLogs('market_data.vnbroker_adapter', level='WARNING') as logs:
@@ -17,6 +18,7 @@ class VnbrokerDailyHistoryGuardTests(TestCase):
         import_module_mock.assert_not_called()
         self.assertTrue(any('DNSE_DAILY_OHLCV_DISABLED' in line for line in logs.output))
 
+    @patch.dict('os.environ', {'PROVIDER_ROUTING_V2_ENABLED': 'false'})
     @patch('market_data.vnbroker_adapter.import_module')
     @patch('market_data.vnbroker_adapter.get_active_config')
     @patch('market_data.vnbroker_adapter.get_soc_vnbroker_config')
@@ -63,15 +65,18 @@ class VnbrokerDailyHistoryGuardTests(TestCase):
 class IntradayCandidateOrderCircuitTests(TestCase):
     def test_candidates_do_not_prefilter_by_circuit_open(self):
         # S2 constraint 1: acquire_probe is the only transition owner; candidate builder must not pre-filter by is_circuit_open.
+        # S4: thứ tự theo bảng SSOT khi v2 bật; legacy giữ preferred-first.
+        from market_data.provider_routing import routing_v2_enabled
         from market_data.vnbroker_adapter import _build_intraday_source_candidates
 
+        expected = ['DNSE', 'VCI', 'KBS'] if routing_v2_enabled() else ['KBS', 'VCI', 'DNSE']
         with patch('market_data.vnbroker_adapter._provider_available', side_effect=lambda s: str(s).upper() != 'SSI'):
             with patch('market_data.vnbroker_adapter.is_circuit_open', side_effect=lambda s: str(s).upper() == 'KBS') as m:
-                self.assertEqual(_build_intraday_source_candidates('KBS'), ['KBS', 'VCI', 'DNSE'])
+                self.assertEqual(_build_intraday_source_candidates('KBS'), expected)
                 m.assert_not_called()
             with patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False) as m2:
                 result = _build_intraday_source_candidates('KBS')
-                self.assertTrue(result[0] == 'KBS')
+                self.assertEqual(result, expected)
                 m2.assert_not_called()
 
 
