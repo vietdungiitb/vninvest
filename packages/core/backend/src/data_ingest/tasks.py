@@ -2747,6 +2747,16 @@ def backfill_intraday_tick_system(self, *, symbol: str, trade_date: str, force: 
             return {'status': 'skipped', 'reason': 'already_exists', 'symbol': symbol_upper, 'date': trade_date}
         logger.info('backfill_intraday_tick_system: partial tick detected, continue backfill symbol=%s date=%s', symbol_upper, trade_date)
 
+    # S2 circuit gate (acquire before adapter; adapter owns the outcome record).
+    _release_probe = None
+    from market_data.vnbroker_provider_health import circuit_v2_enabled
+    if circuit_v2_enabled():
+        from market_data.vnbroker_provider_health import acquire_probe, release_probe
+        if not acquire_probe('DNSE', domain='intraday_history'):
+            logger.info('backfill_intraday_tick_system: circuit gate not acquired symbol=%s date=%s', symbol_upper, trade_date)
+            return {'status': 'skipped_circuit', 'reason': 'circuit_gate_not_acquired', 'symbol': symbol_upper, 'date': trade_date}
+        _release_probe = release_probe
+
     try:
         ticks = fetch_intraday_tape_history(
             symbol_upper, trade_date,
@@ -2772,6 +2782,9 @@ def backfill_intraday_tick_system(self, *, symbol: str, trade_date: str, force: 
             )
             raise self.retry(exc=_pb_exc, countdown=_countdown, max_retries=3)
         raise
+    finally:
+        if _release_probe is not None:
+            _release_probe('DNSE', domain='intraday_history')
     if not ticks:
         return {'status': 'empty', 'symbol': symbol_upper, 'date': trade_date, 'ticks': 0}
 
@@ -2888,6 +2901,16 @@ def backfill_intraday_tick_user(self, *, user_id: int, symbol: str, trade_date: 
     if user_ticks_exist:
         return {'status': 'skipped', 'reason': 'already_exists', 'symbol': symbol_upper, 'date': trade_date}
 
+    # S2 circuit gate (acquire before adapter; adapter owns the outcome record).
+    _release_probe = None
+    from market_data.vnbroker_provider_health import circuit_v2_enabled
+    if circuit_v2_enabled():
+        from market_data.vnbroker_provider_health import acquire_probe, release_probe
+        if not acquire_probe('DNSE', domain='intraday_history'):
+            logger.info('backfill_intraday_tick_user: circuit gate not acquired symbol=%s date=%s user_id=%s', symbol_upper, trade_date, user_id)
+            return {'status': 'skipped_circuit', 'reason': 'circuit_gate_not_acquired', 'symbol': symbol_upper, 'date': trade_date}
+        _release_probe = release_probe
+
     try:
         ticks = fetch_intraday_tape_history(
             symbol_upper, trade_date,
@@ -2903,6 +2926,9 @@ def backfill_intraday_tick_user(self, *, user_id: int, symbol: str, trade_date: 
             )
             raise self.retry(exc=_pb_exc, countdown=_countdown, max_retries=3)
         raise
+    finally:
+        if _release_probe is not None:
+            _release_probe('DNSE', domain='intraday_history')
     if not ticks:
         return {'status': 'empty', 'symbol': symbol_upper, 'date': trade_date, 'ticks': 0}
 

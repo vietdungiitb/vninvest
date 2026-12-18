@@ -24,13 +24,32 @@ from .models import VnbrokerRuntimeConfig
 from .vnbroker_provider_health import (
     _circuit_open_provider,
     _circuit_record_provider,
+    acquire_probe,
+    circuit_v2_enabled,
+    classify_provider_error,
     get_soc_vnbroker_config,
     is_circuit_open,
+    is_probe_owner,
     record_provider_failure,
+    record_provider_outcome,
     record_provider_success,
+    release_probe,
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _record_empty(provider: str, domain: str, probe_owned: bool, *, legacy_error: str | None = None) -> None:
+    """Record an empty outcome in v2; in legacy preserve the old call-site behavior.
+
+    v2: empty never increments failures / opens the circuit (AC5).
+    legacy: `record_provider_outcome` is a no-op for empty, so sites that used to
+    record a failure keep doing it via `legacy_error` (AC9 kill-switch parity).
+    """
+    if circuit_v2_enabled():
+        record_provider_outcome(provider, domain=domain, outcome='empty', probe_owned=probe_owned)
+    elif legacy_error is not None:
+        record_provider_failure(provider, legacy_error)
 
 
 try:
@@ -187,9 +206,6 @@ def _build_intraday_source_candidates(preferred_source: str | None) -> list[str]
         if not _provider_available(source_code):
             logger.info('B? qua SSI trong intraday candidates (thi?u key).')
             continue
-        if is_circuit_open(source_code):
-            logger.info('B? qua %s trong intraday candidates (circuit open).', source_code)
-            continue
         candidates.append(source_code)
     return candidates
 
@@ -313,6 +329,11 @@ def _fetch_intraday_frame(symbol: str, page_size: int = 50) -> tuple[pd.DataFram
         if _circuit_open_provider(symbol_upper, source):
             logger.info('B? qua %s (warm circuit open) cho %s', source, symbol_upper)
             continue
+        probe_acquired = acquire_probe(source, domain='realtime')
+        probe_owned = is_probe_owner()
+        if not probe_acquired:
+            logger.info('B? qua %s intraday realtime (circuit gate not acquired).', source)
+            continue
         try:
             if source == 'DNSE':
                 enabled = str(os.getenv('INTRADAY_DNSE_RT_ENABLED', 'true')).strip().lower()
@@ -335,13 +356,15 @@ def _fetch_intraday_frame(symbol: str, page_size: int = 50) -> tuple[pd.DataFram
                 frame = client.quote.intraday(symbol=symbol_upper, page_size=page_size)
             if frame is not None and not frame.empty:
                 _circuit_record_provider(symbol_upper, source, True)
+                record_provider_success(source, latency_ms=None, domain='realtime', probe_owned=probe_owned)
                 try:
                     from market_data.provider_metrics import record_provider_call
                     record_provider_call(source, 'intraday', 'success')
                 except Exception:
                     pass
                 return frame, source
-            # N8: frame rỗng -> KHÔNG record provider failure (tránh poison 24h ngoài giờ)
+            # Empty: v2 records outcome empty (no failure, no state change); legacy no-op (AC5).
+            _record_empty(source, 'realtime', probe_owned)
             try:
                 from market_data.provider_metrics import record_provider_call
                 record_provider_call(source, 'intraday', 'empty')
@@ -350,14 +373,21 @@ def _fetch_intraday_frame(symbol: str, page_size: int = 50) -> tuple[pd.DataFram
         except Exception as exc:
             last_error = exc
             _circuit_record_provider(symbol_upper, source, False)
+            err_class = classify_provider_error(exc)
+            if _is_rate_limited_exception(exc) or isinstance(exc, DnseRateLimitError):
+                err_class = 'rate_limited'
+            record_provider_failure(source, str(exc), rate_limited=(err_class == 'rate_limited'), domain='realtime', error_class=err_class, probe_owned=probe_owned)
             try:
                 from market_data.provider_metrics import record_provider_call
-                _outcome = 'rate_limited' if _is_rate_limited_exception(exc) or isinstance(exc, DnseRateLimitError) else 'error'
+                _outcome = 'rate_limited' if err_class == 'rate_limited' else 'error'
                 record_provider_call(source, 'intraday', _outcome)
             except Exception:
                 pass
             # no secret: log type only
             logger.warning('Intraday fetch failed for %s via %s: %s', symbol_upper, source, type(exc).__name__)
+        finally:
+            # Owner outcome clears the probe in Lua; this covers skip paths (budget/creds/disabled).
+            release_probe(source, domain='realtime')
 
     if last_error:
         logger.info('Intraday fetch exhausted all sources for %s: %s', symbol_upper, type(last_error).__name__)
@@ -691,14 +721,20 @@ def fetch_realtime_price(symbol: str, *, source: str | None = None) -> dict[str,
     # Circuit breaker: provider đang bị NGẮT thì không gọi (tiết kiệm + tránh
     # nghẽn thêm). Đây là nơi `circuit_breaker_threshold` / `_cooldown_seconds`
     # trong config SOC có hiệu lực thật.
-    if is_circuit_open(normalized_source):
+    probe_acquired = acquire_probe(normalized_source, domain='realtime_price')
+    probe_owned = is_probe_owner()
+    if not probe_acquired:
         logger.warning(
-            'fetch_realtime_price skipped: circuit open for provider %s', normalized_source
+            'fetch_realtime_price skipped: circuit gate not acquired for provider %s', normalized_source
         )
         return None
     try:
         quote_class = _load_quote_class(normalized_source)
-        result = _fetch_realtime_price_with_quote_class(symbol_upper, normalized_source, quote_class)
+        result = _fetch_realtime_price_with_quote_class(symbol_upper, normalized_source, quote_class, record_outcome=False)
+        if result:
+            record_provider_success(normalized_source, latency_ms=None, domain='realtime_price', probe_owned=probe_owned)
+        else:
+            _record_empty(normalized_source, 'realtime_price', probe_owned)
         try:
             from market_data.provider_metrics import record_provider_call
             record_provider_call(normalized_source, 'realtime_price', 'success' if result else 'empty')
@@ -706,27 +742,33 @@ def fetch_realtime_price(symbol: str, *, source: str | None = None) -> dict[str,
             pass
         return result
     except VnbrokerAdapterError as exc:
+        err_class = classify_provider_error(exc)
+        record_provider_failure(normalized_source, str(exc), rate_limited=(err_class == 'rate_limited'), domain='realtime_price', error_class=err_class, probe_owned=probe_owned)
+        try:
+            from market_data.provider_metrics import record_provider_call
+            record_provider_call(normalized_source, 'realtime_price', 'error')
+        except Exception:
+            pass
+        logger.warning('fetch_realtime_price skipped for %s: %s', symbol_upper, exc)
+        return None
+    except Exception as exc:
+        err_class = classify_provider_error(exc)
+        record_provider_failure(normalized_source, str(exc), rate_limited=(err_class == 'rate_limited'), domain='realtime_price', error_class=err_class, probe_owned=probe_owned)
         try:
             from market_data.provider_metrics import record_provider_call
             record_provider_call(normalized_source, 'realtime_price', 'error')
         except Exception:
             pass
         logger.warning(
-            'fetch_realtime_price source resolution failed for %s via %s: %s',
+            'fetch_realtime_price failed for %s via %s: %s',
             symbol_upper,
             normalized_source,
             exc,
         )
         return None
-    except Exception as exc:
-        try:
-            from market_data.provider_metrics import record_provider_call
-            _outcome = 'rate_limited' if _is_rate_limited_exception(exc) else 'error'
-            record_provider_call(normalized_source, 'realtime_price', _outcome)
-        except Exception:
-            pass
-        logger.warning('fetch_realtime_price %s failed for %s: %s', normalized_source, symbol_upper, exc)
-        return None
+    finally:
+        release_probe(normalized_source, domain='realtime_price')
+
 
 
 _EQUITY_SYMBOL_RE = re.compile(r'^[A-Z]{2,3}[0-9]{0,2}$')
@@ -749,7 +791,6 @@ def filter_fetchable_symbols(symbols: list[str]) -> list[str]:
         seen.add(symbol)
         result.append(symbol)
     return sorted(result)
-
 
 def fetch_price_board_snapshots_batch(symbols: list[str], *, source: str | None = None) -> dict[str, dict[str, Any]]:
     """
@@ -803,16 +844,14 @@ def fetch_price_board_snapshots_batch(symbols: list[str], *, source: str | None 
     skipped: list[str] = []
     attempted = 0
     for provider in candidates:
-        # is_circuit_open() có side effect OPEN→HALF_OPEN (provider_health:201-204)
-        # ⇒ gọi ĐÚNG 1 lần/provider, lưu kết quả, không gọi lại ở nhánh khác.
         if not _provider_available(provider):
             skipped.append(provider)
             continue
-        if is_circuit_open(provider):
-            # Provider bị skip KHÔNG bị record_provider_failure — nếu không,
-            # consecutive_failures tăng ⇒ mở circuit dây chuyền (F-1).
+        probe_acquired = acquire_probe(provider, domain='price_board')
+        probe_owned = is_probe_owner()
+        if not probe_acquired:
             logger.warning(
-                'fetch_price_board_snapshots_batch skipped: circuit open for provider %s',
+                'fetch_price_board_snapshots_batch skipped: circuit gate not acquired for provider %s',
                 provider,
             )
             skipped.append(provider)
@@ -826,12 +865,13 @@ def fetch_price_board_snapshots_batch(symbols: list[str], *, source: str | None 
                 logger.warning('price_board budget denied provider=%s symbol=%s', provider, _sym)
         if not allowed_symbols:
             logger.warning('fetch_price_board_snapshots_batch: all symbols budget-denied for %s', provider)
+            release_probe(provider, domain='price_board')
             continue
-        quote_class = _load_quote_class(provider)
         logger.info('Fetching batch price board snapshot from %s for %d symbols.', provider, len(allowed_symbols))
 
         # A5 (v34 upgrade): max_concurrency 8
         try:
+            quote_class = _load_quote_class(provider)
             raw_res = quote_class.fetch_multiple(
                 symbols=allowed_symbols,
                 start=today.isoformat(),
@@ -849,10 +889,12 @@ def fetch_price_board_snapshots_batch(symbols: list[str], *, source: str | None 
                 dfs = raw_res
         except Exception as exc:
             logger.error('fetch_price_board_snapshots_batch failed via %s: %s', provider, exc)
-            record_provider_failure(provider, str(exc))
+            err_class = classify_provider_error(exc)
+            record_provider_failure(provider, str(exc), rate_limited=(err_class == 'rate_limited'), domain='price_board', error_class=err_class, probe_owned=probe_owned)
+            release_probe(provider, domain='price_board')
             try:
                 from market_data.provider_metrics import record_provider_call
-                _outcome = 'rate_limited' if _is_rate_limited_exception(exc) else 'error'
+                _outcome = 'rate_limited' if err_class == 'rate_limited' else 'error'
                 record_provider_call(provider, 'price_board', _outcome)
             except Exception:
                 pass
@@ -881,14 +923,14 @@ def fetch_price_board_snapshots_batch(symbols: list[str], *, source: str | None 
                     'source': provider,
                 }
         if results:
-            record_provider_success(provider)
+            record_provider_success(provider, latency_ms=None, domain='price_board', probe_owned=probe_owned)
             try:
                 from market_data.provider_metrics import record_provider_call
                 record_provider_call(provider, 'price_board', 'success')
             except Exception:
                 pass
             return results
-        record_provider_failure(provider, 'batch trả về rỗng')
+        _record_empty(provider, 'price_board', probe_owned, legacy_error='batch trả về rỗng')
         try:
             from market_data.provider_metrics import record_provider_call
             record_provider_call(provider, 'price_board', 'empty')
@@ -980,13 +1022,16 @@ def fetch_daily_history(
 
     last_error = None
     for current_source in sources_to_try:
-        if is_circuit_open(current_source):
+        probe_acquired = acquire_probe(current_source, domain='daily')
+        probe_owned = is_probe_owner()
+        if not probe_acquired:
             logger.warning(
-                'fetch_daily_history skipped %s: circuit open', current_source
+                'fetch_daily_history skipped %s: circuit gate not acquired', current_source
             )
             continue
         if not acquire_provider_budget(current_source, domain='daily', priority='normal'):
             logger.warning('fetch_daily_history skipped %s: provider budget denied', current_source)
+            release_probe(current_source, domain='daily')
             continue
         started = time.perf_counter()
         try:
@@ -1002,7 +1047,7 @@ def fetch_daily_history(
             if df is None or df.empty:
                 logger.warning('fetch_daily_history %s returned empty DataFrame for %s (range: %s to %s)',
                                current_source, symbol_upper, normalized_start_date, normalized_end_date)
-                record_provider_failure(current_source, 'empty DataFrame')
+                _record_empty(current_source, 'daily', probe_owned, legacy_error='empty DataFrame')
                 try:
                     from market_data.provider_metrics import record_provider_call
                     record_provider_call(current_source, 'daily', 'empty')
@@ -1029,7 +1074,7 @@ def fetch_daily_history(
                     continue
 
             if rows:
-                record_provider_success(current_source, (time.perf_counter() - started) * 1000)
+                record_provider_success(current_source, (time.perf_counter() - started) * 1000, domain='daily', probe_owned=probe_owned)
                 try:
                     from market_data.provider_metrics import record_provider_call
                     record_provider_call(current_source, 'daily', 'success')
@@ -1039,29 +1084,27 @@ def fetch_daily_history(
                     logger.info('fetch_daily_history primary source %s failed; fallback to %s succeeded for %s',
                                 primary_source, current_source, symbol_upper)
                 return rows
-            record_provider_failure(current_source, 'mọi dòng OHLCV đều lỗi')
+            _record_empty(current_source, 'daily', probe_owned, legacy_error='all OHLCV rows invalid')
             try:
                 from market_data.provider_metrics import record_provider_call
-                record_provider_call(current_source, 'daily', 'error')
+                record_provider_call(current_source, 'daily', 'empty')
             except Exception:
                 pass
         except Exception as exc:
             last_error = exc
+            err_class = classify_provider_error(exc)
             if _is_rate_limited_exception(exc):
-                record_provider_failure(current_source, str(exc), rate_limited=True)
-                try:
-                    from market_data.provider_metrics import record_provider_call
-                    record_provider_call(current_source, 'daily', 'rate_limited')
-                except Exception:
-                    pass
-                logger.warning('fetch_daily_history %s rate-limited for %s: %s', current_source, symbol_upper, exc)
-                raise VnbrokerRateLimitError(f'{current_source} rate limited for {symbol_upper}: {exc}') from exc
-            record_provider_failure(current_source, str(exc))
+                err_class = 'rate_limited'
+            record_provider_failure(current_source, str(exc), rate_limited=(err_class == 'rate_limited'), domain='daily', error_class=err_class, probe_owned=probe_owned)
+            release_probe(current_source, domain='daily')
             try:
                 from market_data.provider_metrics import record_provider_call
-                record_provider_call(current_source, 'daily', 'error')
+                record_provider_call(current_source, 'daily', 'rate_limited' if err_class == 'rate_limited' else 'error')
             except Exception:
                 pass
+            if err_class == 'rate_limited':
+                logger.warning('fetch_daily_history %s rate-limited for %s: %s', current_source, symbol_upper, exc)
+                raise VnbrokerRateLimitError(f'{current_source} rate limited for {symbol_upper}: {exc}') from exc
             logger.warning('fetch_daily_history %s failed for %s: %s', current_source, symbol_upper, exc)
             continue
 
@@ -1419,6 +1462,15 @@ def fetch_intraday_tape_history(
     symbol_upper = symbol.strip().upper()
     # DNSEQuote.intraday() chỉ nhận string 'YYYY-MM-DD', không nhận datetime.date
     trade_date_str = trade_date.strftime('%Y-%m-%d') if hasattr(trade_date, 'strftime') else str(trade_date)
+    # v2 circuit gate: acquire_probe is the only half_open owner. Legacy keeps old behavior
+    # (no circuit check on this path before S2).
+    v2 = circuit_v2_enabled()
+    probe_owned = False
+    if v2:
+        if not acquire_probe('DNSE', domain='intraday_history'):
+            logger.info('fetch_intraday_tape_history: circuit gate not acquired symbol=%s date=%s', symbol_upper, trade_date_str)
+            return []
+        probe_owned = is_probe_owner()
     try:
         q = _dnse_quote(symbol_upper, api_key=api_key, api_secret=api_secret)
         # Intercept vnbroker rate-limit WARNING log để phân biệt "no data" vs "rate limited"
@@ -1450,12 +1502,16 @@ def fetch_intraday_tape_history(
                     'fetch_intraday_tape_history: no data — symbol=%s date=%s',
                     symbol_upper, trade_date_str,
                 )
+                if v2:
+                    record_provider_outcome('DNSE', domain='intraday_history', outcome='empty', probe_owned=probe_owned)
                 return []
         elif df is None or df.empty:
             logger.info(
                 'fetch_intraday_tape_history: no data — symbol=%s date=%s',
                 symbol_upper, trade_date_str,
             )
+            if v2:
+                record_provider_outcome('DNSE', domain='intraday_history', outcome='empty', probe_owned=probe_owned)
             return []
 
         # NEW-01/AUD-01: resolve ref_close once per symbol+date (no N+1), use SSOT effective_close.
@@ -1534,6 +1590,11 @@ def fetch_intraday_tape_history(
             record_provider_call('DNSE', 'intraday_tape_history', 'success' if results else 'empty')
         except Exception:
             pass
+        if v2:
+            if results:
+                record_provider_success('DNSE', latency_ms=None, domain='intraday_history', probe_owned=probe_owned)
+            else:
+                record_provider_outcome('DNSE', domain='intraday_history', outcome='empty', probe_owned=probe_owned)
         return results
 
     except ProviderBudgetExhausted:
@@ -1544,13 +1605,17 @@ def fetch_intraday_tape_history(
             pass
         raise
     except DnseRateLimitError:
+        if v2:
+            record_provider_outcome('DNSE', domain='intraday_history', outcome='failure', error='DNSE rate limit', error_class='rate_limited', probe_owned=probe_owned)
         try:
             from market_data.provider_metrics import record_provider_call
             record_provider_call('DNSE', 'intraday_tape_history', 'rate_limited')
         except Exception:
             pass
-        raise  # Propagate rate limit — caller (Celery task) sẽ retry — caller (Celery task) sẽ retry
-    except Exception:
+        raise  # Propagate rate limit — caller (Celery task) sẽ retry
+    except Exception as exc:
+        if v2:
+            record_provider_outcome('DNSE', domain='intraday_history', outcome='failure', error=str(exc)[:500], error_class=classify_provider_error(exc), probe_owned=probe_owned)
         # Không log exception message nếu nó chứa credential info.
         # Chỉ log symbol và date.
         try:
@@ -1563,6 +1628,9 @@ def fetch_intraday_tape_history(
             symbol_upper, trade_date_str,
         )
         return []
+    finally:
+        if v2:
+            release_probe('DNSE', domain='intraday_history')
 
 
 def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
@@ -1570,6 +1638,14 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
     Fetch company profile details (overview, officers, shareholders, events) from vnbroker.
     """
     symbol_upper = symbol.upper()
+    v2 = circuit_v2_enabled()
+    probe_owned = False
+    if v2:
+        if not acquire_probe(source, domain='company'):
+            logger.warning('fetch_company_info skipped: circuit gate not acquired source=%s symbol=%s', source, symbol_upper)
+            return {'overview': {}, 'officers': [], 'shareholders': [], 'events': []}
+        probe_owned = is_probe_owner()
+    agg_error: Exception | None = None
     try:
         from vnbroker.api.company import Company
         company = Company(symbol=symbol_upper, source=source)
@@ -1587,6 +1663,7 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
                 overview = {}
         except Exception as e:
             logger.error('Error fetching company overview for %s from vnbroker: %s', symbol_upper, e)
+            agg_error = e
             overview = {}
 
         # 2. officers
@@ -1602,6 +1679,7 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
                 officers = []
         except Exception as e:
             logger.error('Error fetching company officers for %s from vnbroker: %s', symbol_upper, e)
+            agg_error = e
             officers = []
 
         # 3. shareholders
@@ -1617,6 +1695,7 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
                 shareholders = []
         except Exception as e:
             logger.error('Error fetching company shareholders for %s from vnbroker: %s', symbol_upper, e)
+            agg_error = e
             shareholders = []
 
         # 4. events
@@ -1632,6 +1711,7 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
                 events = []
         except Exception as e:
             logger.error('Error fetching company events for %s from vnbroker: %s', symbol_upper, e)
+            agg_error = e
             events = []
 
         try:
@@ -1639,6 +1719,16 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
             record_provider_call(source, 'company', 'success')
         except Exception:
             pass
+        _any = any([bool(overview), bool(officers), bool(shareholders), bool(events)])
+        # Aggregate outcome worst-of: partial error => failure; all empty => empty; else success (plan §3.3).
+        if v2:
+            if agg_error is not None:
+                err_class = classify_provider_error(agg_error)
+                record_provider_failure(source, str(agg_error)[:500], rate_limited=(err_class == 'rate_limited'), domain='company', error_class=err_class, probe_owned=probe_owned)
+            elif not _any:
+                record_provider_outcome(source, domain='company', outcome='empty', probe_owned=probe_owned)
+            else:
+                record_provider_success(source, latency_ms=None, domain='company', probe_owned=probe_owned)
         return {
             'overview': overview,
             'officers': officers,
@@ -1651,6 +1741,9 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
             record_provider_call(source, 'company', 'error')
         except Exception:
             pass
+        if v2:
+            err_class = classify_provider_error(e)
+            record_provider_failure(source, str(e)[:500], rate_limited=(err_class == 'rate_limited'), domain='company', error_class=err_class, probe_owned=probe_owned)
         logger.error('Failed to fetch company info for %s from vnbroker: %s', symbol_upper, e)
         return {
             'overview': {},
@@ -1658,6 +1751,9 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
             'shareholders': [],
             'events': [],
         }
+    finally:
+        if v2:
+            release_probe(source, domain='company')
 
 
 def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'quarter') -> dict:
@@ -1666,6 +1762,14 @@ def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'qu
     """
     symbol_upper = symbol.upper()
     period_token = str(period or 'quarter').strip().lower() or 'quarter'
+    v2 = circuit_v2_enabled()
+    probe_owned = False
+    if v2:
+        if not acquire_probe(source, domain='financials'):
+            logger.warning('fetch_company_financials skipped: circuit gate not acquired source=%s symbol=%s', source, symbol_upper)
+            return {'ratio': [], 'income_statement': [], 'balance_sheet': []}
+        probe_owned = is_probe_owner()
+    agg_error: Exception | None = None
     try:
         from vnbroker.api.financial import Finance
         finance = Finance(symbol=symbol_upper, source=source)
@@ -1683,6 +1787,7 @@ def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'qu
                 ratios = []
         except Exception as e:
             logger.error('Error fetching ratios for %s from vnbroker: %s', symbol_upper, e)
+            agg_error = e
             ratios = []
 
         # 2. income statement
@@ -1698,6 +1803,7 @@ def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'qu
                 income = []
         except Exception as e:
             logger.error('Error fetching income statement for %s from vnbroker: %s', symbol_upper, e)
+            agg_error = e
             income = []
 
         # 3. balance sheet
@@ -1713,6 +1819,7 @@ def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'qu
                 balance = []
         except Exception as e:
             logger.error('Error fetching balance sheet for %s from vnbroker: %s', symbol_upper, e)
+            agg_error = e
             balance = []
 
         try:
@@ -1720,6 +1827,15 @@ def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'qu
             record_provider_call(source, 'financials', 'success')
         except Exception:
             pass
+        _any = any([bool(ratios), bool(income), bool(balance)])
+        if v2:
+            if agg_error is not None:
+                err_class = classify_provider_error(agg_error)
+                record_provider_failure(source, str(agg_error)[:500], rate_limited=(err_class == 'rate_limited'), domain='financials', error_class=err_class, probe_owned=probe_owned)
+            elif not _any:
+                record_provider_outcome(source, domain='financials', outcome='empty', probe_owned=probe_owned)
+            else:
+                record_provider_success(source, latency_ms=None, domain='financials', probe_owned=probe_owned)
         return {
             'ratio': ratios,
             'income_statement': income,
@@ -1731,12 +1847,18 @@ def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'qu
             record_provider_call(source, 'financials', 'error')
         except Exception:
             pass
+        if v2:
+            err_class = classify_provider_error(e)
+            record_provider_failure(source, str(e)[:500], rate_limited=(err_class == 'rate_limited'), domain='financials', error_class=err_class, probe_owned=probe_owned)
         logger.error('Failed to fetch company financials for %s from vnbroker: %s', symbol_upper, e)
         return {
             'ratio': [],
             'income_statement': [],
             'balance_sheet': [],
         }
+    finally:
+        if v2:
+            release_probe(source, domain='financials')
 
 
 def fetch_rss_news(symbol: str) -> list[dict]:

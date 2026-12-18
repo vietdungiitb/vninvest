@@ -392,8 +392,13 @@ class ProviderBudgetWiringTests(SimpleTestCase):
         provider_budget._invalidate_config_cache()
         provider_budget._reset_local_buckets()
         provider_budget._last_fallback_warn = 0.0
+        # S2: adapter gates through acquire_probe; SimpleTestCase forbids DB (legacy acquire reads it).
+        from market_data import vnbroker_adapter
+        self._probe_patch = mock.patch.object(vnbroker_adapter, 'acquire_probe', return_value=True)
+        self._probe_patch.start()
 
     def tearDown(self):
+        self._probe_patch.stop()
         provider_budget._reset_redis_client()
         provider_budget._invalidate_config_cache()
         provider_budget._reset_local_buckets()
