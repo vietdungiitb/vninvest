@@ -20,7 +20,7 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-18T08:36:02.551Z",
-  "heartbeat": "2026-12-18T08:54:45.820Z",
+  "heartbeat": "2026-12-18T10:02:28.609Z",
   "ttlMinutes": 480,
   "status": "in-progress",
   "note": "S4 amend scope theo B3: them service_ops (test ghim thu tu) + identity_access (resolver purpose listing cho DNSE listing leg); bang DOMAIN_PROVIDER_ROUTING SSOT, explicit-source qua sanitizer, ma tran fallthrough/stop theo loi"
