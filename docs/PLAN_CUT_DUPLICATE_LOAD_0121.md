@@ -106,11 +106,25 @@
 - **AC3 (lookback fail-before):** Case A: fixture non-empty ở call đầu ⇒ `history` 1 lần, `acquire_provider_budget` 1 lần, output parity. Case B: `side_effect=[empty, empty, empty, non_empty]` ⇒ code cũ 4 call, code mới 1 call với `start=today-30d`, budget 1. Case C: empty toàn bộ ⇒ `None`, failure recorded khi `record_outcome=True`, `history` 1 lần.
 - **AC4 (rollback flags):** Given TESTING hoặc production, set từng flag `false`, Then gate tắt và task chạy provider như cũ kể cả ngoài phiên; set `true` ⇒ gate hoạt động. Test truth table 8 tổ hợp chính.
 - **AC5a (lookback đo được bằng test):** Given mock empty 3 lần rồi non-empty, Then assert `history.call_count == 1` và `acquire_provider_budget.call_count == 1`. `provider_metrics` không dùng cho phần này vì chỉ ghi 1 lần/fetch.
-- **AC5b (req/h staging):** Protocol §5: delta trong cùng cửa sổ 1h, đọc 2 lần cách ≥300s, rate/h = (count2-count1)*3600/(t2-t1), control key raw, missing key = 0. Nếu TTL age >3000s thì chờ window kế. AC5b chỉ PASS sau bước (c) §5.
+- **AC5b (req/h staging):** Protocol §5: delta trong cùng cửa sổ 1h, đọc 2 lần cách ≥300s; assert 	tl2 < ttl1 và count2 >= count1 (nếu không ⇒ bỏ số, chờ window kế). Tính rate theo TỪNG key provider×domain: ate/h = (count2-count1)*3600/(t2-t1). Domain đo: price_board, ealtime_price, intraday. Missing key = 0. Control key raw. Nếu TTL age >3000s thì chờ window kế. AC5b chỉ PASS sau bước (c) §5.
 - **AC6 (freshness EOD):** Trong phiên, price board cập nhật `SymbolSnapshot` (test dữ liệu ghi). Ngoài phiên, price board skip và không ghi đè live; materializer vẫn chạy DailyPrice fallback và cập nhật snapshot từ DB. Daily backfill 17:00 không bị ảnh hưởng.
 - **AC7 (regression matrix):** Chạy đúng danh sách test §4 trên VPS, baseline pin `a6f02a951` (code-identical `c6a6dfa67`), ghi pass/fail/skip trước thay đổi. Không đỏ mới.
 - **AC8 (post-deploy):** Beat schedule không đổi (180s/300s), flags/env hiển thị đúng trên staging qua Django shell/Docker env, backend health endpoint OK, metrics protocol §5 hoặc `CHƯA CHẠY` nếu chưa deploy.
-- **AC9 (probe 30-day):** Staging probe VCI + KBS với `history(start=today-30d)` phải non-empty cho mã thanh khoản. Nếu empty/exception ⇒ ghi `CHƯA CHẠY`/`CHƯA XÁC MINH`, không triển khai no-retry production cho đến khi có bằng chứng.
+- **AC9 (probe 30-day):** Lệnh probe trên staging:
+  ```bash
+  python manage.py shell -c "
+  from datetime import date, timedelta
+  from market_data.vnbroker_adapter import _load_quote_class
+  today = date.today()
+  start = (today - timedelta(days=30)).isoformat()
+  for source in ('VCI', 'KBS'):
+      qc = _load_quote_class(source)
+      q = qc(symbol='VNM')
+      df = q.history(start=start, end=today.isoformat(), interval='1D', show_log=False)
+      print(source, 'rows=', len(df) if df is not None else 0)
+  "
+  ```
+  Kỳ vọng: mỗi provider trả frame non-empty cho mã thanh khoản. Nếu provider trả empty/exception, contingency: giữ lookback cũ `(0,3,7,30)` cho provider đó, ghi `CHƯA XÁC MINH` và không bật no-retry production cho provider đó cho đến khi có bằng chứng.
 
 ## 3. Thay đổi file dự kiến (SCOPE)
 
@@ -180,26 +194,22 @@ Deploy/verify/teardown:
 - Push `feat/cut-duplicate-load-0121`.
 - Trên VPS: `cd /opt/vninvest && git fetch origin feat/cut-duplicate-load-0121 && git worktree add /tmp/wt-cut-duplicate-load-0121 origin/feat/cut-duplicate-load-0121`.
 - Backend health: `curl -s http://127.0.0.1:8080/api/core/v1/health` (route thật, không dùng `:223`).
-- Flags: Django shell đọc env 3 flag.
+- Flags: Django shell đọc env 4 flag (TICKER_PREFETCH_SESSION_ONLY, TICKER_PREFETCH_SHARD_SESSION_ONLY, PRICE_BOARD_SESSION_ONLY, WARM_INTRADAY_SESSION_ONLY).
 - Beat schedule: Django settings.
 - Teardown sau test: `DROP DATABASE`, remove worktree, prune (L-M08). Không dùng `deploy/CHARTS-TEST.md` (không track git).
 
 Metrics protocol (ngoài phiên, cùng khung giờ):
-1. Chọn cửa sổ ngoài phiên, đọc 2 lần cách ≥300s trong cùng cửa sổ 1h.
-2. rate/h = (count2-count1) * 3600 / (t2-t1). Nếu TTL age >3000s, chờ window kế.
+1. Chọn cửa sổ ngoài phiên, đọc 2 lần cách ≥300s trong cùng cửa sổ 1h. Assert `ttl2 < ttl1` và `count2 >= count1` cho TỪNG key; nếu không ⇒ bỏ số và chờ window kế.
+2. rate/h theo từng key = (count2-count1) * 3600 / (t2-t1). Nếu TTL age >3000s, chờ window kế.
 3. Missing key = 0.
 4. Đọc key raw bằng `redis-cli -n <db>` với DB lấy từ `REDIS_URL`, không hardcode db 1. Key đầy đủ:
-   - `core:1:metrics:provider:{provider}:price_board:success:1h`
-   - `core:1:metrics:provider:{provider}:price_board:empty:1h`
-   - `core:1:metrics:provider:{provider}:price_board:error:1h`
-   - `core:1:metrics:provider:{provider}:price_board:rate_limited:1h`
-   - `core:1:metrics:provider:{provider}:realtime_price:success:1h`
-   - `core:1:metrics:provider:{provider}:realtime_price:empty:1h`
-   - `core:1:metrics:provider:{provider}:realtime_price:error:1h`
-   - `core:1:metrics:provider:{provider}:realtime_price:rate_limited:1h`
+   - `core:1:metrics:provider:{provider}:price_board:{outcome}:1h`
+   - `core:1:metrics:provider:{provider}:realtime_price:{outcome}:1h`
+   - `core:1:metrics:provider:{provider}:intraday:{outcome}:1h`
+   outcome ∈ {success, empty, error, rate_limited}.
 5. Đọc cả 4 provider (`VCI`, `KBS`, `DNSE`, `SSI`) vì source thật có thể là provider được preferred.
 6. Control key L-V01: ghi raw bằng `redis-cli SET core:1:metrics:provider:CONTROL:realtime_price:success:1h 42`, đọc raw bằng `redis-cli GET`, phải = 42; sau đó `DEL`. Không dùng `cache.get/set` cho control để tránh double-prefix.
-7. Ghi tuổi cửa sổ: `redis-cli -n <db> TTL <key>` ⇒ age = 3600 - ttl.
+7. Ghi tuổi cửa sổ: `redis-cli -n <db> TTL <key>` ⇒ age = 3600 - ttl. Ghi sha dev baseline và sha merge vào evidence; verify commit đang chạy bằng `git -C /opt/vninvest rev-parse HEAD` và code-presence check `docker exec vninvest-core-api python -c "import market_serving.realtime_prefetch as m; print(hasattr(m,'_session_allows'))"` (health payload không có commit).
 
 ## 6. Rollback
 
@@ -234,14 +244,14 @@ auditors: opencode-go/subq-savant-1.4-free#max, opencode/subq-savant-1.4-free#ma
 - Batch prefetch migration chưa làm; cần metrics để quyết định.
 - Manual force path chỉ có endpoint reachable cho price board; warm/materializer force contract được định nghĩa ở task/materializer level cho caller tương lai.
 - Trading calendar/lễ chưa có trong `_session_window_open`; residual tải trong ngày lễ.
-- Trùng hydrate-leg trong phiên chưa xử lý; defer với dedupe cache key hiện có.
+- Trùng hydrate-leg trong phiên chưa xử lý; defer với dedupe cache key hiện có.\n- Parent status mapping đầy đủ: ailed nếu task raise/failed; skipped nếu không item executed; partial nếu một phần executed; success nếu executed và không failed (global_symbol_planner.py:316-323, data_ingest/tasks.py:2435-2445).
 - Continuation chunks sau 15:30 bị gate cắt; residual enqueue then skip nhanh, không provider call.
 
 ## 10. LIMIT
 
 Tối đa 3 vòng audit B3/B8 cho lỗi plan/code. Lỗi ngoại cảnh (rate-limit/model unavailable) không tính và đổi model theo pool.
 
-## 11. Phản biện B3 (vòng 1 và 2) → xử lý trong plan này
+## 11. Phản biện B3 (vòng 1, 2 và 3) → xử lý trong plan này
 
 | Objection | Xử lý trong revision |
 |---|---|
@@ -262,4 +272,4 @@ Tối đa 3 vòng audit B3/B8 cho lỗi plan/code. Lỗi ngoại cảnh (rate-li
 | r2 O20: claim/matrix thiếu | §3 claim status + §4 matrix thêm 2 file |
 | r2 O21: probe 30-day không AC | §2 AC9 |
 | r2 O22: wording AC1/AC5b | §2 AC1/AC5b |
-| Minor r1/r2 còn lại | §1.3, §4, §9, §10 tương ứng |
+| r3 O1-r3/R1: shard gate helper riêng TESTING-aware | §1.2 env TICKER_PREFETCH_SHARD_SESSION_ONLY, §1.4, §1.5, §4 9 test |\n| r3 R2: AC5b assert window + per-key + intraday | §2 AC5b, §5 protocol |\n| r3 R3: force-materializer removed (no caller) | §1.6, §3, §9 |\n| r3 R4: AC9 lệnh probe + verify commit | §2 AC9, §5 |\n| r3 M1-M8: traceability/import/duplicate time/failed mapping | §1.2, §1.6, §2, §11 |\n| Minor r1/r2/r3 còn lại | §1.3, §4, §9, §10 tương ứng |
