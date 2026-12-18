@@ -1,0 +1,24 @@
+{
+  "slice": "CUT-DUPLICATE-LOAD-0121",
+  "agent": "cut-duplicate-load-0121",
+  "branch": "feat/cut-duplicate-load-0121",
+  "worktrees": {
+    "repo": "D:\\Mujoco Projects\\wt\\cut-duplicate-load-0121"
+  },
+  "files": [
+    "packages/core/backend/src/config/**",
+    "packages/core/backend/src/data_ingest/**",
+    "packages/core/backend/src/market_data/**",
+    "docs/PLAN_CUT_DUPLICATE_LOAD_0121.md",
+    "docs/evidence/cut-duplicate-load-0121/**",
+    "docs/CLAIMS.md",
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md",
+    "docs/handoffs/**"
+  ],
+  "denyExemptions": [],
+  "startedAt": "2026-12-18T02:00:47.453Z",
+  "heartbeat": "2026-12-18T02:00:47.455Z",
+  "ttlMinutes": 480,
+  "status": "in-progress",
+  "note": "S6 DNSE-primary: session-gate price_board 180s + warm intraday 300s (2 lo hong 24/7), cat khuach dai REST fetch_realtime_price lookback 4 lan, flags PRICE_BOARD_SESSION_ONLY/WARM_INTRADAY_SESSION_ONLY/TICKER_PREFETCH_SESSION_ONLY, AC req/h giam (metrics S0) + freshness EOD; lessons L-002 L-M02 L-005 L-B01 L-B02 L-V01 L-V04 L-G02 L-M08"
+}
