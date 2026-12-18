@@ -61,15 +61,18 @@ class VnbrokerDailyHistoryGuardTests(TestCase):
 
 
 class IntradayCandidateOrderCircuitTests(TestCase):
-    def test_candidates_skip_open_provider_circuit(self):
+    def test_candidates_do_not_prefilter_by_circuit_open(self):
+        # S2 constraint 1: acquire_probe is the only transition owner; candidate builder must not pre-filter by is_circuit_open.
         from market_data.vnbroker_adapter import _build_intraday_source_candidates
 
         with patch('market_data.vnbroker_adapter._provider_available', side_effect=lambda s: str(s).upper() != 'SSI'):
-            with patch('market_data.vnbroker_adapter.is_circuit_open', side_effect=lambda s: str(s).upper() == 'KBS'):
-                self.assertEqual(_build_intraday_source_candidates('KBS'), ['VCI', 'DNSE'])
-            with patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False):
+            with patch('market_data.vnbroker_adapter.is_circuit_open', side_effect=lambda s: str(s).upper() == 'KBS') as m:
+                self.assertEqual(_build_intraday_source_candidates('KBS'), ['KBS', 'VCI', 'DNSE'])
+                m.assert_not_called()
+            with patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False) as m2:
                 result = _build_intraday_source_candidates('KBS')
                 self.assertTrue(result[0] == 'KBS')
+                m2.assert_not_called()
 
 
 class VnbrokerDailyHistoryRateLimitTests(TestCase):
@@ -84,7 +87,8 @@ class VnbrokerDailyHistoryRateLimitTests(TestCase):
 
     @patch('market_data.vnbroker_adapter.record_provider_success')
     @patch('market_data.vnbroker_adapter.record_provider_failure')
-    @patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False)
+    @patch('market_data.vnbroker_adapter.is_probe_owner', return_value=False)
+    @patch('market_data.vnbroker_adapter.acquire_probe', return_value=True)
     @patch('market_data.vnbroker_adapter.get_active_config', return_value=SimpleNamespace(data_source='VCI'))
     @patch('market_data.vnbroker_adapter.get_soc_vnbroker_config', return_value={'preferred_provider': 'VCI', 'fallback_providers': ['KBS']})
     @patch('market_data.vnbroker_adapter.import_module')
@@ -93,7 +97,8 @@ class VnbrokerDailyHistoryRateLimitTests(TestCase):
         import_module_mock,
         _get_soc,
         _get_active_config,
-        _is_circuit_open,
+        _acquire_probe,
+        _is_probe_owner,
         record_failure_mock,
         _record_success_mock,
     ):
@@ -108,11 +113,18 @@ class VnbrokerDailyHistoryRateLimitTests(TestCase):
             # New impl may raise VnbrokerRateLimitError; that's fine for this assertion.
             pass
 
-        record_failure_mock.assert_any_call('VCI', str(exc), rate_limited=True)
+        found = False
+        for c in record_failure_mock.call_args_list:
+            args, kwargs = c
+            if args[:2] == ('VCI', str(exc)) and kwargs.get('rate_limited') is True:
+                found = True
+                break
+        self.assertTrue(found, record_failure_mock.call_args_list)
 
     @patch('market_data.vnbroker_adapter.record_provider_success')
     @patch('market_data.vnbroker_adapter.record_provider_failure')
-    @patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False)
+    @patch('market_data.vnbroker_adapter.is_probe_owner', return_value=False)
+    @patch('market_data.vnbroker_adapter.acquire_probe', return_value=True)
     @patch('market_data.vnbroker_adapter.get_active_config', return_value=SimpleNamespace(data_source='VCI'))
     @patch('market_data.vnbroker_adapter.get_soc_vnbroker_config', return_value={'preferred_provider': 'VCI', 'fallback_providers': ['KBS']})
     @patch('market_data.vnbroker_adapter.import_module')
@@ -121,7 +133,8 @@ class VnbrokerDailyHistoryRateLimitTests(TestCase):
         import_module_mock,
         _get_soc,
         _get_active_config,
-        _is_circuit_open,
+        _acquire_probe,
+        _is_probe_owner,
         record_failure_mock,
         _record_success_mock,
     ):
@@ -135,11 +148,18 @@ class VnbrokerDailyHistoryRateLimitTests(TestCase):
         except Exception:
             pass
 
-        record_failure_mock.assert_any_call('VCI', str(exc), rate_limited=True)
+        found = False
+        for c in record_failure_mock.call_args_list:
+            args, kwargs = c
+            if args[:2] == ('VCI', str(exc)) and kwargs.get('rate_limited') is True:
+                found = True
+                break
+        self.assertTrue(found, record_failure_mock.call_args_list)
 
     @patch('market_data.vnbroker_adapter.record_provider_success')
     @patch('market_data.vnbroker_adapter.record_provider_failure')
-    @patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False)
+    @patch('market_data.vnbroker_adapter.is_probe_owner', return_value=False)
+    @patch('market_data.vnbroker_adapter.acquire_probe', return_value=True)
     @patch('market_data.vnbroker_adapter.get_active_config', return_value=SimpleNamespace(data_source='VCI'))
     @patch('market_data.vnbroker_adapter.get_soc_vnbroker_config', return_value={'preferred_provider': 'VCI', 'fallback_providers': ['KBS']})
     @patch('market_data.vnbroker_adapter.import_module')
@@ -148,7 +168,8 @@ class VnbrokerDailyHistoryRateLimitTests(TestCase):
         import_module_mock,
         _get_soc,
         _get_active_config,
-        _is_circuit_open,
+        _acquire_probe,
+        _is_probe_owner,
         record_failure_mock,
         _record_success_mock,
     ):
@@ -161,11 +182,18 @@ class VnbrokerDailyHistoryRateLimitTests(TestCase):
         except Exception:
             pass
 
-        record_failure_mock.assert_any_call('VCI', str(exc), rate_limited=True)
+        found = False
+        for c in record_failure_mock.call_args_list:
+            args, kwargs = c
+            if args[:2] == ('VCI', str(exc)) and kwargs.get('rate_limited') is True:
+                found = True
+                break
+        self.assertTrue(found, record_failure_mock.call_args_list)
 
     @patch('market_data.vnbroker_adapter.record_provider_success')
     @patch('market_data.vnbroker_adapter.record_provider_failure')
-    @patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False)
+    @patch('market_data.vnbroker_adapter.is_probe_owner', return_value=False)
+    @patch('market_data.vnbroker_adapter.acquire_probe', return_value=True)
     @patch('market_data.vnbroker_adapter.get_active_config', return_value=SimpleNamespace(data_source='VCI'))
     @patch('market_data.vnbroker_adapter.get_soc_vnbroker_config', return_value={'preferred_provider': 'VCI', 'fallback_providers': ['KBS']})
     @patch('market_data.vnbroker_adapter.import_module')
@@ -174,7 +202,8 @@ class VnbrokerDailyHistoryRateLimitTests(TestCase):
         import_module_mock,
         _get_soc,
         _get_active_config,
-        _is_circuit_open,
+        _acquire_probe,
+        _is_probe_owner,
         record_failure_mock,
         _record_success_mock,
     ):
@@ -191,7 +220,8 @@ class VnbrokerDailyHistoryRateLimitTests(TestCase):
 
     @patch('market_data.vnbroker_adapter.record_provider_success')
     @patch('market_data.vnbroker_adapter.record_provider_failure')
-    @patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False)
+    @patch('market_data.vnbroker_adapter.is_probe_owner', return_value=False)
+    @patch('market_data.vnbroker_adapter.acquire_probe', return_value=True)
     @patch('market_data.vnbroker_adapter.get_active_config', return_value=SimpleNamespace(data_source='VCI'))
     @patch('market_data.vnbroker_adapter.get_soc_vnbroker_config', return_value={'preferred_provider': 'VCI', 'fallback_providers': ['KBS']})
     @patch('market_data.vnbroker_adapter.import_module')
@@ -200,7 +230,8 @@ class VnbrokerDailyHistoryRateLimitTests(TestCase):
         import_module_mock,
         _get_soc,
         _get_active_config,
-        _is_circuit_open,
+        _acquire_probe,
+        _is_probe_owner,
         record_failure_mock,
         _record_success_mock,
     ):
@@ -214,7 +245,8 @@ class VnbrokerDailyHistoryRateLimitTests(TestCase):
 
     @patch('market_data.vnbroker_adapter.record_provider_success')
     @patch('market_data.vnbroker_adapter.record_provider_failure')
-    @patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False)
+    @patch('market_data.vnbroker_adapter.is_probe_owner', return_value=False)
+    @patch('market_data.vnbroker_adapter.acquire_probe', return_value=True)
     @patch('market_data.vnbroker_adapter.get_active_config', return_value=SimpleNamespace(data_source='VCI'))
     @patch('market_data.vnbroker_adapter.get_soc_vnbroker_config', return_value={'preferred_provider': 'VCI', 'fallback_providers': ['KBS']})
     @patch('market_data.vnbroker_adapter.import_module')
@@ -223,7 +255,8 @@ class VnbrokerDailyHistoryRateLimitTests(TestCase):
         import_module_mock,
         _get_soc,
         _get_active_config,
-        _is_circuit_open,
+        _acquire_probe,
+        _is_probe_owner,
         record_failure_mock,
         _record_success_mock,
     ):
@@ -247,7 +280,8 @@ class VnbrokerDailyHistoryRateLimitTests(TestCase):
 
     @patch('market_data.vnbroker_adapter.record_provider_success')
     @patch('market_data.vnbroker_adapter.record_provider_failure')
-    @patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False)
+    @patch('market_data.vnbroker_adapter.is_probe_owner', return_value=False)
+    @patch('market_data.vnbroker_adapter.acquire_probe', return_value=True)
     @patch('market_data.vnbroker_adapter.get_active_config', return_value=SimpleNamespace(data_source='VCI'))
     @patch('market_data.vnbroker_adapter.get_soc_vnbroker_config', return_value={'preferred_provider': 'VCI', 'fallback_providers': ['KBS']})
     @patch('market_data.vnbroker_adapter.import_module')
@@ -256,7 +290,8 @@ class VnbrokerDailyHistoryRateLimitTests(TestCase):
         import_module_mock,
         _get_soc,
         _get_active_config,
-        _is_circuit_open,
+        _acquire_probe,
+        _is_probe_owner,
         record_failure_mock,
         _record_success_mock,
     ):

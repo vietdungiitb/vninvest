@@ -21,7 +21,7 @@ class BatchSymbolFilterTests(SimpleTestCase):
     @patch('market_data.vnbroker_provider_health.get_soc_vnbroker_config', return_value={})
     @patch('market_data.vnbroker_adapter.get_soc_vnbroker_config', return_value={})
     @patch('market_data.vnbroker_adapter._load_quote_class')
-    @patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False)
+    @patch('market_data.vnbroker_adapter.acquire_probe', return_value=True)
     @patch('market_data.vnbroker_adapter._resolve_realtime_source', return_value='VCI')
     def test_batch_sends_only_fetchable_symbols_to_provider(
         self, _source_mock, _circuit_mock, load_cls_mock, _soc_mock,

@@ -219,14 +219,19 @@ import pandas as pd
 class ProviderMetricsWiringTests(SimpleTestCase):
     def setUp(self):
         from market_data import provider_metrics as pm
+        from market_data import vnbroker_adapter as va
 
         pm._last_warn = 0.0
         pm._queue = queue.Queue(maxsize=pm._QUEUE_MAX)
         pm._worker_started = False
+        # S2: adapter gates through acquire_probe; SimpleTestCase forbids DB (legacy acquire reads it).
+        self._probe_patch = patch.object(va, 'acquire_probe', return_value=True)
+        self._probe_patch.start()
 
     def tearDown(self):
         from market_data import provider_metrics as pm
 
+        self._probe_patch.stop()
         pm.flush_pending(timeout=1)
         # isolate: reset module globals so next test doesn't inherit warn throttle/queue state
         pm._last_warn = 0.0
@@ -277,6 +282,8 @@ class ProviderMetricsWiringTests(SimpleTestCase):
         with patch.object(va, '_build_intraday_source_candidates', return_value=['DNSE']), \
              patch.object(va, '_circuit_open_provider', return_value=False), \
              patch.object(va, '_circuit_record_provider'), \
+             patch.object(va, 'record_provider_success'), \
+             patch.object(va, 'record_provider_failure'), \
              patch.object(va, 'get_active_config', return_value=MagicMock(data_source='DNSE')), \
              patch.object(va, '_resolve_dnse_realtime_credentials', return_value=('k', 's')), \
              patch.object(va, '_fetch_dnse_realtime_frame', return_value=frame), \

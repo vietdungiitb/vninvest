@@ -40,10 +40,16 @@ class DnseRealtimeIntradayTests(SimpleTestCase):
             patch('market_data.vnbroker_adapter._circuit_open_provider', return_value=False),
             patch('market_data.vnbroker_adapter._circuit_record_provider'),
             patch('market_data.vnbroker_adapter.timezone'),
+            patch('market_data.vnbroker_adapter.acquire_probe', return_value=True),
+            patch('market_data.vnbroker_adapter.is_probe_owner', return_value=False),
+            patch('market_data.vnbroker_adapter.record_provider_success'),
+            patch('market_data.vnbroker_adapter.record_provider_outcome'),
+            patch('market_data.vnbroker_adapter.record_provider_failure'),
         ]
         started = [p.start() for p in patches]
         self.addCleanup(lambda: [p.stop() for p in patches])
-        candidates, cfg, circuit_open, circuit_record, tz = started
+        (candidates, cfg, circuit_open, circuit_record, tz,
+         acquire_probe, is_probe_owner, record_success, record_outcome, record_failure) = started
         tz.localdate.return_value.isoformat.return_value = '2026-12-17'
         return {
             'candidates': candidates,
@@ -51,6 +57,11 @@ class DnseRealtimeIntradayTests(SimpleTestCase):
             'circuit_open': circuit_open,
             'circuit_record': circuit_record,
             'tz': tz,
+            'acquire_probe': acquire_probe,
+            'is_probe_owner': is_probe_owner,
+            'record_success': record_success,
+            'record_outcome': record_outcome,
+            'record_failure': record_failure,
         }
 
     def test_dnse_realtime_locked_signature_order_desc(self):
@@ -164,6 +175,7 @@ class DnseRealtimeIntradayTests(SimpleTestCase):
              patch('identity_access.models.get_system_provider_credentials', return_value=None):
             frame, source = _fetch_intraday_frame('VNM', page_size=50)
 
+        # Empty frame records no circuit outcome (N8/AC5).
         mocks['circuit_record'].assert_not_called()
         self.assertTrue(frame.empty)
         self.assertIsNone(source)
@@ -224,6 +236,7 @@ class DnseRealtimeIntradayTests(SimpleTestCase):
                 frame, source = _fetch_intraday_frame('VNM', page_size=50)
 
         dnse_ctor.assert_not_called()
+        # Empty frame records no circuit outcome (N8/AC5).
         mocks['circuit_record'].assert_not_called()
         self.assertTrue(frame.empty)
         self.assertIsNone(source)

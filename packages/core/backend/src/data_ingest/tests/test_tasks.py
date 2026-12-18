@@ -757,17 +757,21 @@ class DataIngestBackfillTaskTests(TestCase):
 
 
 class IntradayVciFirstCircuitTests(TestCase):
-    def test_build_intraday_source_candidates_skips_open_circuit(self):
+    def test_build_intraday_source_candidates_does_not_prefilter_circuit(self):
+        # S2 constraint 1: acquire_probe is the only transition owner; candidate builder must
+        # not pre-filter by is_circuit_open (would block before acquire can run).
         from market_data.vnbroker_adapter import _build_intraday_source_candidates
 
         with patch('market_data.vnbroker_adapter._provider_available', side_effect=lambda s: str(s).upper() != 'SSI'):
-            with patch('market_data.vnbroker_adapter.is_circuit_open', side_effect=lambda s: str(s).upper() == 'KBS'):
+            with patch('market_data.vnbroker_adapter.is_circuit_open', side_effect=lambda s: str(s).upper() == 'KBS') as m:
                 result = _build_intraday_source_candidates('KBS')
-                self.assertEqual(result, ['VCI', 'DNSE'])
+                self.assertEqual(result, ['KBS', 'VCI', 'DNSE'])
+                m.assert_not_called()
 
-            with patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False):
+            with patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False) as m2:
                 result = _build_intraday_source_candidates('KBS')
                 self.assertTrue(result[0] == 'KBS')
+                m2.assert_not_called()
 
     def test_circuit_key_provider_exact_equality(self):
         from data_ingest.tasks import _circuit_key_provider
