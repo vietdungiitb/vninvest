@@ -197,7 +197,7 @@ class GlobalSymbolPlannerRunTests(TestCase):
         ingest_run = IngestRun.objects.get(pk=child_run_log.output_summary['ingest_run_id'])
         self.assertEqual(ingest_run.job.name, 'core-price-board-prefetch')
         self.assertEqual(ingest_run.state, IngestRun.StateChoices.SUCCESS)
-        materialize_mock.assert_called_once_with(symbols=['MWG'])
+        materialize_mock.assert_called_once_with(symbols=['MWG'], force_session_override=False)
 
     @patch('data_ingest.tasks.fetch_intraday_tape')
     def test_create_global_planner_run_executes_intraday_sync(self, fetch_intraday_tape_mock):

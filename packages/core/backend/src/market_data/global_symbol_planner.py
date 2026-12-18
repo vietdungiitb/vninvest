@@ -168,49 +168,64 @@ def execute_global_planner_run(service_run_log_id: int) -> dict[str, Any]:
         if str(item.get('dataset') or '').strip().lower() == GlobalSymbolCoverage.DatasetChoices.PRICE_BOARD_SNAPSHOT
     ]
     if price_board_items:
-        from data_ingest.models import IngestJob
+        from market_serving.realtime_prefetch import _session_allows
 
-        price_board_job, _ = IngestJob.objects.get_or_create(
-            name='core-price-board-prefetch',
-            defaults={
-                'source': IngestJob.SourceChoices.VNBROKER_PRICE_BOARD,
-                'status': IngestJob.StatusChoices.ACTIVE,
-                'schedule_seconds': 60,
-                'config': {},
-            },
-        )
-        if price_board_job.source != IngestJob.SourceChoices.VNBROKER_PRICE_BOARD:
-            price_board_job.source = IngestJob.SourceChoices.VNBROKER_PRICE_BOARD
-            price_board_job.save(update_fields=['source', 'updated_at'])
+        if not _session_allows('PRICE_BOARD_SESSION_ONLY'):
+            execution_results.append({
+                'dataset': GlobalSymbolCoverage.DatasetChoices.PRICE_BOARD_SNAPSHOT,
+                'service_key': 'vnbroker_price_board',
+                'run_log_id': None,
+                'summary': {
+                    'status': 'skipped',
+                    'reason': 'outside_trading_session',
+                    'gate_flag': 'PRICE_BOARD_SESSION_ONLY',
+                    'planned_items': len(price_board_items),
+                },
+            })
+        else:
+            from data_ingest.models import IngestJob
 
-        child_run_log = _create_child_run_log(
-            'vnbroker_price_board',
-            parent_run_log,
-            'global_market_data_planner_price_board_snapshot',
-        )
-        result = fetch_and_upsert_price_board.run(
-            job_id=price_board_job.id,
-            plan_items=price_board_items,
-            service_run_log_id=child_run_log.id,
-        )
-        summary['inserted'] += int(result.get('inserted') or 0)
-        summary['updated'] += int(result.get('updated') or 0)
-        summary['skipped_existing'] += int(result.get('skipped_existing') or 0)
-        summary['failed'] += int(result.get('failed_count') or 0)
-        summary['repaired_conflicts'] += int(result.get('repaired_conflicts') or 0)
-        execution_results.append({
-            'dataset': GlobalSymbolCoverage.DatasetChoices.PRICE_BOARD_SNAPSHOT,
-            'service_key': child_run_log.service.service_key,
-            'run_log_id': child_run_log.id,
-            'summary': {
-                'planned_items': int(result.get('planned_items') or len(price_board_items)),
-                'inserted': int(result.get('inserted') or 0),
-                'updated': int(result.get('updated') or 0),
-                'skipped_existing': int(result.get('skipped_existing') or 0),
-                'failed': int(result.get('failed_count') or 0),
-                'repaired_conflicts': int(result.get('repaired_conflicts') or 0),
-            },
-        })
+            price_board_job, _ = IngestJob.objects.get_or_create(
+                name='core-price-board-prefetch',
+                defaults={
+                    'source': IngestJob.SourceChoices.VNBROKER_PRICE_BOARD,
+                    'status': IngestJob.StatusChoices.ACTIVE,
+                    'schedule_seconds': 60,
+                    'config': {},
+                },
+            )
+            if price_board_job.source != IngestJob.SourceChoices.VNBROKER_PRICE_BOARD:
+                price_board_job.source = IngestJob.SourceChoices.VNBROKER_PRICE_BOARD
+                price_board_job.save(update_fields=['source', 'updated_at'])
+
+            child_run_log = _create_child_run_log(
+                'vnbroker_price_board',
+                parent_run_log,
+                'global_market_data_planner_price_board_snapshot',
+            )
+            result = fetch_and_upsert_price_board.run(
+                job_id=price_board_job.id,
+                plan_items=price_board_items,
+                service_run_log_id=child_run_log.id,
+            )
+            summary['inserted'] += int(result.get('inserted') or 0)
+            summary['updated'] += int(result.get('updated') or 0)
+            summary['skipped_existing'] += int(result.get('skipped_existing') or 0)
+            summary['failed'] += int(result.get('failed_count') or 0)
+            summary['repaired_conflicts'] += int(result.get('repaired_conflicts') or 0)
+            execution_results.append({
+                'dataset': GlobalSymbolCoverage.DatasetChoices.PRICE_BOARD_SNAPSHOT,
+                'service_key': child_run_log.service.service_key,
+                'run_log_id': child_run_log.id,
+                'summary': {
+                    'planned_items': int(result.get('planned_items') or len(price_board_items)),
+                    'inserted': int(result.get('inserted') or 0),
+                    'updated': int(result.get('updated') or 0),
+                    'skipped_existing': int(result.get('skipped_existing') or 0),
+                    'failed': int(result.get('failed_count') or 0),
+                    'repaired_conflicts': int(result.get('repaired_conflicts') or 0),
+                },
+            })
 
     intraday_items = [
         item for item in executable_items
@@ -223,7 +238,24 @@ def execute_global_planner_run(service_run_log_id: int) -> dict[str, Any]:
         intraday_items,
         queue_tier=input_summary.get('queue_tier'),
     )
+    intraday_session_allowed = True
     if intraday_items:
+        from market_serving.realtime_prefetch import _session_allows
+
+        intraday_session_allowed = _session_allows('WARM_INTRADAY_SESSION_ONLY')
+        if not intraday_session_allowed:
+            execution_results.append({
+                'dataset': 'intraday',
+                'service_key': 'vnbroker_intraday_tape',
+                'run_log_id': None,
+                'summary': {
+                    'status': 'skipped',
+                    'reason': 'outside_trading_session',
+                    'gate_flag': 'WARM_INTRADAY_SESSION_ONLY',
+                    'planned_items': len(intraday_items),
+                },
+            })
+    if intraday_items and intraday_session_allowed:
         child_run_log = _create_child_run_log(
             'vnbroker_intraday_tape',
             parent_run_log,
@@ -313,8 +345,19 @@ def execute_global_planner_run(service_run_log_id: int) -> dict[str, Any]:
                     },
                 })
 
+    session_skipped_count = sum(
+        1 for r in execution_results
+        if isinstance(r, dict)
+        and str(((r.get('summary') or {}).get('status')) or '').lower() == 'skipped'
+        and ((r.get('summary') or {}).get('reason')) == 'outside_trading_session'
+    )
+    executed_count = len(execution_results) - session_skipped_count
     if not plan_items:
         status = 'skipped'
+    elif session_skipped_count > 0 and executed_count == 0:
+        status = 'skipped'
+    elif session_skipped_count > 0 and executed_count > 0:
+        status = 'partial'
     elif summary['failed'] > 0 and (summary['inserted'] > 0 or summary['updated'] > 0 or summary['skipped_existing'] > 0):
         status = 'partial'
     elif summary['failed'] > 0:

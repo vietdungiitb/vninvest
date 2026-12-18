@@ -216,20 +216,46 @@ class DataIngestAdminViewSet(viewsets.ViewSet):
         }
         """
         from .tasks import fetch_and_upsert_price_board
+        from market_serving.realtime_prefetch import _session_allows
+
         ensure_service_registry()
+        force = str(request.query_params.get('force', '')).strip().lower() in {'1', 'true', 'yes'}
         service_run_log = ServiceRunLog.objects.create(
             service=get_registered_service('vnbroker_price_board'),
             status='queued',
             input_summary={
                 'trigger': 'data_ingest.trigger_price_board',
                 'requested_by': request.user.username,
+                'force_session_override': bool(force),
             },
             output_summary={},
         )
 
+        if not force and not _session_allows('PRICE_BOARD_SESSION_ONLY'):
+            service_run_log.status = 'skipped'
+            service_run_log.output_summary = {
+                'reason': 'outside_trading_session',
+                'gate_flag': 'PRICE_BOARD_SESSION_ONLY',
+            }
+            service_run_log.save(update_fields=['status', 'output_summary'])
+            response_serializer = IngestTriggerResponseSerializer(
+                {
+                    'task_id': None,
+                    'job_id': None,
+                    'service_run_log_id': service_run_log.id,
+                    'status': 'skipped',
+                    'started_at': __import__('django.utils.timezone', fromlist=['now']).now(),
+                    'message': 'Skipped outside trading session (use ?force=true to override)',
+                }
+            )
+            return Response(response_serializer.data, status=status.HTTP_200_OK)
+
         try:
             task = fetch_and_upsert_price_board.apply_async(
-                kwargs={'service_run_log_id': service_run_log.id},
+                kwargs={
+                    'service_run_log_id': service_run_log.id,
+                    'force_session_override': bool(force),
+                },
                 countdown=0,
             )
 

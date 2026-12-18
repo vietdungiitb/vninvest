@@ -1006,6 +1006,7 @@ def fetch_and_upsert_price_board(
     job_id: int = None,
     service_run_log_id: int | None = None,
     plan_items: list[dict] | None = None,
+    force_session_override: bool = False,
 ):
     """
     SM-P2.3: Fetch current price board and upsert into SymbolSnapshot.
@@ -1029,6 +1030,22 @@ def fetch_and_upsert_price_board(
             service_run_log = ServiceRunLog.objects.select_related('service').filter(pk=service_run_log_id).first()
             if service_run_log is not None:
                 _mark_run_log_running(service_run_log, getattr(self.request, 'id', ''))
+
+        if not force_session_override:
+            from market_serving.realtime_prefetch import _session_allows
+
+            if not _session_allows('PRICE_BOARD_SESSION_ONLY'):
+                if service_run_log is not None:
+                    from service_ops.tasks import _mark_run_log_finished as _finish
+                    _finish(
+                        service_run_log,
+                        status_value='skipped',
+                        output_summary={
+                            'reason': 'outside_trading_session',
+                            'gate_flag': 'PRICE_BOARD_SESSION_ONLY',
+                        },
+                    )
+                return {'status': 'skipped', 'reason': 'outside_trading_session'}
 
         if job_id:
             try:
@@ -1066,7 +1083,7 @@ def fetch_and_upsert_price_board(
                 )
             return {'status': 'skipped', 'reason': 'no_symbols'}
 
-        result = materialize_symbol_snapshot_from_vnbroker(symbols=symbols)
+        result = materialize_symbol_snapshot_from_vnbroker(symbols=symbols, force_session_override=force_session_override)
         count = result.get('upserted', 0)
         inserted = int(result.get('inserted') or 0)
         updated = int(result.get('updated') or 0)
@@ -1158,6 +1175,7 @@ def warm_intraday_universe(
     max_symbols: int | None = None,
     offset: int = 0,
     hot_only: bool | None = None,
+    force_session_override: bool = False,
 ):
     """
     Warm native intraday cache and hydrate canonical intraday rows.
@@ -1183,6 +1201,22 @@ def warm_intraday_universe(
         service_run_log = ServiceRunLog.objects.select_related('service').filter(pk=service_run_log_id).first()
         if service_run_log is not None:
             _mark_run_log_running(service_run_log, getattr(self.request, 'id', ''))
+
+    if not force_session_override:
+        from market_serving.realtime_prefetch import _session_allows
+
+        if not _session_allows('WARM_INTRADAY_SESSION_ONLY'):
+            if service_run_log is not None:
+                from service_ops.tasks import _mark_run_log_finished as _finish
+                _finish(
+                    service_run_log,
+                    status_value='skipped',
+                    output_summary={
+                        'reason': 'outside_trading_session',
+                        'gate_flag': 'WARM_INTRADAY_SESSION_ONLY',
+                    },
+                )
+            return {'status': 'skipped', 'reason': 'outside_trading_session'}
 
     job, _ = IngestJob.objects.get_or_create(
         name='intraday-universe-hydrate',

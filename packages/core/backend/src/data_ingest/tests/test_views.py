@@ -68,6 +68,6 @@ class DataIngestAdminViewTests(TestCase):
         self.assertEqual(service_run_log.status, 'queued')
         self.assertEqual(service_run_log.input_summary['requested_by'], self.user.username)
         price_board_apply_async_mock.assert_called_once_with(
-            kwargs={'service_run_log_id': service_run_log.id},
+            kwargs={'service_run_log_id': service_run_log.id, 'force_session_override': False},
             countdown=0,
         )
