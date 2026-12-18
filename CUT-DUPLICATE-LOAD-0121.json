@@ -3,12 +3,13 @@
   "agent": "cut-duplicate-load-0121",
   "branch": "feat/cut-duplicate-load-0121",
   "worktrees": {
-    "repo": "D:\\Mujoco Projects\\wt\\cut-duplicate-load-0121"
+    "repo": "D:/Mujoco Projects/wt/cut-duplicate-load-0121"
   },
   "files": [
     "packages/core/backend/src/config/**",
     "packages/core/backend/src/data_ingest/**",
     "packages/core/backend/src/market_data/**",
+    "packages/core/backend/src/market_serving/**",
     "docs/PLAN_CUT_DUPLICATE_LOAD_0121.md",
     "docs/evidence/cut-duplicate-load-0121/**",
     "docs/CLAIMS.md",
@@ -16,10 +17,9 @@
     "docs/handoffs/**"
   ],
   "denyExemptions": [],
-  "startedAt": "2026-12-18T02:00:47.453Z",
-  "heartbeat": "2026-12-18T03:55:00.896Z",
+  "startedAt": "2026-12-18T03:55:21.021Z",
+  "heartbeat": "2026-12-18T03:55:21.023Z",
   "ttlMinutes": 480,
-  "status": "done",
-  "note": "S6 DNSE-primary: session-gate price_board 180s + warm intraday 300s (2 lo hong 24/7), cat khuach dai REST fetch_realtime_price lookback 4 lan, flags PRICE_BOARD_SESSION_ONLY/WARM_INTRADAY_SESSION_ONLY/TICKER_PREFETCH_SESSION_ONLY, AC req/h giam (metrics S0) + freshness EOD; lessons L-002 L-M02 L-005 L-B01 L-B02 L-V01 L-V04 L-G02 L-M08",
-  "closedAt": "2026-12-18T03:55:00.894Z"
+  "status": "in-progress",
+  "note": "S6 amend scope: them market_serving (realtime_prefetch) theo B3 subq-go O4; gate 3 duong 24/7 (price_board, warm intraday, materialize snapshot) + cat lookback khuach dai; flags doc lap PRICE_BOARD/WARM/MATERIALIZER/TICKER_PREFETCH_SESSION_ONLY"
 }
