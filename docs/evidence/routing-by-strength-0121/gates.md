@@ -134,3 +134,16 @@ redis-cli -n <db> HGET core:1:circuit:kbs:company state
 - **`check-multi-agent` / `check-experiment-env` / pre-push gates**: chỉ chạy khi mở PR/push; slice này không push/merge.
 - **`service_ops.tests.test_vnbroker_batch_symbol_filter`**: label trong plan §4.2 **không tồn tại** — file thật là `market_data/tests/test_vnbroker_batch_symbol_filter.py`; đã chạy file thật thay thế.
 
+## 10. B8-fix vòng 1 (F1 major + F6 minor)
+
+- **Bối cảnh**: B8 ghế `opencode/subq-savant-1.4-free#max` (`B8-subq-oc.md`, `88604c233`) NEED_REVISION 0 blocker · 1 major (F1) · 6 minor. Ghế `opencode-go/iceman-contributor-free` PASS (`f8c7c10e9`).
+- **F1 fix**: `fetch_company_info`/`fetch_company_financials` lặp chain SSOT qua `_company_domain_chain` (`vnbroker_adapter.py:1829`; dùng chung cho `company`/`financials`), mỗi provider 1 helper (`:1851`, `:1984`) trả `None` khi fail/rỗng để thử provider kế; hết chain trả contract cũ (dict rỗng, **không raise**). Sanitize explicit source giữ nguyên qua `get_provider_chain` (DNSE ở domain cấm luôn bị loại → chain `KBS,VCI`).
+- **F6 fix**: `_acquire_listing_gate` (`:1217`) kiểm credential DNSE (`_resolve_dnse_listing_credentials`, `:1164`) **trước** `acquire_probe`/budget → thiếu credential thì 0 token bị tiêu.
+- **RED** (code cũ `a4f19a595` + test mới, VPS): `Ran 31 tests` · `FAILED (failures=4, errors=2)` · exit 1:
+  - FAIL `test_company_falls_back_to_vci_when_kbs_fails`, `test_company_explicit_dnse_falls_back_to_vci_never_dnse`, `test_financials_falls_back_to_vci_when_kbs_fails`, `test_financials_explicit_dnse_never_reaches_dnse` (`test_provider_routing.py:430,446,487,503`)
+  - ERROR `test_listing_gate_checks_dnse_credential_before_budget`, `test_listing_gate_proceeds_when_dnse_credential_available` (`:537,548` — thuộc tính mới chưa tồn tại)
+- **GREEN** (slice code): `test_provider_routing` `Ran 31 tests` · `OK` · exit 0; routing suite 2 file (`test_provider_routing identity_access.tests.test_broker_credentials`) `Ran 45 tests` · `OK` · exit 0 ở **cả** legacy mặc định và v2 explicit. Guard `test_company_all_providers_fail_returns_empty_contract`/`test_financials_all_providers_fail_returns_empty_contract` xanh (contract cũ giữ nguyên).
+- **Regression matrix 14 module** (cùng labels §3): legacy `304 tests / 12F / 39 skip`, v2 `304 / 12F / 39 skip` — **cùng 12 tên pre-existing**, 0 regression. `manage.py check` exit 0; `normalize-eol` OK.
+- **CHƯA CHẠY**: AC8/AC11 (deploy), AC12 ops `allowed_purposes` (B9), F2/F3/F5/F7 minor còn lại của B8 (ngoài brief F1+F6).
+
+

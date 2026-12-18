@@ -468,6 +468,8 @@ class ProviderBudgetWiringTests(SimpleTestCase):
                 vnbroker_adapter.fetch_intraday_tape_history('VNM', '2026-01-02', api_key='k', api_secret='s')
         # budget denied => no HTTP page fetched; quote object creation is irrelevant
 
+    # S4: đếm budget theo method của MỘT provider => pin legacy (v2 chain nhân theo provider).
+    @mock.patch.dict('os.environ', {'PROVIDER_ROUTING_V2_ENABLED': 'false'})
     def test_ac5_company_info_calls_budget_per_method(self):
         from market_data import vnbroker_adapter
         fake_company = mock.MagicMock()
@@ -483,6 +485,8 @@ class ProviderBudgetWiringTests(SimpleTestCase):
         # 4 methods => 4 acquires
         self.assertEqual(m_acq.call_count, 4)
 
+    # S4: đếm budget theo method của MỘT provider => pin legacy (v2 chain nhân theo provider).
+    @mock.patch.dict('os.environ', {'PROVIDER_ROUTING_V2_ENABLED': 'false'})
     def test_ac5_company_financials_calls_budget_per_method(self):
         from market_data import vnbroker_adapter
         fake_finance = mock.MagicMock()

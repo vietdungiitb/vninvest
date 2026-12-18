@@ -257,7 +257,9 @@ class AdapterRoutingWiringTests(SimpleTestCase):
              patch('vnbroker.api.company.Company', return_value=company) as company_cls:
             fetch_company_info('TPB', source='DNSE')
 
-        company_cls.assert_called_once_with(symbol='TPB', source='KBS')
+        sources = [call.kwargs['source'] for call in company_cls.call_args_list]
+        self.assertEqual(sources[0], 'KBS')
+        self.assertNotIn('DNSE', sources)
 
 
 class ListingChainTests(SimpleTestCase):
@@ -408,5 +410,149 @@ class ProviderMetricsDomainTests(SimpleTestCase):
         self.assertIn('listing', pm.DOMAINS)
         self.assertEqual(pm._normalize('listing', pm.DOMAINS), 'listing')
         self.assertEqual(pm._normalize('corporate_actions', pm.DOMAINS), 'corporate_actions')
+
+
+class CompanyFinancialsChainTests(SimpleTestCase):
+    """B8 F1: company/financials phải fallback KBS->VCI theo chain, không chỉ sanitize."""
+
+    def _company_clients(self):
+        kbs = MagicMock()
+        for method in ('overview', 'officers', 'shareholders', 'events'):
+            getattr(kbs, method).side_effect = TimeoutError('kbs timeout')
+        vci = MagicMock()
+        vci.overview.return_value = pd.DataFrame([{'company_name': 'ACB'}])
+        vci.officers.return_value = pd.DataFrame()
+        vci.shareholders.return_value = pd.DataFrame()
+        vci.events.return_value = pd.DataFrame()
+        return {'KBS': kbs, 'VCI': vci}
+
+    @patch.dict(os.environ, V2_ON)
+    def test_company_falls_back_to_vci_when_kbs_fails(self):
+        from market_data.vnbroker_adapter import fetch_company_info
+
+        clients = self._company_clients()
+        with patch('market_data.vnbroker_adapter.get_soc_vnbroker_config', return_value={}), \
+             patch('vnbroker.api.company.Company',
+                   side_effect=lambda symbol, source: clients[source]) as company_cls:
+            result = fetch_company_info('ACB')
+
+        self.assertEqual(result['overview'], {'company_name': 'ACB'})
+        self.assertEqual(
+            [call.kwargs['source'] for call in company_cls.call_args_list],
+            ['KBS', 'VCI'],
+        )
+
+    @patch.dict(os.environ, V2_ON)
+    def test_company_explicit_dnse_falls_back_to_vci_never_dnse(self):
+        from market_data.vnbroker_adapter import fetch_company_info
+
+        clients = self._company_clients()
+        with patch('market_data.vnbroker_adapter.get_soc_vnbroker_config', return_value={}), \
+             patch('vnbroker.api.company.Company',
+                   side_effect=lambda symbol, source: clients[source]) as company_cls:
+            fetch_company_info('ACB', source='DNSE')
+
+        sources = [call.kwargs['source'] for call in company_cls.call_args_list]
+        self.assertNotIn('DNSE', sources)
+        self.assertEqual(sources, ['KBS', 'VCI'])
+
+    @patch.dict(os.environ, V2_ON)
+    def test_company_all_providers_fail_returns_empty_contract(self):
+        from market_data.vnbroker_adapter import fetch_company_info
+
+        kbs = MagicMock()
+        vci = MagicMock()
+        for client in (kbs, vci):
+            for method in ('overview', 'officers', 'shareholders', 'events'):
+                getattr(client, method).side_effect = TimeoutError('timeout')
+        clients = {'KBS': kbs, 'VCI': vci}
+        with patch('market_data.vnbroker_adapter.get_soc_vnbroker_config', return_value={}), \
+             patch('vnbroker.api.company.Company',
+                   side_effect=lambda symbol, source: clients[source]):
+            result = fetch_company_info('ACB')
+
+        self.assertEqual(result, {'overview': {}, 'officers': [], 'shareholders': [], 'events': []})
+
+    def _finance_clients(self):
+        kbs = MagicMock()
+        for method in ('ratio', 'income_statement', 'balance_sheet'):
+            getattr(kbs, method).side_effect = TimeoutError('kbs timeout')
+        vci = MagicMock()
+        vci.ratio.return_value = pd.DataFrame([{'roe': 1.0}])
+        vci.income_statement.return_value = pd.DataFrame()
+        vci.balance_sheet.return_value = pd.DataFrame()
+        return {'KBS': kbs, 'VCI': vci}
+
+    @patch.dict(os.environ, V2_ON)
+    def test_financials_falls_back_to_vci_when_kbs_fails(self):
+        from market_data.vnbroker_adapter import fetch_company_financials
+
+        clients = self._finance_clients()
+        with patch('market_data.vnbroker_adapter.get_soc_vnbroker_config', return_value={}), \
+             patch('vnbroker.api.financial.Finance',
+                   side_effect=lambda symbol, source: clients[source]) as finance_cls:
+            result = fetch_company_financials('ACB')
+
+        self.assertEqual(result['ratio'], [{'roe': 1.0}])
+        self.assertEqual(
+            [call.kwargs['source'] for call in finance_cls.call_args_list],
+            ['KBS', 'VCI'],
+        )
+
+    @patch.dict(os.environ, V2_ON)
+    def test_financials_explicit_dnse_never_reaches_dnse(self):
+        from market_data.vnbroker_adapter import fetch_company_financials
+
+        clients = self._finance_clients()
+        with patch('market_data.vnbroker_adapter.get_soc_vnbroker_config', return_value={}), \
+             patch('vnbroker.api.financial.Finance',
+                   side_effect=lambda symbol, source: clients[source]) as finance_cls:
+            fetch_company_financials('ACB', source='DNSE')
+
+        sources = [call.kwargs['source'] for call in finance_cls.call_args_list]
+        self.assertNotIn('DNSE', sources)
+        self.assertEqual(sources, ['KBS', 'VCI'])
+
+    @patch.dict(os.environ, V2_ON)
+    def test_financials_all_providers_fail_returns_empty_contract(self):
+        from market_data.vnbroker_adapter import fetch_company_financials
+
+        kbs = MagicMock()
+        vci = MagicMock()
+        for client in (kbs, vci):
+            for method in ('ratio', 'income_statement', 'balance_sheet'):
+                getattr(client, method).side_effect = TimeoutError('timeout')
+        clients = {'KBS': kbs, 'VCI': vci}
+        with patch('market_data.vnbroker_adapter.get_soc_vnbroker_config', return_value={}), \
+             patch('vnbroker.api.financial.Finance',
+                   side_effect=lambda symbol, source: clients[source]):
+            result = fetch_company_financials('ACB')
+
+        self.assertEqual(result, {'ratio': [], 'income_statement': [], 'balance_sheet': []})
+
+
+class ListingGateCredentialOrderTests(SimpleTestCase):
+    """B8 F6: kiểm credential DNSE trước khi acquire probe/budget."""
+
+    def test_listing_gate_checks_dnse_credential_before_budget(self):
+        from market_data.vnbroker_adapter import _acquire_listing_gate
+
+        with patch('market_data.vnbroker_adapter._resolve_dnse_listing_credentials', return_value=None), \
+             patch('market_data.vnbroker_adapter.acquire_probe') as probe, \
+             patch('market_data.vnbroker_adapter.acquire_provider_budget') as budget:
+            with self.assertLogs('market_data.vnbroker_adapter', level='WARNING'):
+                self.assertEqual(_acquire_listing_gate('DNSE'), (False, False))
+        probe.assert_not_called()
+        budget.assert_not_called()
+
+    def test_listing_gate_proceeds_when_dnse_credential_available(self):
+        from market_data.vnbroker_adapter import _acquire_listing_gate
+
+        with patch('market_data.vnbroker_adapter._resolve_dnse_listing_credentials',
+                   return_value=('K', 'S', 'system_broker')), \
+             patch('market_data.vnbroker_adapter.acquire_probe', return_value=True), \
+             patch('market_data.vnbroker_adapter.acquire_provider_budget', return_value=True):
+            self.assertEqual(_acquire_listing_gate('DNSE'), (True, False))
+
 
 

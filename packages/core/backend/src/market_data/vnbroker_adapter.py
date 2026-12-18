@@ -1161,6 +1161,15 @@ def _listing_chain(preferred: str | None) -> list[str]:
     return [_resolve_realtime_source(preferred)]
 
 
+def _resolve_dnse_listing_credentials():
+    """Credential SSOT cho DNSE listing leg (purpose `listing`). None = không có."""
+    try:
+        from identity_access.broker_credentials import resolve_dnse_credentials
+        return resolve_dnse_credentials('listing')
+    except Exception:
+        return None
+
+
 def _build_listing_client(provider: str):
     """Tạo Listing client cho provider; DNSE cần credential SSOT (purpose listing).
 
@@ -1168,12 +1177,7 @@ def _build_listing_client(provider: str):
     """
     listing_class = _load_listing_adapter_class()
     if provider == 'DNSE':
-        resolved = None
-        try:
-            from identity_access.broker_credentials import resolve_dnse_credentials
-            resolved = resolve_dnse_credentials('listing')
-        except Exception:
-            resolved = None
+        resolved = _resolve_dnse_listing_credentials()
         if resolved is None:
             logger.warning(
                 'DNSE_LISTING_CREDENTIAL_UNAVAILABLE: skip DNSE listing leg '
@@ -1212,6 +1216,13 @@ def _fetch_listing_rows(listing_client, provider: str) -> list[dict[str, Any]]:
 
 def _acquire_listing_gate(provider: str) -> tuple[bool, bool]:
     """Circuit + budget gate cho domain listing. Trả (ok, probe_owned)."""
+    # F6 (B8): kiểm credential DNSE TRƯỚC khi acquire probe/budget để khỏi tốn token.
+    if provider == 'DNSE' and _resolve_dnse_listing_credentials() is None:
+        logger.warning(
+            'DNSE_LISTING_CREDENTIAL_UNAVAILABLE: skip DNSE listing leg '
+            '(purpose=listing chưa cấu hình / chưa nằm allowed_purposes).',
+        )
+        return False, False
     # S2: acquire_probe là owner duy nhất của transition open->half_open; không
     # pre-filter bằng is_circuit_open (sẽ chặn probe hồi phục).
     if not acquire_probe(provider, domain='listing'):
@@ -1815,19 +1826,36 @@ def fetch_intraday_tape_history(
             release_probe('DNSE', domain='intraday_history')
 
 
+def _company_domain_chain(source: str | None, domain: str) -> list[str]:
+    """Chain provider cho company/financials; legacy giữ 1 source resolve như hiện hữu."""
+    if routing_v2_enabled():
+        return get_provider_chain(domain, preferred=source, soc_config=get_soc_vnbroker_config())
+    return [_resolve_realtime_source(source)]
+
+
 def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
     """
     Fetch company profile details (overview, officers, shareholders, events) from vnbroker.
+
+    S4: thử lần lượt chain SSOT `company` (KBS->VCI); provider fail/rỗng theo ma trận
+    §2.2 thì sang provider kế. Hết chain => contract cũ: dict rỗng, không raise.
     """
     symbol_upper = symbol.upper()
-    # S4: sanitize explicit/hardcoded source qua bảng domain company (DNSE bị loại).
-    source = _resolve_realtime_source(source, domain='company') or 'KBS'
+    for provider in _company_domain_chain(source, 'company'):
+        payload = _fetch_company_info_from_provider(symbol_upper, provider)
+        if payload is not None:
+            return payload
+    return {'overview': {}, 'officers': [], 'shareholders': [], 'events': []}
+
+
+def _fetch_company_info_from_provider(symbol_upper: str, source: str) -> dict | None:
+    """Một provider cho company; None = fail/rỗng để caller thử provider kế."""
     v2 = circuit_v2_enabled()
     probe_owned = False
     if v2:
         if not acquire_probe(source, domain='company'):
             logger.warning('fetch_company_info skipped: circuit gate not acquired source=%s symbol=%s', source, symbol_upper)
-            return {'overview': {}, 'officers': [], 'shareholders': [], 'events': []}
+            return None
         probe_owned = is_probe_owner()
     agg_error: Exception | None = None
     try:
@@ -1913,6 +1941,8 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
                 record_provider_outcome(source, domain='company', outcome='empty', probe_owned=probe_owned)
             else:
                 record_provider_success(source, latency_ms=None, domain='company', probe_owned=probe_owned)
+        if not _any:
+            return None
         return {
             'overview': overview,
             'officers': officers,
@@ -1929,12 +1959,7 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
             err_class = classify_provider_error(e)
             record_provider_failure(source, str(e)[:500], rate_limited=(err_class == 'rate_limited'), domain='company', error_class=err_class, probe_owned=probe_owned)
         logger.error('Failed to fetch company info for %s from vnbroker: %s', symbol_upper, e)
-        return {
-            'overview': {},
-            'officers': [],
-            'shareholders': [],
-            'events': [],
-        }
+        return None
     finally:
         if v2:
             release_probe(source, domain='company')
@@ -1943,17 +1968,27 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
 def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'quarter') -> dict:
     """
     Fetch company ratios, income statement, and balance sheet from vnbroker.
+
+    S4: thử lần lượt chain SSOT `financials` (KBS->VCI); provider fail/rỗng theo
+    ma trận §2.2 thì sang provider kế. Hết chain => contract cũ: dict rỗng.
     """
     symbol_upper = symbol.upper()
     period_token = str(period or 'quarter').strip().lower() or 'quarter'
-    # S4: sanitize explicit/hardcoded source qua bảng domain financials (DNSE bị loại).
-    source = _resolve_realtime_source(source, domain='financials') or 'KBS'
+    for provider in _company_domain_chain(source, 'financials'):
+        payload = _fetch_company_financials_from_provider(symbol_upper, provider, period_token)
+        if payload is not None:
+            return payload
+    return {'ratio': [], 'income_statement': [], 'balance_sheet': []}
+
+
+def _fetch_company_financials_from_provider(symbol_upper: str, source: str, period_token: str) -> dict | None:
+    """Một provider cho financials; None = fail/rỗng để caller thử provider kế."""
     v2 = circuit_v2_enabled()
     probe_owned = False
     if v2:
         if not acquire_probe(source, domain='financials'):
             logger.warning('fetch_company_financials skipped: circuit gate not acquired source=%s symbol=%s', source, symbol_upper)
-            return {'ratio': [], 'income_statement': [], 'balance_sheet': []}
+            return None
         probe_owned = is_probe_owner()
     agg_error: Exception | None = None
     try:
@@ -2022,6 +2057,8 @@ def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'qu
                 record_provider_outcome(source, domain='financials', outcome='empty', probe_owned=probe_owned)
             else:
                 record_provider_success(source, latency_ms=None, domain='financials', probe_owned=probe_owned)
+        if not _any:
+            return None
         return {
             'ratio': ratios,
             'income_statement': income,
@@ -2037,11 +2074,7 @@ def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'qu
             err_class = classify_provider_error(e)
             record_provider_failure(source, str(e)[:500], rate_limited=(err_class == 'rate_limited'), domain='financials', error_class=err_class, probe_owned=probe_owned)
         logger.error('Failed to fetch company financials for %s from vnbroker: %s', symbol_upper, e)
-        return {
-            'ratio': [],
-            'income_statement': [],
-            'balance_sheet': [],
-        }
+        return None
     finally:
         if v2:
             release_probe(source, domain='financials')
