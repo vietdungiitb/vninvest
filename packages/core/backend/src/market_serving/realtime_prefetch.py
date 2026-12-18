@@ -135,21 +135,10 @@ def _stable_shard_id(symbol: str, shard_count: int) -> int:
     return int(total % shard_count)
 
 
-def _in_trading_session(now=None) -> bool:
-    """True khi đang trong phiên cần realtime (T2–T6, 08:30–15:30 ICT mặc định).
-
-    Corrective live-measured: scheduler/beat chạy 24/7 nhưng enqueue shard/hydrate ngoài phiên
-    chỉ đốt provider + tích backlog (nguồn 76k tin cuối tuần). Env-tunable toàn bộ.
-    """
+def _session_window_open(now=None) -> bool:
+    """True khi thoi diem nam trong cua so trading (T2-T6, 08:30-15:30 ICT mac dinh)."""
     from zoneinfo import ZoneInfo
 
-    session_only_raw = os.getenv('TICKER_PREFETCH_SESSION_ONLY')
-    if session_only_raw is None:
-        session_only = bool(DEFAULT_SESSION_ONLY)
-    else:
-        session_only = str(session_only_raw).strip().lower() in {'true', '1', 'yes'}
-    if not session_only:
-        return True
     try:
         tz = ZoneInfo(os.getenv('TICKER_PREFETCH_SESSION_TZ', 'Asia/Ho_Chi_Minh'))
         local_now = (now or timezone.now()).astimezone(tz)
@@ -164,6 +153,49 @@ def _in_trading_session(now=None) -> bool:
     except Exception as ex:
         logger.warning('session-gate check failed (fail-open): %s', ex)
         return True
+
+
+def _in_trading_session(now=None) -> bool:
+    """True khi dang trong phien can realtime (T2-T6, 08:30-15:30 ICT mac dinh).
+
+    Corrective live-measured: scheduler/beat chay 24/7 nhung enqueue shard/hydrate ngoai phien
+    chi dot provider + tich backlog. Env-tunable toan bo.
+    Giu nguyen semantics legacy cho scheduler/planner.
+    """
+    session_only_raw = os.getenv('TICKER_PREFETCH_SESSION_ONLY')
+    if session_only_raw is None:
+        session_only = bool(DEFAULT_SESSION_ONLY)
+    else:
+        session_only = str(session_only_raw).strip().lower() in {'true', '1', 'yes'}
+    if not session_only:
+        return True
+    return _session_window_open(now=now)
+
+
+def _is_testing_env() -> bool:
+    try:
+        from django.conf import settings
+
+        return bool(getattr(settings, 'TESTING', False))
+    except Exception:
+        return False
+
+
+def _session_gate_enabled(flag_env: str) -> bool:
+    """Gate moi: production default on, TESTING default off tru env explicit true."""
+    explicit = os.environ.get(flag_env)
+    if explicit is not None:
+        return str(explicit).strip().lower() in {'1', 'true', 'yes', 'on'}
+    if _is_testing_env():
+        return False
+    return True
+
+
+def _session_allows(flag_env: str, now=None) -> bool:
+    # allowed = not enabled OR window_open
+    if not _session_gate_enabled(flag_env):
+        return True
+    return _session_window_open(now=now)
 
 
 def _run_fetch_with_db_cleanup(fetch_fn, symbol: str, **kwargs):
@@ -497,6 +529,15 @@ def prefetch_realtime_ticker_shard(self, tier: str, shard_id: int) -> dict:
         tier: 'hot', 'warm', or 'cold'
         shard_id: shard number
     """
+
+    if not _session_allows('TICKER_PREFETCH_SHARD_SESSION_ONLY'):
+        return {
+            'status': 'skipped_offhours',
+            'reason': 'outside_trading_session',
+            'tier': tier,
+            'shard_id': shard_id,
+            'fetched': 0,
+        }
     try:
         from market_data.vnbroker_adapter import fetch_realtime_price
     except (ImportError, RuntimeError) as ex:

@@ -635,14 +635,23 @@ def _slice_listing_symbols(symbols: list[str], symbol_group_id: str) -> list[str
 
 
 def _pick_latest_bar(frame: pd.DataFrame):
-    """Chọn bar mới nhất theo cột 'time'; fallback iloc[0] khi thiếu/không parse được."""
-    try:
-        if 'time' in frame.columns:
+    """Chon bar moi nhat theo cot 'time'; fallback an toan khi khong parse duoc."""
+    if 'time' in frame.columns:
+        try:
             ts = pd.to_datetime(frame['time'], errors='coerce')
             if ts.notna().any():
                 return frame.loc[ts.idxmax()]
-    except Exception:
-        pass
+        except Exception:
+            pass
+        # cot time ton tai nhung khong parse duoc -> so sanh chuoi dau/cuoi
+        try:
+            first = str(frame['time'].iloc[0])
+            last = str(frame['time'].iloc[-1])
+            if first > last:
+                return frame.iloc[0]  # descending
+            return frame.iloc[-1]
+        except Exception:
+            return frame.iloc[0]
     return frame.iloc[0]
 
 
@@ -658,24 +667,21 @@ def _fetch_realtime_price_with_quote_class(
     frame = None
     last_error: Exception | None = None
     started = time.perf_counter()
-    for lookback_days in (0, 3, 7, 30):
-        start = today - dt_timedelta(days=lookback_days)
-        if not acquire_provider_budget(source, domain='realtime_price', priority='realtime'):
-            logger.warning('realtime_price budget denied provider=%s symbol=%s lookback=%s', source, symbol_upper, lookback_days)
-            return None
-        try:
-            frame = quote_client.history(
-                start=start.isoformat(),
-                end=today.isoformat(),
-                interval='1D',
-                show_log=False,
-            )
-        except Exception as exc:
-            last_error = exc
-            frame = None
-            continue
-        if frame is not None and not frame.empty:
-            break
+    lookback_days = 30
+    start = today - dt_timedelta(days=lookback_days)
+    if not acquire_provider_budget(source, domain='realtime_price', priority='realtime'):
+        logger.warning('realtime_price budget denied provider=%s symbol=%s lookback=%s', source, symbol_upper, lookback_days)
+        return None
+    try:
+        frame = quote_client.history(
+            start=start.isoformat(),
+            end=today.isoformat(),
+            interval='1D',
+            show_log=False,
+        )
+    except Exception as exc:
+        last_error = exc
+        frame = None
     elapsed_ms = (time.perf_counter() - started) * 1000
     if frame is None or frame.empty:
         if last_error is not None:
@@ -685,16 +691,12 @@ def _fetch_realtime_price_with_quote_class(
                 source,
                 last_error,
             )
-        # Ghi nhận thất bại thật — nếu không, console không có gì để hiển thị
-        # (trước đây mọi số liệu per-provider đều phải bịa).
         if record_outcome:
             record_provider_failure(source, str(last_error or 'empty frame'))
         return None
     if record_outcome:
         record_provider_success(source, elapsed_ms)
 
-    # VCI trả ascending (iloc[0] = cũ nhất), KBS trả descending — không đoán thứ tự,
-    # luôn chọn bar mới nhất theo cột 'time' (fix stale-row phát hiện khi điều tra VCI 400).
     row = _pick_latest_bar(frame)
     return {
         'symbol': symbol_upper,
@@ -706,7 +708,6 @@ def _fetch_realtime_price_with_quote_class(
         'fetched_at': now().isoformat(),
         'source': source,
     }
-
 
 def fetch_realtime_price(symbol: str, *, source: str | None = None) -> dict[str, Any] | None:
     """

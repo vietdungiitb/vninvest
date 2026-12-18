@@ -139,7 +139,7 @@ def fetch_realtime_tickers_from_vnbroker(symbols: list[str]) -> list[dict]:
     return tickers
 
 
-def materialize_symbol_snapshot_from_vnbroker(symbols: list[str] | None = None):
+def materialize_symbol_snapshot_from_vnbroker(symbols: list[str] | None = None, force_session_override: bool = False):
     """
     Drop-in replacement for materialize_symbol_snapshot() after legacy decommission.
     
@@ -193,8 +193,20 @@ def materialize_symbol_snapshot_from_vnbroker(symbols: list[str] | None = None):
 
         # Pre-fetch live prices via SSOT adapter (không gọi VciQuote trực tiếp)
         # Sử dụng batch fetch để tối ưu hóa hiệu năng và tránh 429 Too Many Requests.
-        from market_data.vnbroker_adapter import fetch_price_board_snapshots_batch
-        live_snapshots = fetch_price_board_snapshots_batch(target_symbols)
+        live_snapshots = {}
+        live_rest_skipped = False
+        if force_session_override:
+            from market_data.vnbroker_adapter import fetch_price_board_snapshots_batch
+            live_snapshots = fetch_price_board_snapshots_batch(target_symbols)
+        else:
+            from market_serving.realtime_prefetch import _session_allows
+
+            if _session_allows('PRICE_BOARD_SESSION_ONLY'):
+                from market_data.vnbroker_adapter import fetch_price_board_snapshots_batch
+                live_snapshots = fetch_price_board_snapshots_batch(target_symbols)
+            else:
+                live_rest_skipped = True
+                logger.info('materialize_symbol_snapshot: skipped live REST outside trading session')
         # Corrective live-measured: batch DailyPrice yesterday+today (2 queries) thay vì
         # 2 queries/symbol (~3100 queries → 7+ phút/task, tự flood beat 60s).
         _dp_yesterday = {
@@ -333,7 +345,7 @@ def materialize_symbol_snapshot_from_vnbroker(symbols: list[str] | None = None):
             len(live_prices),
         )
         return {
-            'status': 'ok',
+            'status': 'skipped_live_rest' if live_rest_skipped else 'ok',
             'symbols_count': len(target_symbols),
             'upserted': count,
             'inserted': inserted,
@@ -342,6 +354,7 @@ def materialize_symbol_snapshot_from_vnbroker(symbols: list[str] | None = None):
             'failed': failed,
             'failed_count': len(failed),
             'source': 'vnbroker_native',
+            'live_rest_skipped': live_rest_skipped,
         }
     
     except Exception as e:
