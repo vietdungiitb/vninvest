@@ -1,3 +1,10 @@
+## Entry 774: ROUTING-BY-STRENGTH-0121 (S4) B9 addendum — B8 PASS/AGREE, merge #740, deploy + ops purpose listing (2026-12-19)
+
+- **B8**: vòng 1 iceman-go PASS + subq-oc NEED_REVISION (F1 company/financials thiếu vòng fallback) → fix `60960ce11` → vòng 2 iceman-go PASS + subq-oc AGREE (0 blocker/major cả hai, mutation cắt chain đều đỏ đúng test). Chi tiết Entry 773.
+- **Merge + deploy**: PR #740 merged `4267a3d7c`; deploy staging exit 0; verify VPS @ sha merge, `get_provider_chain` present trong adapter (9 chỗ).
+- **Ops**: `SystemBrokerCredential(provider='dnse').allowed_purposes` thêm `'listing'` (trước: backfill/realtime) — resolver `resolve_dnse_credentials('listing')` trả credential OK.
+- **AC8 một phần**: metrics key domain mới `core:1:metrics:provider:VCI:corporate_actions:success:1h` đã tồn tại trên staging sau deploy (wiring corporate sống). Đo đầy đủ theo bảng §4.3 (từng key provider×domain + kỳ vọng PASS/FAIL) cần cửa sổ traffic phiên — CHƯA CHẠY phần còn lại; AC11 p95 company CHƯA CHẠY.
+- **Còn lại**: reservation F2 (chain không narrow theo config), F3 (tape-history entrypoint không qua bảng), F5 (AC6 mới kiểm key string), F7 hygiene tài liệu; theo dõi metrics `empty` của KBS/DNSE sau deploy (KBS IP-block, range 30d DNSE chưa xác minh trên path realtime_price).
 ## Entry 773: ROUTING-BY-STRENGTH-0121 (S4) — bảng routing domain→provider SSOT, wire entrypoint, corporate_actions/listing circuit+metrics (2026-12-18)
 
 - **Slice/Branch**: `ROUTING-BY-STRENGTH-0121` (S4) / `feat/routing-by-strength-0121` từ `origin/dev @ 5b10f733d` (plan `docs/PLAN_ROUTING_BY_STRENGTH_0121.md` @ `948d0848a`; HEAD evidence `8a470d57c` chỉ docs). Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/beam-contributor#max`; coder `opencode-go/subq-savant-1.4-free#max`; B3 auditors `opencode-go/iceman-contributor-free` (highest-variant: none-available) + `opencode/subq-savant-1.4-free#max` (AGREE x2 + reservation → B4 PASS, 6 ràng buộc).
