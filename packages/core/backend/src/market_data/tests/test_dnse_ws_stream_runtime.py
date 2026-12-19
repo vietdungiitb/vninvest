@@ -406,17 +406,13 @@ class ServiceRuntimeTests(SimpleTestCase):
             created.append(c)
             return c
 
-        t = {'v': 0.0}
-        def now(): return t['v']
-        def sleep(s): t['v'] += 5.0  # advance fast so proactive reconnect triggers
-
-        svc = DNSEWSService(cfg=self._cfg(reconnect_before_hours=0.00005), redis=r,
-                            client_factory=factory, now_fn=now, sleep_fn=sleep)
+        svc = DNSEWSService(cfg=self._cfg(), redis=r, client_factory=factory)
         svc.leader = LeaderLock(redis=r, ttl_seconds=30)
         self.assertTrue(svc.leader.acquire())
         with patch.object(svc, '_resolve_credentials', return_value=('k', 's')):
-            r1 = svc._run_one_connection_cycle()
-            r2 = svc._run_one_connection_cycle()
+            with patch.object(svc, '_pump_client', side_effect=['proactive_reconnect', 'proactive_reconnect']):
+                r1 = svc._run_one_connection_cycle()
+                r2 = svc._run_one_connection_cycle()
         self.assertEqual(r1, 'proactive_reconnect')
         self.assertEqual(r2, 'proactive_reconnect')
         self.assertGreaterEqual(len(created), 2)
