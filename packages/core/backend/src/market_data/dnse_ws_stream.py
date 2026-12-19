@@ -511,18 +511,21 @@ def _upsert_tick_rows(rows: list[dict[str, Any]]) -> int:
         created = IntradayTick.objects.bulk_create(objs, ignore_conflicts=True, batch_size=500)
         return len(created)
     except Exception:
-        # fallback per-row
+        # fallback per-row; raise if any row fails so caller does NOT XACK (X4)
         n = 0
+        failed = 0
         for obj in objs:
             try:
                 obj.save()
                 n += 1
             except Exception:
-                pass
+                failed += 1
+        if failed:
+            raise RuntimeError(f'dnse_ws bridge upsert partial failure failed={failed} ok={n}')
         return n
 
 def bridge_consume_once(r, *, group: str = BRIDGE_GROUP, consumer: str | None = None,
-                        count: int = 200, block_ms: int = 1000, claim_idle_ms: int = 30000,
+                        count: int = 200, block_ms: int | None = 1000, claim_idle_ms: int = 30000,
                         stream_keys: list[str] | None = None,
                         max_fence_by_symbol: dict[str, int] | None = None) -> dict[str, int]:
     """One bridge cycle: XAUTOCLAIM pending + XREADGROUP new + upsert + XACK.
@@ -574,7 +577,9 @@ def bridge_consume_once(r, *, group: str = BRIDGE_GROUP, consumer: str | None = 
     new_entries: list[tuple[str, str, dict[str, str]]] = []
     try:
         streams = {sk: '>' for sk in stream_keys}
-        res = r.xreadgroup(group, consumer, streams, count=count, block=block_ms)
+        # X3: block=0 means "block forever" in Redis; treat 0 as no-block.
+        xread_block = None if (block_ms is None or block_ms == 0) else int(block_ms)
+        res = r.xreadgroup(group, consumer, streams, count=count, block=xread_block)
         # res: [(stream_key, [(id, {field:val})...]), ...]
         for sk_raw, entries in (res or []):
             sk = sk_raw.decode('utf-8') if isinstance(sk_raw, (bytes, bytearray)) else str(sk_raw)
@@ -594,18 +599,38 @@ def bridge_consume_once(r, *, group: str = BRIDGE_GROUP, consumer: str | None = 
     for sk, entries in by_stream.items():
         symbol = _stream_symbol_from_key(sk)
         rows: list[dict[str, Any]] = []
+        row_ids: list[str] = []
         ack_ids: list[str] = []
         fence_filter = (max_fence_by_symbol or {}).get(symbol)
+        rest_seen: dict[tuple, int] = {}
         for entry_id, fields in entries:
             row = _build_tick_row_from_stream(symbol, entry_id, fields, fence_filter=fence_filter)
             if row is None:
                 stats['skipped'] += 1
                 ack_ids.append(entry_id)  # ack dropped/invalid to avoid poison
                 continue
+            # X8: REST rows need stable per-batch seq to avoid swallowing same-tuple ticks
+            if str(row.get('dedup_key', '')).startswith('rest:'):
+                base = (row.get('symbol'), str(row.get('timestamp')), str(row.get('price')), str(row.get('volume')), row.get('side'), row.get('match_type'), row.get('source'))
+                seq = rest_seen.get(base, 0)
+                rest_seen[base] = seq + 1
+                from market_data.tick_dedup import build_rest_dedup_key
+                row['dedup_key'] = build_rest_dedup_key(
+                    symbol=row['symbol'], timestamp=row['timestamp'], price=row['price'], volume=row['volume'],
+                    side=row['side'], match_type=row['match_type'], source=row['source'], seq_in_key=seq,
+                )
             rows.append(row)
-            ack_ids.append(entry_id)
+            row_ids.append(entry_id)
+        upsert_ok = True
         if rows:
-            stats['upserted'] += _upsert_tick_rows(rows)
+            try:
+                stats['upserted'] += _upsert_tick_rows(rows)
+            except Exception as exc:
+                upsert_ok = False
+                logger.warning('dnse_ws bridge upsert failed key=%s: %s (pending kept for retry)', sk, exc)
+        if upsert_ok:
+            ack_ids.extend(row_ids)
+        # X4: ACK only after successful DB write; failed rows stay pending for XAUTOCLAIM retry.
         if ack_ids:
             try:
                 r.xack(sk, group, *ack_ids)
@@ -634,10 +659,11 @@ class _WsClientProtocol:
 
 def _build_vnbroker_client(*, api_key: str, api_secret: str, on_message: Callable[[dict[str, Any]], None]):
     """Build real vnbroker DNSEWebSocketClient. Import lazily (only on VPS with vnbroker)."""
+    from vnbroker.connector.dnse.core.config import DNSEConfig  # type: ignore
     from vnbroker.connector.dnse.websocket import DNSEWebSocketClient  # type: ignore
 
-    # vnbroker 3.11.0 takes callbacks; we wrap to capture every frame as watchdog stamp.
-    client = DNSEWebSocketClient(api_key=api_key, api_secret=api_secret)
+    # vnbroker 3.11.0: __init__(config: DNSEConfig, *, encoding='json', reconnect=True)
+    client = DNSEWebSocketClient(DNSEConfig(api_key=api_key, api_secret=api_secret))
 
     # wrap on_message/_handle_message to stamp watchdog on any frame
     orig = getattr(client, '_handle_message', None)
@@ -829,36 +855,25 @@ class DNSEWSService:
         if self.writer:
             self.writer.enqueue_tick(symbol, self._build_stream_fields(symbol, data))
 
-    def _subscription_batches(self) -> list[list[str]]:
+    def _subscription_batches(self) -> list[dict[str, Any]]:
+        """Build subscribe batches matching vnbroker DNSEWebSocketClient.subscribe(channels, symbols, board_id=...)."""
         symbols = [s.upper() for s in (self.cfg.get('hot_symbols') or []) if str(s).strip()]
         self._symbols = symbols
         boards = [b.upper() for b in (self.cfg.get('boards') or ['G1']) if str(b).strip()]
         channels_per_symbol = max(1, int(self.cfg.get('channels_per_symbol') or 2))
         max_symbols = max(1, int(self.cfg.get('max_symbols_per_conn') or 50))
-        # cap by channel count (B4/plan 5.1: subscribe() cap theo số kênh)
-        max_channels = max_symbols * channels_per_symbol
-        all_channels: list[str] = []
-        for sym in symbols:
-            for board in boards:
-                all_channels.append(f"tick:{board}:{sym}")
-                if channels_per_symbol >= 2:
-                    all_channels.append(f"top_price:{board}:{sym}")
-        # split by channel cap
-        batches: list[list[str]] = []
-        for i in range(0, len(all_channels), max_channels):
-            batches.append(all_channels[i:i + max_channels])
-        return batches or [[]]
+        # aliases per vnbroker 3.11.0 CHANNEL_ALIASES: trade->tick, quote->top_price
+        channel_aliases = ['trade']
+        if channels_per_symbol >= 2:
+            channel_aliases.append('quote')
 
-    def _run_bridge_once_safe(self) -> None:
-        try:
-            stats = bridge_consume_once(self.redis,
-                                        count=int(self.cfg.get('bridge_batch') or 200),
-                                        block_ms=0,
-                                        claim_idle_ms=int(self.cfg.get('bridge_claim_idle_ms') or 30000))
-            if stats.get('upserted') or stats.get('claimed'):
-                logger.info('dnse_ws bridge stats=%s', stats)
-        except Exception as exc:
-            logger.warning('dnse_ws bridge cycle failed: %s', exc)
+        batches: list[dict[str, Any]] = []
+        for board in boards:
+            for i in range(0, len(symbols), max_symbols):
+                chunk = symbols[i:i + max_symbols]
+                if chunk:
+                    batches.append({'channels': list(channel_aliases), 'symbols': chunk, 'board_id': board})
+        return batches or [{'channels': list(channel_aliases), 'symbols': [], 'board_id': boards[0] if boards else 'G1'}]
 
     def _client_is_async(self, client) -> bool:
         return any(asyncio_iscoro(getattr(client, name, None)) for name in ('connect', 'run_until_stopped'))
@@ -910,8 +925,14 @@ class DNSEWSService:
         client = factory(api_key=api_key, api_secret=api_secret, on_message=self._on_message)
 
         batches = self._subscription_batches()
-        channels = [ch for b in batches for ch in b]
-        if not channels:
+        total_wire = 0
+        for b in batches:
+            if isinstance(b, dict):
+                if b.get('symbols'):
+                    total_wire += len(b.get('channels', []))
+            elif b:
+                total_wire += len(b)
+        if total_wire == 0:
             self._log('DNSE_WS_NO_CHANNELS')
             return 'no_channels'
 
@@ -923,18 +944,17 @@ class DNSEWSService:
         try:
             if is_async:
                 import asyncio
-                return asyncio.run(self._run_one_connection_cycle_async(client, batches, channels))
+                return asyncio.run(self._run_one_connection_cycle_async(client, batches, total_wire))
             connect_fn = getattr(client, 'connect', None)
             if callable(connect_fn):
                 connect_fn()
-            self._log('DNSE_WS_CONNECTED channels=%s symbols=%s', len(channels), len(self._symbols))
+            self._log('DNSE_WS_CONNECTED channels=%s symbols=%s', total_wire, len(self._symbols))
             sub_fn = getattr(client, 'subscribe', None)
             if callable(sub_fn):
                 for batch in batches:
-                    if batch:
-                        sub_fn(batch)
-            _metrics_set(self.redis, SUBSCRIPTIONS_KEY, len(channels))
-            self._log('DNSE_WS_SUBSCRIBED count=%s', len(channels))
+                    self._call_subscribe(sub_fn, batch)
+            _metrics_set(self.redis, SUBSCRIPTIONS_KEY, total_wire)
+            self._log('DNSE_WS_SUBSCRIBED count=%s', total_wire)
             return self._pump_client(client)
         finally:
             _metrics_set(self.redis, CONNECTIONS_KEY, 0)
@@ -954,23 +974,51 @@ class DNSEWSService:
             except Exception:
                 pass
 
-    async def _run_one_connection_cycle_async(self, client, batches, channels) -> str:
+    def _call_subscribe(self, sub_fn, batch):
+        """Support vnbroker subscribe(channels,symbols,board_id=...) and legacy fake subscribe(batch)."""
+        if isinstance(batch, dict):
+            channels = list(batch.get('channels') or [])
+            symbols = list(batch.get('symbols') or [])
+            board_id = str(batch.get('board_id') or 'G1')
+            if not symbols or not channels:
+                return
+            try:
+                sub_fn(channels, symbols, board_id=board_id)
+            except TypeError:
+                sub_fn(channels)
+        else:
+            if batch:
+                sub_fn(batch)
+
+    async def _run_one_connection_cycle_async(self, client, batches, total_wire) -> str:
         import asyncio
         connect_fn = getattr(client, 'connect', None)
         if callable(connect_fn):
             res = connect_fn()
             if asyncio_iscoro(res):
                 await res
-        self._log('DNSE_WS_CONNECTED channels=%s symbols=%s', len(channels), len(self._symbols))
+        self._log('DNSE_WS_CONNECTED channels=%s symbols=%s', total_wire, len(self._symbols))
         sub_fn = getattr(client, 'subscribe', None)
         if callable(sub_fn):
             for batch in batches:
-                if batch:
+                if isinstance(batch, dict):
+                    channels = list(batch.get('channels') or [])
+                    symbols = list(batch.get('symbols') or [])
+                    board_id = str(batch.get('board_id') or 'G1')
+                    if not symbols or not channels:
+                        continue
+                    try:
+                        res = sub_fn(channels, symbols, board_id=board_id)
+                    except TypeError:
+                        res = sub_fn(channels)
+                else:
+                    if not batch:
+                        continue
                     res = sub_fn(batch)
-                    if asyncio_iscoro(res):
-                        await res
-        _metrics_set(self.redis, SUBSCRIPTIONS_KEY, len(channels))
-        self._log('DNSE_WS_SUBSCRIBED count=%s', len(channels))
+                if asyncio_iscoro(res):
+                    await res
+        _metrics_set(self.redis, SUBSCRIPTIONS_KEY, total_wire)
+        self._log('DNSE_WS_SUBSCRIBED count=%s', total_wire)
         run_fn = getattr(client, 'run_until_stopped', None)
         task = asyncio.create_task(run_fn()) if callable(run_fn) else None
         try:
@@ -1010,7 +1058,6 @@ class DNSEWSService:
                 self._log('DNSE_WS_PROACTIVE_RECONNECT age=%ss', int(now - self._connected_since))
                 return 'proactive_reconnect'
             self._drain_client_messages(client)
-            self._run_bridge_once_safe()
             if runner_task and runner_task.done():
                 exc = runner_task.exception() if not runner_task.cancelled() else None
                 if exc:
@@ -1073,9 +1120,6 @@ class DNSEWSService:
             # drain fake/sync messages
             self._drain_client_messages(client)
 
-            # bridge inline (small batches) to keep flow moving in single-process tests
-            self._run_bridge_once_safe()
-
             # client thread died?
             if runner_thread and not runner_thread.is_alive():
                 if runner_err:
@@ -1125,13 +1169,20 @@ class DNSEWSService:
                 cycles += 1
                 if reason in {'leader_lost', 'DNSE_WS_DISABLED', 'DNSE_WS_SESSION_CLOSED', 'stopped', 'max_seconds'}:
                     return reason
-                # gap detection
+                # gap detection (X5: proactive reconnect is healthy rollover, not a data gap)
                 disconnected_for = max(0.0, self.now_fn() - before)
-                if disconnected_for >= float(self.cfg.get('gap_threshold_seconds') or 60) or reason in {'watchdog_timeout', 'client_error', 'client_stopped', 'proactive_reconnect'}:
+                frame_gap = max(0.0, self.now_fn() - self._last_frame_ts) if self._last_frame_ts else disconnected_for
+                gap_threshold = float(self.cfg.get('gap_threshold_seconds') or 60)
+                is_proactive = reason == 'proactive_reconnect'
+                # Catch up from the last real message, not from the length of a healthy cycle (X5).
+                should_catchup = frame_gap >= gap_threshold or reason in {'watchdog_timeout', 'client_error', 'client_stopped'}
+                if is_proactive and not should_catchup:
+                    self._log('DNSE_WS_PROACTIVE_RECONNECT_NO_GAP frame_gap=%.1fs threshold=%.1fs', frame_gap, gap_threshold)
+                if should_catchup:
                     self._last_gap_at = self.now_fn()
-                    self._log('DNSE_WS_GAP_DETECTED reason=%s disconnected_for=%.1fs', reason, disconnected_for)
+                    self._log('DNSE_WS_GAP_DETECTED reason=%s disconnected_for=%.1fs frame_gap=%.1fs', reason, disconnected_for, frame_gap)
                     try:
-                        self._run_gap_catchup(disconnected_for=disconnected_for)
+                        self._run_gap_catchup(disconnected_for=frame_gap)
                     except Exception as exc:
                         logger.warning('dnse_ws gap catchup failed: %s', exc)
 
@@ -1173,6 +1224,7 @@ class DNSEWSService:
         gap_seconds = float(disconnected_for)
         threshold_long = 15 * 60
         out = {'symbols': symbols, 'gap_seconds': gap_seconds, 'deferred': 0, 'fetched': 0, 'upserted': 0}
+        api_key, api_secret = self._resolve_credentials()
 
         for symbol in symbols:
             try:
@@ -1184,7 +1236,7 @@ class DNSEWSService:
                 else:
                     # long gap: full-day tape history with catchup priority across both acquire points
                     today = datetime.now().strftime('%Y-%m-%d')
-                    rows = fetch_intraday_tape_history(symbol, today, source='dnse_rest_catchup', priority='catchup')
+                    rows = fetch_intraday_tape_history(symbol, today, api_key=api_key, api_secret=api_secret, source='dnse_rest_catchup', priority='catchup')
                     # filter by gap_start
                     gap_start = datetime.fromtimestamp(self.now_fn() - gap_seconds, tz=dt_timezone.utc)
                     filtered = []
@@ -1200,22 +1252,29 @@ class DNSEWSService:
                             continue
                         if ts_parsed >= gap_start:
                             filtered.append(row)
-                    # upsert with rest: prefix dedup (B4 #4)
+                    # upsert with rest: prefix dedup (B4 #4) + stable seq per batch (X8)
                     tick_rows = []
                     from market_data.tick_dedup import build_rest_dedup_key
+                    rest_seen: dict[tuple, int] = {}
                     for rrow in filtered:
                         ts_val = rrow.get('timestamp')
                         if isinstance(ts_val, str):
                             ts_val = _parse_iso_ts(ts_val)
+                        side = str(rrow.get('side') or '').upper()
+                        match_type = str(rrow.get('match_type') or '')
+                        source = str(rrow.get('source') or 'dnse_rest_catchup')
+                        base = (symbol.upper(), str(ts_val), str(rrow.get('price')), str(int(rrow.get('volume') or 0)), side, match_type, source)
+                        seq = rest_seen.get(base, 0)
+                        rest_seen[base] = seq + 1
                         dedup_key = build_rest_dedup_key(
                             symbol=symbol,
                             timestamp=ts_val,
                             price=rrow.get('price'),
                             volume=rrow.get('volume'),
-                            side=str(rrow.get('side') or '').upper(),
-                            match_type=str(rrow.get('match_type') or ''),
-                            source=str(rrow.get('source') or 'dnse_rest_catchup'),
-                            seq_in_key=0,
+                            side=side,
+                            match_type=match_type,
+                            source=source,
+                            seq_in_key=seq,
                         )
                         tick_rows.append({
                             'symbol': symbol.upper(),
@@ -1223,8 +1282,8 @@ class DNSEWSService:
                             'price': rrow.get('price'),
                             'volume': int(rrow.get('volume') or 0),
                             'side': _normalize_side(rrow.get('side')),
-                            'match_type': str(rrow.get('match_type') or ''),
-                            'source': str(rrow.get('source') or 'dnse_rest_catchup'),
+                            'match_type': match_type,
+                            'source': source,
                             'dedup_key': dedup_key,
                         })
                     out['fetched'] += len(filtered)

@@ -442,17 +442,46 @@ class ServiceRuntimeTests(SimpleTestCase):
         r = FakeRedis()
         svc = DNSEWSService(cfg=self._cfg(hot_symbols=['A','B','C','D','E'], channels_per_symbol=2, max_symbols_per_conn=2), redis=r)
         batches = svc._subscription_batches()
-        # max_symbols_per_conn=2, channels_per_symbol=2 => max 4 channels per batch
+        # vnbroker 3.11.0: subscribe(channels, symbols, board_id=...) — wire count = len(channels) (aliases)
+        # cap splits by max_symbols_per_conn; channels are aliases (trade/quote)
         for b in batches:
-            self.assertLessEqual(len(b), 4)
-        total = [ch for b in batches for ch in b]
-        # 5 symbols * 2 channels = 10
-        self.assertEqual(len(total), 10)
+            self.assertIsInstance(b, dict)
+            self.assertLessEqual(len(b['symbols']), 2)
+            self.assertEqual(b['channels'], ['trade', 'quote'])
+        all_symbols = [s for b in batches for s in b['symbols']]
+        self.assertEqual(all_symbols, ['A', 'B', 'C', 'D', 'E'])
+
+    def test_quiet_period_renew_and_heartbeat_keep_running(self):
+        # X3: a long tick-silent stretch must not stop leader renew / heartbeat metric
+        r = FakeRedis()
+        svc = DNSEWSService(cfg=self._cfg(), redis=r, client_factory=lambda **kw: FakeWsClient())
+        svc.leader = LeaderLock(redis=r, ttl_seconds=30)
+        self.assertTrue(svc.leader.acquire())
+        t = {'v': 1000.0}
+        renews = []
+        loops = {'n': 0}
+        def now():
+            return t['v']
+        def sleep(seconds):
+            t['v'] += 1.0  # 1s per iteration, no frame ever arrives
+            loops['n'] += 1
+            if loops['n'] >= 30:
+                svc.stop()
+        svc.now_fn = now
+        svc.sleep_fn = sleep
+        with patch.object(svc, '_renew_or_lose', side_effect=lambda: (renews.append(1), True)[1]):
+            with patch.object(svc, '_resolve_credentials', return_value=('k', 's')):
+                reason = svc._run_one_connection_cycle()
+        self.assertEqual(reason, 'stopped')
+        # renew_every=10s over ~30s => >= 2 renews; heartbeat every 30s => key set
+        self.assertGreaterEqual(len(renews), 2)
+        self.assertIsNotNone(r.get(HEARTBEAT_KEY))
 
 
 class GapCatchupTests(SimpleTestCase):
-    def test_fetch_intraday_tape_history_uses_priority_at_both_acquire_points(self):
-        # B4/AC6: priority='catchup' phải đi qua CẢ HAI điểm acquire
+    def test_fetch_intraday_tape_history_raw_path_acquire_point_1_uses_catchup(self):
+        # B4/AC6 X7: point 1 (inside _fetch_dnse_raw_trades, adapter:1599) must use priority=catchup.
+        # Do NOT mock _fetch_dnse_raw_trades; exercise real helper so mutation at :1599 is caught.
         from market_data.vnbroker_adapter import fetch_intraday_tape_history
 
         acquire_calls = []
@@ -460,29 +489,23 @@ class GapCatchupTests(SimpleTestCase):
             acquire_calls.append({'provider': provider, 'domain': domain, 'priority': priority})
             return True
 
-        fake_q = SimpleNamespace()
-        fake_df = None  # force fallback to df path? but raw_records path returns [] => no df needed
-        # make raw trades return a small list
-        raw_records = [
-            {'time': 1766120400000, 'matchPrice': 85000, 'matchQtty': 100, 'side': 'B', 'boardId': 'G1'}
-        ]
+        # get_trades callable => raw path runs and hits acquire point 1
+        def fake_get_trades(**kwargs):
+            # return no records to stop after one page
+            return ({}, {'trades': []})
+        fake_q = SimpleNamespace(_market=SimpleNamespace(get_trades=fake_get_trades))
 
         with patch('market_data.vnbroker_adapter.acquire_provider_budget', side_effect=fake_acquire):
             with patch('market_data.vnbroker_adapter._dnse_quote', return_value=fake_q):
-                with patch('market_data.vnbroker_adapter._fetch_dnse_raw_trades', wraps=None) as mock_raw:
-                    # simulate raw path: return records (so second acquire not hit)
-                    mock_raw.return_value = raw_records
-                    with patch('market_data.vnbroker_adapter.circuit_v2_enabled', return_value=False):
-                        with patch('market_data.vnbroker_adapter.is_probe_owner', return_value=False):
-                            rows = fetch_intraday_tape_history('VNM', '2026-12-21', priority='catchup')
+                with patch('market_data.vnbroker_adapter.circuit_v2_enabled', return_value=False):
+                    with patch('market_data.vnbroker_adapter.is_probe_owner', return_value=False):
+                        rows = fetch_intraday_tape_history('VNM', '2026-12-21', priority='catchup')
 
-        # raw path used => _fetch_dnse_raw_trades called with priority='catchup'
-        mock_raw.assert_called_once()
-        _, kwargs = mock_raw.call_args
-        self.assertEqual(kwargs.get('priority'), 'catchup')
+        self.assertTrue(any(c['priority'] == 'catchup' and c['domain'] == 'intraday_tape_history' for c in acquire_calls),
+                        f'expected catchup acquire at point 1, got {acquire_calls}')
 
     def test_fetch_intraday_tape_history_df_fallback_uses_priority(self):
-        # B4/AC6: điểm acquire thứ 2 (df fallback) cũng nhận priority='catchup'
+        # B4/AC6: point 2 (df fallback, adapter:1678) also receives priority='catchup'
         from market_data.vnbroker_adapter import fetch_intraday_tape_history
 
         acquire_calls = []
@@ -499,7 +522,8 @@ class GapCatchupTests(SimpleTestCase):
                             rows = fetch_intraday_tape_history('VNM', '2026-12-21', priority='catchup')
 
         # second acquire point (df fallback) should have been called with priority catchup
-        self.assertTrue(any(c['priority'] == 'catchup' and c['domain'] == 'intraday_tape_history' for c in acquire_calls))
+        self.assertTrue(any(c['priority'] == 'catchup' and c['domain'] == 'intraday_tape_history' for c in acquire_calls),
+                        f'expected catchup acquire at point 2, got {acquire_calls}')
 
 
 class SecretScrubTests(SimpleTestCase):
@@ -586,3 +610,40 @@ class ServiceGapCatchupTests(SimpleTestCase):
                 svc._run_gap_catchup(disconnected_for=30)  # short
         self.assertEqual(frame_calls, ['VNM'])
         tape.assert_not_called()
+
+
+class BridgeAckAndRestDedupTests(SimpleTestCase):
+    def test_no_ack_when_upsert_fails(self):
+        # X4: DB fail => no XACK, message stays pending for XAUTOCLAIM retry
+        r = FakeRedis()
+        entry_id = r.xadd('vninvest:ticks:VNM', {
+            'symbol': 'VNM', 'timestamp': '2026-12-21T09:00:01+07:00', 'time': '09:00:01',
+            'price': '85000', 'volume': '100', 'side': 'buy', 'match_type': 'NormalMatch',
+            'source': 'dnse_ws', 'leader_fence': '1',
+        }, maxlen=500)
+        ensure_consumer_group(r, 'vninvest:ticks:VNM', BRIDGE_GROUP)
+        with patch('market_data.dnse_ws_stream._upsert_tick_rows', side_effect=RuntimeError('db down')):
+            stats = bridge_consume_once(r, consumer='c1', block_ms=None, stream_keys=['vninvest:ticks:VNM'])
+        self.assertEqual(stats['acked'], 0)
+        g = r.groups[('vninvest:ticks:VNM', BRIDGE_GROUP)]
+        self.assertIn(entry_id, g['pending'])
+
+    def test_rest_same_tuple_same_batch_gets_distinct_seq_keys(self):
+        # X8: two REST ticks same tuple in one batch must not collapse to one dedup key
+        r = FakeRedis()
+        fields = {
+            'symbol': 'VNM', 'timestamp': '2026-12-21T09:00:01+07:00', 'time': '09:00:01',
+            'price': '85000', 'volume': '100', 'side': 'buy', 'match_type': 'NormalMatch',
+            'source': 'rest',
+        }
+        r.xadd('vninvest:ticks:VNM', fields, maxlen=500)
+        r.xadd('vninvest:ticks:VNM', fields, maxlen=500)
+        ensure_consumer_group(r, 'vninvest:ticks:VNM', BRIDGE_GROUP)
+        upserted = []
+        with patch('market_data.dnse_ws_stream._upsert_tick_rows', side_effect=lambda rows: (upserted.extend(rows) or len(rows))):
+            stats = bridge_consume_once(r, consumer='c1', block_ms=None, stream_keys=['vninvest:ticks:VNM'])
+        self.assertEqual(stats['upserted'], 2)
+        keys = [row['dedup_key'] for row in upserted]
+        self.assertEqual(len(keys), 2)
+        self.assertNotEqual(keys[0], keys[1])
+        self.assertTrue(all(k.startswith('rest:') for k in keys))

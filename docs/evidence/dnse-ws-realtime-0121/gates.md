@@ -115,3 +115,26 @@ ssh -o BatchMode=yes root@14.225.255.47 "docker logs --tail 120 vninvest-core-wo
 - The async vnbroker client path is best-effort (single event loop per cycle); fake/sync client path covered by VPS-passing tests. Real vnbroker 3.11.0 behavior to confirm Monday.
 - Cross-source WS+REST cùng tick thật có thể tạo 2 row (đã đo, overlap=1/tick).
 - `B3-deepseek-r2.md` left untracked as instructed.
+
+## B8-fix (2026-12-19, coder subq-go) - danh gia partial cua iceman
+
+Partial cua iceman duoc GIU: X1 (`DNSEConfig`), X2 (alias `trade`/`quote` + `symbols`/`board_id`), X3 (block 0 -> None), X4 (XACK chi sau upsert thanh cong), X5 (proactive khong tinh gap, catch-up theo frame gap), X6 (credential cho tape history), X8 (REST occurrence index trong batch).
+Sua them: bo bridge inline khoi pump (`_run_bridge_once_safe` khong con goi trong `_pump_client`/`_pump_client_async`) de khong chan event loop; `catchup_gap` dung `frame_gap` cho moi reason (khong dung do dai chu ky); them test khoang lang `test_quiet_period_renew_and_heartbeat_keep_running`.
+
+Lenh + ket qua that (VPS staging, runbook §12.3, DB tam `dnse_ws_b8fix_subq` / `dnse_ws_b8fix_mut`, DROP WITH (FORCE) sau moi lan):
+
+- RED baseline `0902fa79a` + overlay `test_dnse_ws_stream_prodpath.py`:
+  `docker run ... --entrypoint python vninvest-core-api:cutover manage.py test market_data.tests.test_dnse_ws_stream_prodpath --noinput`
+  => `Ran 2 tests ... FAILED (errors=2)` - **RC 1** (code cu: constructor TypeError + wire name ValueError).
+- GREEN fixed (3 module + prodpath):
+  `... manage.py test market_data.tests.test_dnse_ws_stream_dedup market_data.tests.test_dnse_ws_stream_config_session market_data.tests.test_dnse_ws_stream_runtime market_data.tests.test_dnse_ws_stream_prodpath --noinput`
+  => `Ran 42 tests in 0.430s` - `OK` - **RC 0**.
+- `manage.py check` => `System check identified no issues (0 silenced).` - **RC 0**.
+- Regression 6 module (gates set):
+  `... manage.py test market_data.tests.test_vnbroker_realtime_latest market_data.tests.test_vnbroker_adapter_circuit_fallback market_data.tests.test_provider_metrics market_serving.tests.test_realtime_prefetch market_data.tests.test_provider_budget market_data.tests.test_circuit_v2 --noinput`
+  => `Ran 125 tests in 11.381s` - `OK (skipped=39)` - **RC 0**.
+- Mutation b1 (`vnbroker_adapter.py:1599` hardcode `backfill`): `test_fetch_intraday_tape_history_raw_path_acquire_point_1_uses_catchup` => `FAILED (failures=1)` - **RC 1**.
+- Mutation b2 (`vnbroker_adapter.py:1678` hardcode `backfill`): `test_fetch_intraday_tape_history_df_fallback_uses_priority` => `FAILED (failures=1)` - **RC 1**.
+- Teardown: `DROP DATABASE ... WITH (FORCE)` - **RC 0**; `normalize-eol` => OK.
+
+Luu y: DB `dnse_ws_0121r` con lai tu lan gates truoc da duoc drop khi don dep (0 connection, WITH (FORCE) RC 0); khong con DB `dnse_ws*` nao tren VPS.
