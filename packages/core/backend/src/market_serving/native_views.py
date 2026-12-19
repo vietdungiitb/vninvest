@@ -976,6 +976,11 @@ class RealtimeDepthChartView(APIView):
         from identity_access.permissions import require_pat_scopes_or_human_session
         require_pat_scopes_or_human_session(request, 'market:read')
         symbol = symbol.upper()
+        from django.conf import settings as django_settings
+        if getattr(django_settings, 'DEPTH_CHART_WS_ENABLED', False):
+            # S7 DEPTH-CHART-0122: doc hash depth S3; fail-closed trong depth_source.
+            from market_serving.depth_source import get_depth_snapshot
+            return Response({'symbol': symbol, **get_depth_snapshot(symbol)})
         return Response({
             'symbol': symbol,
             'bids': [],

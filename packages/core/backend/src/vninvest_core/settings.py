@@ -495,6 +495,10 @@ DNSE_WS_LEADER_LOCK_TTL = int(os.environ.get('DNSE_WS_LEADER_LOCK_TTL', '30'))
 DNSE_WS_REDIS_MEMORY_GUARD_MB = int(os.environ.get('DNSE_WS_REDIS_MEMORY_GUARD_MB', '512'))
 DNSE_WS_MAX_STREAM_KEYS = int(os.environ.get('DNSE_WS_MAX_STREAM_KEYS', '200'))
 
+# S7 depth chart (DEPTH-CHART-0122) - doc hash depth do S3 ghi; flag default off = payload cu nguyen ven.
+DEPTH_CHART_WS_ENABLED = os.environ.get('DEPTH_CHART_WS_ENABLED', 'false').lower() in ('1', 'true', 'yes', 'on')
+DEPTH_CHART_STALE_SECONDS = int(os.environ.get('DEPTH_CHART_STALE_SECONDS', '60'))
+
 
 # CPS-P01: Global market-data daily bootstrap policy for missing coverage symbols.
 GLOBAL_MARKET_DATA_DAILY_BOOTSTRAP_DAYS_DEFAULT = 365
