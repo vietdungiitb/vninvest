@@ -482,6 +482,20 @@ if not DEBUG and not CSRF_TRUSTED_ORIGINS:
 
 REDIS_URL = os.environ.get('REDIS_URL', 'redis://localhost:6379/1')
 
+# S3 DNSE WS realtime (DNSE-WS-REALTIME-0121) - DB primary: VnbrokerRuntimeConfig.extra['dnse_ws']; env secondary override.
+DNSE_WS_ENABLED = os.environ.get('DNSE_WS_ENABLED', 'false').lower() in ('1', 'true', 'yes', 'on')
+DNSE_WS_SESSION_ONLY = os.environ.get('DNSE_WS_SESSION_ONLY', 'true').lower() in ('1', 'true', 'yes', 'on')
+DNSE_WS_HOT_SYMBOLS = os.environ.get('DNSE_WS_HOT_SYMBOLS', 'VNM,VCB,HPG')
+DNSE_WS_BOARDS = os.environ.get('DNSE_WS_BOARDS', 'G1')
+DNSE_WS_RECONNECT_BEFORE_HOURS = float(os.environ.get('DNSE_WS_RECONNECT_BEFORE_HOURS', '7.5'))
+DNSE_WS_GAP_THRESHOLD_SECONDS = int(os.environ.get('DNSE_WS_GAP_THRESHOLD_SECONDS', '60'))
+DNSE_WS_GAP_CATCHUP_MAX_SYMBOLS = int(os.environ.get('DNSE_WS_GAP_CATCHUP_MAX_SYMBOLS', '20'))
+DNSE_WS_STREAM_MAXLEN_TICKS = int(os.environ.get('DNSE_WS_STREAM_MAXLEN_TICKS', '500'))
+DNSE_WS_LEADER_LOCK_TTL = int(os.environ.get('DNSE_WS_LEADER_LOCK_TTL', '30'))
+DNSE_WS_REDIS_MEMORY_GUARD_MB = int(os.environ.get('DNSE_WS_REDIS_MEMORY_GUARD_MB', '512'))
+DNSE_WS_MAX_STREAM_KEYS = int(os.environ.get('DNSE_WS_MAX_STREAM_KEYS', '200'))
+
+
 # CPS-P01: Global market-data daily bootstrap policy for missing coverage symbols.
 GLOBAL_MARKET_DATA_DAILY_BOOTSTRAP_DAYS_DEFAULT = 365
 GLOBAL_MARKET_DATA_DAILY_BOOTSTRAP_DAYS_MIN = 1
@@ -689,6 +703,21 @@ CELERY_BEAT_SCHEDULE = {
         'expire_seconds': int(os.getenv('REALTIME_SCHEDULER_EXPIRE_SECONDS', '30') or 30),
     },
     
+    # S3 DNSE WS realtime (DNSE-WS-REALTIME-0121): leader ensure + bridge
+    # Bridge 5s trong phien (task tu no-op khi khong co stream); drain van chay 5s (nhe).
+    'ensure-dnse-ws-stream-60s': {
+        'task': 'market_data.tasks.run_dnse_ws_stream_task',
+        'schedule': 60.0,
+        'options': {'queue': SCHEDULER_QUEUE_MAP.get('ensure-dnse-ws-stream-60s', 'realtime_stream')},
+        'expire_seconds': 55,
+    },
+    'bridge-dnse-ws-ticks-5s': {
+        'task': 'market_data.tasks.bridge_dnse_ws_ticks',
+        'schedule': 5.0,
+        'options': {'queue': SCHEDULER_QUEUE_MAP.get('bridge-dnse-ws-ticks-5s', 'realtime_prefetch')},
+        'expire_seconds': 10,
+    },
+
     # === Ops/Admin tasks ===
     # SM-P5.5: Daily DB backup at 02:00 AM Hanoi time
     'daily-db-backup-2am': {
