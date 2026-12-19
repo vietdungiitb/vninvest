@@ -21,6 +21,7 @@ from django.utils import timezone
 from django.utils.timezone import now
 
 from .models import VnbrokerRuntimeConfig
+from .provider_routing import get_provider_chain, routing_v2_enabled
 from .vnbroker_provider_health import (
     _circuit_open_provider,
     _circuit_record_provider,
@@ -37,6 +38,15 @@ from .vnbroker_provider_health import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _record_provider_metric(provider: str, domain: str, outcome: str) -> None:
+    """Metrics additive/fail-open: lỗi metrics không bao giờ chặn luồng dữ liệu."""
+    try:
+        from market_data.provider_metrics import record_provider_call
+        record_provider_call(provider, domain, outcome)
+    except Exception:
+        pass
 
 
 def _record_empty(provider: str, domain: str, probe_owned: bool, *, legacy_error: str | None = None) -> None:
@@ -197,6 +207,13 @@ _LISTING_SEED_DATA = [
 
 
 def _build_intraday_source_candidates(preferred_source: str | None) -> list[str]:
+    if routing_v2_enabled():
+        # S4: chain theo bảng SSOT; preferred/SOC chỉ filter, không đổi thứ tự.
+        return get_provider_chain(
+            'intraday',
+            preferred=preferred_source,
+            soc_config=get_soc_vnbroker_config(),
+        )
     candidates: list[str] = []
     normalized_preferred_source = _normalize_supported_source(preferred_source, fallback_to_config=False)
     for source in [normalized_preferred_source, *_INTRADAY_FALLBACK_SOURCES]:
@@ -443,7 +460,11 @@ def get_active_config() -> VnbrokerRuntimeConfig:
         return _FallbackConfig()
 
 
-def _normalize_supported_source(source: str | None, *, fallback_to_config: bool = True) -> str:
+def _normalize_supported_source(source: str | None, *, domain: str | None = None, fallback_to_config: bool = True) -> str:
+    if domain and routing_v2_enabled():
+        # S4: domain chỉ định => bảng SSOT quyết định; source/legacy config chỉ filter.
+        chain = get_provider_chain(domain, preferred=source, soc_config=get_soc_vnbroker_config())
+        return chain[0] if chain else ''
     normalized_source = str(source or '').strip().upper()
     if normalized_source in _SUPPORTED_PROVIDER_SOURCES:
         return normalized_source
@@ -485,7 +506,10 @@ def _normalize_supported_source(source: str | None, *, fallback_to_config: bool 
     return VnbrokerRuntimeConfig.SourceChoices.VCI
 
 
-def _resolve_realtime_source(source: str | None) -> str:
+def _resolve_realtime_source(source: str | None, *, domain: str | None = None) -> str:
+    if domain and routing_v2_enabled():
+        chain = get_provider_chain(domain, preferred=source, soc_config=get_soc_vnbroker_config())
+        return chain[0] if chain else ''
     resolved = _normalize_supported_source(source, fallback_to_config=True)
     if resolved and not _provider_available(resolved):
         requested = str(source or '').strip().upper()
@@ -502,7 +526,10 @@ def _resolve_realtime_source(source: str | None) -> str:
     return resolved
 
 
-def _resolve_daily_history_source(source: str | None) -> str:
+def _resolve_daily_history_source(source: str | None, *, domain: str | None = None) -> str:
+    if domain and routing_v2_enabled():
+        chain = get_provider_chain(domain, preferred=source, soc_config=get_soc_vnbroker_config())
+        return chain[0] if chain else ''
     normalized_source = _normalize_supported_source(source, fallback_to_config=True)
     requested_source = str(source or '').strip().upper()
 
@@ -718,7 +745,9 @@ def fetch_realtime_price(symbol: str, *, source: str | None = None) -> dict[str,
     hoặc None nếu vnbroker không trả dữ liệu.
     """
     symbol_upper = symbol.strip().upper()
-    normalized_source = _resolve_realtime_source(source)
+    # S4 (B4 #1): routing domain là price_board (VCI->KBS); circuit/budget/metrics
+    # vẫn giữ domain `realtime_price` như hiện hữu.
+    normalized_source = _resolve_realtime_source(source, domain='price_board')
     # Circuit breaker: provider đang bị NGẮT thì không gọi (tiết kiệm + tránh
     # nghẽn thêm). Đây là nơi `circuit_breaker_threshold` / `_cooldown_seconds`
     # trong config SOC có hiệu lực thật.
@@ -829,18 +858,24 @@ def fetch_price_board_snapshots_batch(symbols: list[str], *, source: str | None 
 
     # S3 (Entry 740): realtime price-board CHỈ VCI/KBS. DNSE/SSI không được
     # dùng ở đường này (khác daily-history) ⇒ override về VCI, log rõ.
-    primary = str(_resolve_realtime_source(source) or '').strip().upper()
-    if primary not in _DAILY_HISTORY_ALLOWED_SOURCES:
-        logger.warning(
-            'fetch_price_board_snapshots_batch: realtime source %s unsupported — override VCI',
-            primary,
+    if routing_v2_enabled():
+        # S4: chain theo bảng SSOT (price_board = VCI->KBS); preferred chỉ filter.
+        candidates = get_provider_chain(
+            'price_board', preferred=source, soc_config=get_soc_vnbroker_config(),
         )
-        primary = _DAILY_HISTORY_FALLBACK_SOURCE
-    candidates = [primary]
-    for fallback in _DAILY_HISTORY_ALLOWED_SOURCES:
-        if fallback != primary:
-            candidates.append(fallback)
-    candidates = candidates[:2]  # runtime cap: primary + 1 fallback
+    else:
+        primary = str(_resolve_realtime_source(source) or '').strip().upper()
+        if primary not in _DAILY_HISTORY_ALLOWED_SOURCES:
+            logger.warning(
+                'fetch_price_board_snapshots_batch: realtime source %s unsupported — override VCI',
+                primary,
+            )
+            primary = _DAILY_HISTORY_FALLBACK_SOURCE
+        candidates = [primary]
+        for fallback in _DAILY_HISTORY_ALLOWED_SOURCES:
+            if fallback != primary:
+                candidates.append(fallback)
+        candidates = candidates[:2]  # runtime cap: primary + 1 fallback
 
     skipped: list[str] = []
     attempted = 0
@@ -948,7 +983,7 @@ def fetch_price_board_snapshot(symbols: list[str], *, source: str | None = None)
     Lấy snapshot giá realtime cho danh sách symbol qua provider được chỉ định.
     Sử dụng batch fetch để tránh rate limit 429 và tối ưu hiệu năng.
     """
-    normalized_source = _resolve_realtime_source(source)
+    normalized_source = _resolve_realtime_source(source, domain='price_board')
     logger.info('Fetching price board snapshot from %s for %d symbols in batch.', normalized_source, len(symbols))
 
     snapshots = fetch_price_board_snapshots_batch(symbols, source=normalized_source)
@@ -985,7 +1020,7 @@ def fetch_daily_history(
     Trả về list dict chuẩn hoá để ghi vào DailyPrice.
     """
     symbol_upper = symbol.strip().upper()
-    primary_source = _resolve_daily_history_source(source)
+    primary_source = _resolve_daily_history_source(source, domain='daily')
     if not primary_source:
         return []
 
@@ -993,21 +1028,25 @@ def fetch_daily_history(
     # ƯU TIÊN chuỗi fallback trong config SOC (`fallback_providers`) — nếu không
     # có thì dùng roster mặc định. DNSE vẫn bị loại vì daily OHLCV hard-disable.
     soc_config = get_soc_vnbroker_config()
-    configured_fallbacks = [
-        str(item or '').strip().upper()
-        for item in (soc_config.get('fallback_providers') or [])
-    ]
-    fallback_chain = [
-        item for item in configured_fallbacks if item in _DAILY_HISTORY_ALLOWED_SOURCES
-    ]
-    for allowed in _DAILY_HISTORY_ALLOWED_SOURCES:
-        if allowed not in fallback_chain:
-            fallback_chain.append(allowed)
+    if routing_v2_enabled():
+        # S4: chain SSOT daily = VCI->KBS; fallback_providers SOC chỉ filter/log.
+        sources_to_try = get_provider_chain('daily', preferred=source, soc_config=soc_config)
+    else:
+        configured_fallbacks = [
+            str(item or '').strip().upper()
+            for item in (soc_config.get('fallback_providers') or [])
+        ]
+        fallback_chain = [
+            item for item in configured_fallbacks if item in _DAILY_HISTORY_ALLOWED_SOURCES
+        ]
+        for allowed in _DAILY_HISTORY_ALLOWED_SOURCES:
+            if allowed not in fallback_chain:
+                fallback_chain.append(allowed)
 
-    sources_to_try = [primary_source]
-    for allowed in fallback_chain:
-        if allowed != primary_source and allowed not in sources_to_try:
-            sources_to_try.append(allowed)
+        sources_to_try = [primary_source]
+        for allowed in fallback_chain:
+            if allowed != primary_source and allowed not in sources_to_try:
+                sources_to_try.append(allowed)
 
     normalized_end_date = end_date or timezone.now().date()
     normalized_days = max(int(days or 1), 1)
@@ -1115,49 +1154,176 @@ def fetch_daily_history(
     return []
 
 
+def _listing_chain(preferred: str | None) -> list[str]:
+    """Chain provider cho listing. Legacy: 1 source resolve như cũ."""
+    if routing_v2_enabled():
+        return get_provider_chain('listing', preferred=preferred, soc_config=get_soc_vnbroker_config())
+    return [_resolve_realtime_source(preferred)]
+
+
+def _resolve_dnse_listing_credentials():
+    """Credential SSOT cho DNSE listing leg (purpose `listing`). None = không có."""
+    try:
+        from identity_access.broker_credentials import resolve_dnse_credentials
+        return resolve_dnse_credentials('listing')
+    except Exception:
+        return None
+
+
+def _build_listing_client(provider: str):
+    """Tạo Listing client cho provider; DNSE cần credential SSOT (purpose listing).
+
+    Trả None khi DNSE thiếu credential => caller skip leg, không fail toàn chain.
+    """
+    listing_class = _load_listing_adapter_class()
+    if provider == 'DNSE':
+        resolved = _resolve_dnse_listing_credentials()
+        if resolved is None:
+            logger.warning(
+                'DNSE_LISTING_CREDENTIAL_UNAVAILABLE: skip DNSE listing leg '
+                '(purpose=listing chưa cấu hình / chưa nằm allowed_purposes).',
+            )
+            return None
+        return listing_class(source=provider, api_key=resolved[0], api_secret=resolved[1])
+    return listing_class(source=provider)
+
+
+def _fetch_listing_rows(listing_client, provider: str) -> list[dict[str, Any]]:
+    """Đọc listing rows từ 1 client (dùng chung legacy + routed path)."""
+    try:
+        raw_data = listing_client.symbols_by_exchange('HOSE')
+    except Exception as exchange_exc:
+        logger.info('symbols_by_exchange failed, falling back to all_symbols: %s', exchange_exc)
+        raw_data = listing_client.all_symbols()
+
+    ind_map = {}
+    try:
+        if hasattr(listing_client, 'symbols_by_industries'):
+            df_ind = listing_client.symbols_by_industries()
+            if df_ind is not None and not df_ind.empty:
+                ind_map = dict(zip(df_ind['symbol'], df_ind['industry_name']))
+    except Exception as ind_exc:
+        logger.warning('Failed to fetch industry mapping from symbols_by_industries: %s', ind_exc)
+
+    listing_rows = _normalize_listing_rows(raw_data, provider)
+    if listing_rows:
+        for row in listing_rows:
+            industry = ind_map.get(row['symbol'])
+            if industry:
+                row['industry'] = industry
+    return listing_rows
+
+
+def _acquire_listing_gate(provider: str) -> tuple[bool, bool]:
+    """Circuit + budget gate cho domain listing. Trả (ok, probe_owned)."""
+    # F6 (B8): kiểm credential DNSE TRƯỚC khi acquire probe/budget để khỏi tốn token.
+    if provider == 'DNSE' and _resolve_dnse_listing_credentials() is None:
+        logger.warning(
+            'DNSE_LISTING_CREDENTIAL_UNAVAILABLE: skip DNSE listing leg '
+            '(purpose=listing chưa cấu hình / chưa nằm allowed_purposes).',
+        )
+        return False, False
+    # S2: acquire_probe là owner duy nhất của transition open->half_open; không
+    # pre-filter bằng is_circuit_open (sẽ chặn probe hồi phục).
+    if not acquire_probe(provider, domain='listing'):
+        logger.info('listing %s skipped: circuit probe not acquired', provider)
+        return False, False
+    probe_owned = is_probe_owner()
+    if not acquire_provider_budget(provider, domain='listing', priority='normal'):
+        logger.warning('listing %s skipped: provider budget denied', provider)
+        release_probe(provider, domain='listing')
+        return False, probe_owned
+    return True, probe_owned
+
+
+def _record_listing_failure(provider: str, exc: Exception, probe_owned: bool) -> None:
+    err_class = classify_provider_error(exc)
+    record_provider_failure(
+        provider, str(exc)[:500], rate_limited=(err_class == 'rate_limited'),
+        domain='listing', error_class=err_class, probe_owned=probe_owned,
+    )
+    _record_provider_metric(provider, 'listing', 'rate_limited' if err_class == 'rate_limited' else 'error')
+
+
+def _group_fallback_symbols(group_id: str, listing_rows: list[dict[str, Any]]) -> list[str]:
+    """Slice listing universe theo group (HNX30/exchange/all-market); [] nếu không khớp."""
+    # HNX30 slice fallback: only take HNX symbols and limit to 30
+    if group_id == 'hnx30':
+        hnx_symbols = [
+            row['symbol'] for row in listing_rows
+            if row.get('symbol') and str(row.get('exchange') or '').upper() == 'HNX'
+        ]
+        if hnx_symbols:
+            return hnx_symbols[:30]
+
+    # Exchange-based groups: filter by exchange field in listing rows
+    if group_id in _EXCHANGE_BASED_GROUPS:
+        exchange_upper = group_id.upper()
+        exchange_symbols = [
+            row['symbol'] for row in listing_rows
+            if row.get('symbol') and str(row.get('exchange') or '').upper() == exchange_upper
+        ]
+        if exchange_symbols:
+            return exchange_symbols
+
+    # Chỉ group đại diện toàn thị trường mới được trả toàn bộ universe.
+    if group_id in _ALL_MARKET_GROUP_IDS:
+        return _slice_listing_symbols(
+            [row['symbol'] for row in listing_rows if row.get('symbol')], group_id,
+        )
+    return []
+
+
 def fetch_listing_symbols(*, source: str | None = None) -> list[dict[str, Any]]:
     """
     Lấy danh sách mã niêm yết từ nguồn dữ liệu.
     Ưu tiên vnbroker Listing adapter theo provider được chỉ định.
     Fallback về seed universe nếu upstream không sẵn sàng.
     """
+    if routing_v2_enabled():
+        return _fetch_listing_symbols_routed(source)
+
     normalized_source = _resolve_realtime_source(source)
 
     logger.info('Fetching listing symbols from %s.', normalized_source)
 
     try:
-        listing_class = _load_listing_adapter_class()
-        listing_client = listing_class(source=normalized_source)
-        
-        # Try fetching symbols via symbols_by_exchange('HOSE') first to get populated exchange/type fields
-        try:
-            raw_data = listing_client.symbols_by_exchange('HOSE')
-        except Exception as exchange_exc:
-            logger.info('symbols_by_exchange failed, falling back to all_symbols: %s', exchange_exc)
-            raw_data = listing_client.all_symbols()
-
-        # Try fetching industry mapping if available
-        ind_map = {}
-        try:
-            if hasattr(listing_client, 'symbols_by_industries'):
-                df_ind = listing_client.symbols_by_industries()
-                if df_ind is not None and not df_ind.empty:
-                    ind_map = dict(zip(df_ind['symbol'], df_ind['industry_name']))
-        except Exception as ind_exc:
-            logger.warning('Failed to fetch industry mapping from symbols_by_industries: %s', ind_exc)
-
-        listing_rows = _normalize_listing_rows(raw_data, normalized_source)
+        listing_client = _build_listing_client(normalized_source)
+        listing_rows = _fetch_listing_rows(listing_client, normalized_source)
         if listing_rows:
-            # Inject industry names from the mapping
-            for row in listing_rows:
-                sym = row['symbol']
-                if ind_map.get(sym):
-                    row['industry'] = ind_map[sym]
             return listing_rows
     except Exception as exc:
         logger.warning('fetch_listing_symbols %s failed: %s', normalized_source, exc)
 
     return _build_listing_seed_rows(normalized_source)
+
+
+def _fetch_listing_symbols_routed(source: str | None) -> list[dict[str, Any]]:
+    """Listing theo chain SSOT VCI->KBS->DNSE, có circuit/budget/metrics từng leg."""
+    for provider in _listing_chain(source):
+        gate_ok, probe_owned = _acquire_listing_gate(provider)
+        if not gate_ok:
+            continue
+        try:
+            listing_client = _build_listing_client(provider)
+            if listing_client is None:
+                continue
+            logger.info('Fetching listing symbols from %s.', provider)
+            listing_rows = _fetch_listing_rows(listing_client, provider)
+            if listing_rows:
+                record_provider_success(provider, latency_ms=None, domain='listing', probe_owned=probe_owned)
+                _record_provider_metric(provider, 'listing', 'success')
+                return listing_rows
+            _record_empty(provider, 'listing', probe_owned)
+            _record_provider_metric(provider, 'listing', 'empty')
+        except Exception as exc:
+            _record_listing_failure(provider, exc, probe_owned)
+            logger.warning('fetch_listing_symbols %s failed: %s', provider, exc)
+        finally:
+            release_probe(provider, domain='listing')
+
+    return _build_listing_seed_rows('VCI')
+
 
 
 # Các group đại diện cho TOÀN BỘ thị trường — chỉ những group này mới được
@@ -1167,7 +1333,6 @@ _ALL_MARKET_GROUP_IDS = frozenset({'all', 'toan-thi-truong', 'toanbo', 'vnall', 
 
 
 def fetch_symbol_group_members(symbol_group_id: str, *, source: str | None = None) -> list[str]:
-    normalized_source = _resolve_realtime_source(source)
     group_id = str(symbol_group_id or '').strip().lower()
     if group_id == 'top100':
         group_id = 'vn100'
@@ -1197,6 +1362,10 @@ def fetch_symbol_group_members(symbol_group_id: str, *, source: str | None = Non
     else:
         candidate_groups.extend([group_id, group_id.upper()])
 
+    if routing_v2_enabled():
+        return _fetch_symbol_group_members_routed(group_id, candidate_groups, source)
+
+    normalized_source = _resolve_realtime_source(source)
     listing_class = _load_listing_adapter_class()
     for candidate in candidate_groups:
         if not candidate:
@@ -1221,37 +1390,60 @@ def fetch_symbol_group_members(symbol_group_id: str, *, source: str | None = Non
 
     logger.info('Falling back to listing universe slice for %s from %s.', group_id, normalized_source)
     listing_rows = fetch_listing_symbols(source=normalized_source)
-
-    # HNX30 slice fallback: only take HNX symbols and limit to 30
-    if group_id == 'hnx30':
-        hnx_symbols = [
-            row['symbol'] for row in listing_rows
-            if row.get('symbol') and str(row.get('exchange') or '').upper() == 'HNX'
-        ]
-        if hnx_symbols:
-            return hnx_symbols[:30]
-
-    # Exchange-based groups: filter by exchange field in listing rows
-    if group_id in _EXCHANGE_BASED_GROUPS:
-        exchange_upper = group_id.upper()
-        exchange_symbols = [
-            row['symbol'] for row in listing_rows
-            if row.get('symbol') and str(row.get('exchange') or '').upper() == exchange_upper
-        ]
-        if exchange_symbols:
-            return exchange_symbols
-
-    # Chỉ group đại diện toàn thị trường mới được trả toàn bộ universe.
-    # Các group khác (BOND, ETF, CW, sector...) trả rỗng thay vì pollute 1522 mã.
-    if group_id in _ALL_MARKET_GROUP_IDS:
-        listing_symbols = [row['symbol'] for row in listing_rows if row.get('symbol')]
-        return _slice_listing_symbols(listing_symbols, group_id)
+    result = _group_fallback_symbols(group_id, listing_rows)
+    if result or group_id in _ALL_MARKET_GROUP_IDS:
+        return result
 
     logger.warning(
         'fetch_symbol_group_members %s returned empty: no real members resolved.',
         group_id,
     )
     return []
+
+
+def _fetch_symbol_group_members_routed(
+    group_id: str, candidate_groups: list[str], source: str | None,
+) -> list[str]:
+    """Group members theo chain SSOT listing, có circuit/budget/metrics từng leg."""
+    for provider in _listing_chain(source):
+        gate_ok, probe_owned = _acquire_listing_gate(provider)
+        if not gate_ok:
+            continue
+        try:
+            listing_client = _build_listing_client(provider)
+            if listing_client is None:
+                continue
+            for candidate in candidate_groups:
+                if not candidate:
+                    continue
+                logger.info('Fetching symbol group %s from %s.', candidate, provider)
+                group_symbols = _normalize_listing_rows(
+                    listing_client.symbols_by_group(group=candidate), provider,
+                )
+                symbols = [row['symbol'] for row in group_symbols if row.get('symbol')]
+                if symbols:
+                    record_provider_success(provider, latency_ms=None, domain='listing', probe_owned=probe_owned)
+                    _record_provider_metric(provider, 'listing', 'success')
+                    return symbols
+            _record_empty(provider, 'listing', probe_owned)
+            _record_provider_metric(provider, 'listing', 'empty')
+        except Exception as exc:
+            _record_listing_failure(provider, exc, probe_owned)
+            logger.warning('fetch_symbol_group_members via %s failed: %s', provider, exc)
+        finally:
+            release_probe(provider, domain='listing')
+
+    logger.info('Falling back to listing universe slice for %s (routed).', group_id)
+    listing_rows = fetch_listing_symbols(source=source)
+    result = _group_fallback_symbols(group_id, listing_rows)
+    if result or group_id in _ALL_MARKET_GROUP_IDS:
+        return result
+    logger.warning(
+        'fetch_symbol_group_members %s returned empty: no real members resolved.',
+        group_id,
+    )
+    return []
+
 
 
 def fetch_intraday_ohlcv(symbol: str, timeframe: str = '1H', days: int = 180) -> dict[str, Any]:
@@ -1634,17 +1826,36 @@ def fetch_intraday_tape_history(
             release_probe('DNSE', domain='intraday_history')
 
 
+def _company_domain_chain(source: str | None, domain: str) -> list[str]:
+    """Chain provider cho company/financials; legacy giữ 1 source resolve như hiện hữu."""
+    if routing_v2_enabled():
+        return get_provider_chain(domain, preferred=source, soc_config=get_soc_vnbroker_config())
+    return [_resolve_realtime_source(source)]
+
+
 def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
     """
     Fetch company profile details (overview, officers, shareholders, events) from vnbroker.
+
+    S4: thử lần lượt chain SSOT `company` (KBS->VCI); provider fail/rỗng theo ma trận
+    §2.2 thì sang provider kế. Hết chain => contract cũ: dict rỗng, không raise.
     """
     symbol_upper = symbol.upper()
+    for provider in _company_domain_chain(source, 'company'):
+        payload = _fetch_company_info_from_provider(symbol_upper, provider)
+        if payload is not None:
+            return payload
+    return {'overview': {}, 'officers': [], 'shareholders': [], 'events': []}
+
+
+def _fetch_company_info_from_provider(symbol_upper: str, source: str) -> dict | None:
+    """Một provider cho company; None = fail/rỗng để caller thử provider kế."""
     v2 = circuit_v2_enabled()
     probe_owned = False
     if v2:
         if not acquire_probe(source, domain='company'):
             logger.warning('fetch_company_info skipped: circuit gate not acquired source=%s symbol=%s', source, symbol_upper)
-            return {'overview': {}, 'officers': [], 'shareholders': [], 'events': []}
+            return None
         probe_owned = is_probe_owner()
     agg_error: Exception | None = None
     try:
@@ -1730,6 +1941,8 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
                 record_provider_outcome(source, domain='company', outcome='empty', probe_owned=probe_owned)
             else:
                 record_provider_success(source, latency_ms=None, domain='company', probe_owned=probe_owned)
+        if not _any:
+            return None
         return {
             'overview': overview,
             'officers': officers,
@@ -1746,12 +1959,7 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
             err_class = classify_provider_error(e)
             record_provider_failure(source, str(e)[:500], rate_limited=(err_class == 'rate_limited'), domain='company', error_class=err_class, probe_owned=probe_owned)
         logger.error('Failed to fetch company info for %s from vnbroker: %s', symbol_upper, e)
-        return {
-            'overview': {},
-            'officers': [],
-            'shareholders': [],
-            'events': [],
-        }
+        return None
     finally:
         if v2:
             release_probe(source, domain='company')
@@ -1760,15 +1968,27 @@ def fetch_company_info(symbol: str, source: str = 'KBS') -> dict:
 def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'quarter') -> dict:
     """
     Fetch company ratios, income statement, and balance sheet from vnbroker.
+
+    S4: thử lần lượt chain SSOT `financials` (KBS->VCI); provider fail/rỗng theo
+    ma trận §2.2 thì sang provider kế. Hết chain => contract cũ: dict rỗng.
     """
     symbol_upper = symbol.upper()
     period_token = str(period or 'quarter').strip().lower() or 'quarter'
+    for provider in _company_domain_chain(source, 'financials'):
+        payload = _fetch_company_financials_from_provider(symbol_upper, provider, period_token)
+        if payload is not None:
+            return payload
+    return {'ratio': [], 'income_statement': [], 'balance_sheet': []}
+
+
+def _fetch_company_financials_from_provider(symbol_upper: str, source: str, period_token: str) -> dict | None:
+    """Một provider cho financials; None = fail/rỗng để caller thử provider kế."""
     v2 = circuit_v2_enabled()
     probe_owned = False
     if v2:
         if not acquire_probe(source, domain='financials'):
             logger.warning('fetch_company_financials skipped: circuit gate not acquired source=%s symbol=%s', source, symbol_upper)
-            return {'ratio': [], 'income_statement': [], 'balance_sheet': []}
+            return None
         probe_owned = is_probe_owner()
     agg_error: Exception | None = None
     try:
@@ -1837,6 +2057,8 @@ def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'qu
                 record_provider_outcome(source, domain='financials', outcome='empty', probe_owned=probe_owned)
             else:
                 record_provider_success(source, latency_ms=None, domain='financials', probe_owned=probe_owned)
+        if not _any:
+            return None
         return {
             'ratio': ratios,
             'income_statement': income,
@@ -1852,11 +2074,7 @@ def fetch_company_financials(symbol: str, source: str = 'KBS', period: str = 'qu
             err_class = classify_provider_error(e)
             record_provider_failure(source, str(e)[:500], rate_limited=(err_class == 'rate_limited'), domain='financials', error_class=err_class, probe_owned=probe_owned)
         logger.error('Failed to fetch company financials for %s from vnbroker: %s', symbol_upper, e)
-        return {
-            'ratio': [],
-            'income_statement': [],
-            'balance_sheet': [],
-        }
+        return None
     finally:
         if v2:
             release_probe(source, domain='financials')
@@ -1981,7 +2199,7 @@ def get_company_financials_response(symbol: str, force: bool = False, period: st
             return cached
 
     try:
-        fin = fetch_company_financials(symbol, source='KBS', period=period_token)
+        fin = fetch_company_financials(symbol, source=_resolve_realtime_source('KBS', domain='financials'), period=period_token)
     except Exception as e:
         logger.error('get_company_financials_response: fetch failed for %s: %s', symbol, e)
         fin = {'ratio': [], 'income_statement': [], 'balance_sheet': []}
@@ -2147,7 +2365,7 @@ def sync_cached_symbol_groups(*, source: str | None = None) -> dict[str, Any]:
 
     for prov in providers_to_try:
         try:
-            normalized = _resolve_realtime_source(prov)
+            normalized = _resolve_realtime_source(prov, domain='listing')
             listing_class = _load_listing_adapter_class()
             client = listing_class(source=normalized)
 

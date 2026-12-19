@@ -149,7 +149,59 @@ def _rows_from_structured(frame: pd.DataFrame, symbol: str, fetched_at) -> list[
     return rows
 
 
+def _record_corporate_actions_metric(outcome: str) -> None:
+    try:
+        from market_data.provider_metrics import record_provider_call
+        record_provider_call('VCI', 'corporate_actions', outcome)
+    except Exception:
+        pass
+
+
 def fetch_corporate_actions(symbol: str, from_date: date, to_date: date | None = None) -> list[dict]:
+    """VCI-only: circuit/metrics domain `corporate_actions`, giữ contract normalize + raise."""
+    from market_data.provider_routing import routing_v2_enabled
+
+    forced = str(os.getenv('CORPORATE_ACTIONS_PROVIDER', '') or '').strip().upper()
+    if forced and forced != 'VCI':
+        logger.warning('CORPORATE_ACTIONS_PROVIDER_FORCED_VCI requested=%s', forced)
+    if not routing_v2_enabled():
+        return _fetch_corporate_actions_vci(symbol, from_date, to_date)
+
+    from market_data.vnbroker_provider_health import (
+        acquire_probe, classify_provider_error, is_probe_owner,
+        record_provider_failure, record_provider_outcome, record_provider_success,
+        release_probe,
+    )
+    provider = 'VCI'
+    domain = 'corporate_actions'
+    # S2: acquire_probe là owner duy nhất của transition open->half_open.
+    if not acquire_probe(provider, domain=domain):
+        logger.warning('corporate_actions skipped: circuit probe not acquired provider=%s', provider)
+        return []
+    probe_owned = is_probe_owner()
+    try:
+        try:
+            rows = _fetch_corporate_actions_vci(symbol, from_date, to_date)
+        except Exception as exc:
+            err_class = classify_provider_error(exc)
+            record_provider_failure(
+                provider, str(exc)[:500], rate_limited=(err_class == 'rate_limited'),
+                domain=domain, error_class=err_class, probe_owned=probe_owned,
+            )
+            _record_corporate_actions_metric('rate_limited' if err_class == 'rate_limited' else 'error')
+            raise  # contract hiện hữu: normalize + raise, không nuốt lỗi
+        if rows:
+            record_provider_success(provider, latency_ms=None, domain=domain, probe_owned=probe_owned)
+            _record_corporate_actions_metric('success')
+        else:
+            record_provider_outcome(provider, domain=domain, outcome='empty', probe_owned=probe_owned)
+            _record_corporate_actions_metric('empty')
+        return rows
+    finally:
+        release_probe(provider, domain=domain)
+
+
+def _fetch_corporate_actions_vci(symbol: str, from_date: date, to_date: date | None = None) -> list[dict]:
     """Ưu tiên `VCI.corporate_actions()` (field số 3.8.2+), fallback `events()` + parser."""
     # Import tại call-time để patch `vnbroker.explorer.vci.company.Company` trong test.
     from vnbroker.explorer.vci.company import Company as VCICompany

@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 WINDOWS = (('1m', 60), ('1h', 3600))
 PROVIDERS = ('VCI', 'KBS', 'DNSE', 'SSI')
 DOMAINS = ('daily', 'intraday', 'intraday_tape_history', 'price_board',
-           'realtime_price', 'company', 'financials')
+           'realtime_price', 'company', 'financials', 'corporate_actions', 'listing')
 OUTCOMES = ('success', 'empty', 'error', 'rate_limited')
 _OTHER = 'other'
 _QUEUE_MAX = 4096

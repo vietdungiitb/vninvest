@@ -760,18 +760,22 @@ class IntradayVciFirstCircuitTests(TestCase):
     def test_build_intraday_source_candidates_does_not_prefilter_circuit(self):
         # S2 constraint 1: acquire_probe is the only transition owner; candidate builder must
         # not pre-filter by is_circuit_open (would block before acquire can run).
+        # S4: thứ tự candidate theo bảng SSOT khi v2 bật; legacy giữ preferred-first.
+        from market_data.provider_routing import routing_v2_enabled
         from market_data.vnbroker_adapter import _build_intraday_source_candidates
 
+        expected = ['DNSE', 'VCI', 'KBS'] if routing_v2_enabled() else ['KBS', 'VCI', 'DNSE']
         with patch('market_data.vnbroker_adapter._provider_available', side_effect=lambda s: str(s).upper() != 'SSI'):
             with patch('market_data.vnbroker_adapter.is_circuit_open', side_effect=lambda s: str(s).upper() == 'KBS') as m:
                 result = _build_intraday_source_candidates('KBS')
-                self.assertEqual(result, ['KBS', 'VCI', 'DNSE'])
+                self.assertEqual(result, expected)
                 m.assert_not_called()
 
             with patch('market_data.vnbroker_adapter.is_circuit_open', return_value=False) as m2:
                 result = _build_intraday_source_candidates('KBS')
-                self.assertTrue(result[0] == 'KBS')
+                self.assertEqual(result, expected)
                 m2.assert_not_called()
+
 
     def test_circuit_key_provider_exact_equality(self):
         from data_ingest.tasks import _circuit_key_provider

@@ -114,6 +114,15 @@ class ResolveDnseCredentialsTests(SimpleTestCase):
                 mock_sys.assert_not_called()
                 mock_legacy.assert_not_called()
 
+    def test_resolve_listing_purpose_is_valid(self):
+        """S4 ROUTING-BY-STRENGTH-0121: purpose `listing` cho DNSE listing leg."""
+        resolve = _resolve()
+        with patch('identity_access.models.get_system_broker_secrets', return_value={'client_id': K, 'client_secret': S}) as mock_sys, \
+             patch('identity_access.models.get_system_provider_credentials', return_value=None):
+            result = resolve('listing')
+        self.assertEqual((K, S, 'system_broker'), result)
+        mock_sys.assert_called_once_with('dnse', 'listing')
+
     def test_resolve_no_credentials_returns_none(self):
         resolve = _resolve()
         with patch('identity_access.models.get_system_broker_secrets', return_value=None), \
