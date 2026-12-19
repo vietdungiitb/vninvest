@@ -477,6 +477,36 @@ class ServiceRuntimeTests(SimpleTestCase):
         self.assertGreaterEqual(len(renews), 2)
         self.assertIsNotNone(r.get(HEARTBEAT_KEY))
 
+    def test_cycle_errors_do_not_escape_run_forever(self):
+        # R2-M1: connect() raising must go to reconnect/backoff in the same task, not crash it
+        r = FakeRedis()
+        attempts = {'n': 0}
+
+        class FlakyClient(FakeWsClient):
+            def connect(self):
+                attempts['n'] += 1
+                if attempts['n'] <= 3:
+                    raise OSError('network down')
+                super().connect()
+
+        t = {'v': 1000.0}
+        sleeps = {'n': 0}
+        svc = DNSEWSService(cfg=self._cfg(), redis=r, client_factory=lambda **kw: FlakyClient(),
+                            now_fn=lambda: t['v'], sleep_fn=lambda s: None)
+
+        def sleep(seconds):
+            t['v'] += 1.0
+            sleeps['n'] += 1
+            if sleeps['n'] >= 6:
+                svc.stop()
+
+        svc.sleep_fn = sleep
+        with patch.object(svc, '_resolve_credentials', return_value=('k', 's')):
+            with patch.object(svc, '_renew_or_lose', return_value=True):
+                reason = svc.run_forever()
+        self.assertEqual(attempts['n'], 4)  # 3 errors survived + 1 success
+        self.assertEqual(reason, 'stopped')
+
 
 class GapCatchupTests(SimpleTestCase):
     def test_fetch_intraday_tape_history_raw_path_acquire_point_1_uses_catchup(self):

@@ -1,4 +1,4 @@
-﻿# DNSE-WS-REALTIME-0121 — gates/evidence (coder)
+# DNSE-WS-REALTIME-0121 — gates/evidence (coder)
 
 - Date: 2026-12-21 (local) / slice DNSE-WS-REALTIME-0121
 - Worktree: `D:\Mujoco Projects\wt\dnse-ws-realtime-0121` (branch `feat/dnse-ws-realtime-0121`)
@@ -138,3 +138,25 @@ Lenh + ket qua that (VPS staging, runbook §12.3, DB tam `dnse_ws_b8fix_subq` / 
 - Teardown: `DROP DATABASE ... WITH (FORCE)` - **RC 0**; `normalize-eol` => OK.
 
 Luu y: DB `dnse_ws_0121r` con lai tu lan gates truoc da duoc drop khi don dep (0 connection, WITH (FORCE) RC 0); khong con DB `dnse_ws*` nao tren VPS.
+
+## B8-r2 fix (2026-12-19, coder subq-go) - R2-B1 + R2-M1
+
+- **R2-B1**: `_build_vnbroker_client` gan `client._message_handler` de forward `{'T': msg_type, 'data': data}` ve `DNSEWSService._on_message`; `_wrapped` van stamp moi frame (control + data) truoc khi goi `_handle_message` that cua client.
+- **R2-M1**: `run_forever` boc `_run_one_connection_cycle()` trong try/except -> reason `cycle_error`, di tiep gap-detection + backoff/jitter, khong de exception thoat ra task entry.
+
+Lenh + ket qua that (VPS staging runbook §12.3, DB tam `dnse_ws_b8r2_subq`, DROP WITH (FORCE) sau chay):
+
+- RED baseline `d27614873` (code chua fix) + test moi:
+  - `... manage.py test market_data.tests.test_dnse_ws_stream_prodpath.RealFrameDispatchTests --noinput`
+    => `Ran 1 test in 0.395s` - `FAILED (failures=1)` - **RC 1**.
+  - `... manage.py test market_data.tests.test_dnse_ws_stream_runtime.ServiceRuntimeTests.test_cycle_errors_do_not_escape_run_forever --noinput`
+    => `Ran 1 test in 0.510s` - `FAILED (errors=1)` - **RC 1**.
+- GREEN fixed (4 module: dedup, config_session, runtime, prodpath):
+  `... manage.py test market_data.tests.test_dnse_ws_stream_dedup market_data.tests.test_dnse_ws_stream_config_session market_data.tests.test_dnse_ws_stream_runtime market_data.tests.test_dnse_ws_stream_prodpath --noinput`
+  => `Ran 44 tests in 0.948s` - `OK` - **RC 0**.
+- `manage.py check` => `System check identified no issues (0 silenced).` - **RC 0**.
+- Regression 6 module (gates set) => `Ran 125 tests in 11.375s` - `OK (skipped=39)` - **RC 0**.
+- Teardown: `DROP DATABASE ... WITH (FORCE)` - **RC 0**; con 0 DB `dnse_ws%`.
+- `normalize-eol`: OK.
+
+Ghi nhan (khong mo rong scope): REST `rest_seen` seq reset theo batch (2 batch co the trung key cho cung tuple); `tick_dedup.py` BOM/U+FFFD chua cham trong fix nay.

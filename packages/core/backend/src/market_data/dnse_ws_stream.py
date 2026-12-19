@@ -687,6 +687,17 @@ def _build_vnbroker_client(*, api_key: str, api_secret: str, on_message: Callabl
     if orig is not None:
         setattr(client, '_handle_message', _wrapped)
 
+    # R2-B1: data frames reach the service only through `_message_handler` - `_dispatch_data`
+    # returns early when it is None (vnbroker 3.11.0 websocket.py:526-536). The frame stamp in
+    # `_wrapped` above still runs for every frame, control frames included.
+    def _forward_message(msg_type, data):
+        try:
+            on_message({'T': msg_type, 'data': data})
+        except Exception:
+            logger.warning('dnse_ws message handler failed T=%s', msg_type)
+
+    setattr(client, '_message_handler', _forward_message)
+
     # also hook tick/top_price callbacks if present
     for cb_name in ('on_tick', 'on_top_price', 'on_board_event'):
         if hasattr(client, cb_name):
@@ -1165,7 +1176,11 @@ class DNSEWSService:
                     return 'leader_lost'
 
                 before = self.now_fn()
-                reason = self._run_one_connection_cycle()
+                try:
+                    reason = self._run_one_connection_cycle()
+                except Exception as exc:  # R2-M1: connect/subscribe errors go to backoff, not task crash
+                    reason = 'cycle_error'
+                    self._log('DNSE_WS_CYCLE_ERROR type=%s err=%s', type(exc).__name__, str(exc)[:200])
                 cycles += 1
                 if reason in {'leader_lost', 'DNSE_WS_DISABLED', 'DNSE_WS_SESSION_CLOSED', 'stopped', 'max_seconds'}:
                     return reason
