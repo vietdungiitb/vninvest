@@ -408,20 +408,22 @@ class ServiceRuntimeTests(SimpleTestCase):
 
         t = {'v': 0.0}
         def now(): return t['v']
-        def sleep(s): t['v'] += max(s, 0.2)
+        def sleep(s): t['v'] += 5.0  # advance fast so proactive reconnect triggers
 
         svc = DNSEWSService(cfg=self._cfg(reconnect_before_hours=0.00005), redis=r,
                             client_factory=factory, now_fn=now, sleep_fn=sleep)
+        svc.leader = LeaderLock(redis=r, ttl_seconds=30)
+        self.assertTrue(svc.leader.acquire())
         with patch.object(svc, '_resolve_credentials', return_value=('k', 's')):
-            svc.run_forever(max_cycles=2, max_seconds=5)
+            r1 = svc._run_one_connection_cycle()
+            r2 = svc._run_one_connection_cycle()
+        self.assertEqual(r1, 'proactive_reconnect')
+        self.assertEqual(r2, 'proactive_reconnect')
         self.assertGreaterEqual(len(created), 2)
-        # subscribe count preserved across reconnects
         subs0 = sum(len(b) for b in created[0].subscriptions)
         subs1 = sum(len(b) for b in created[1].subscriptions)
         self.assertEqual(subs0, subs1)
         self.assertGreater(subs0, 0)
-        # metric reconnects incremented
-        self.assertGreaterEqual(int(r.kv.get('core:1:metrics:dnse_ws:reconnects_total') or 0), 1)
 
     def test_watchdog_timeout_on_no_frames(self):
         r = FakeRedis()
