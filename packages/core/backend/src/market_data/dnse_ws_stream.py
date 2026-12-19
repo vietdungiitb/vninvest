@@ -2,7 +2,7 @@
 
 Kiến trúc (plan + B4 consensus):
 - Single-leader Celery task (queue realtime_stream) giữ 1 WS connection.
-- WS client từ vnbroker 3.11.0, bọc outer-restart (client mới mỗi cycle).
+- WS client từ vnbroker 3.12.0, bọc outer-restart (client mới mỗi cycle); dùng public on_message=.
 - Producer: in-memory bounded queue -> writer đẩy XADD/HSET (non-blocking callback).
 - Bridge consumer group: XREADGROUP + XACK sau ghi DB + XAUTOCLAIM pending.
 - Config DB-first (VnbrokerRuntimeConfig.extra['dnse_ws']), env override thứ cấp.
@@ -53,7 +53,7 @@ DEFAULTS = {
     'leader_lock_ttl': 30,
     'redis_memory_guard_mb': 512,
     'max_stream_keys': 200,
-    'watchdog_seconds': 240,
+    'data_watchdog_seconds': 600,
     'max_symbols_per_conn': 50,  # conservative until AC2 probe
     'channels_per_symbol': 2,
     'bridge_batch': 200,
@@ -144,6 +144,10 @@ def load_dnse_ws_config() -> dict[str, Any]:
         else:
             cfg[k] = v
 
+    # B4 #2 (VN-BROKER-312): DB row cũ còn key watchdog_seconds -> map sang key mới ở loader.
+    if 'data_watchdog_seconds' not in db_extra and 'watchdog_seconds' in db_extra:
+        cfg['data_watchdog_seconds'] = _coerce_int(db_extra['watchdog_seconds'], DEFAULTS['data_watchdog_seconds'])
+
     # Env secondary override (only when explicitly set)
     env_map = {
         'enabled': ('DNSE_WS_ENABLED', _coerce_bool),
@@ -157,7 +161,7 @@ def load_dnse_ws_config() -> dict[str, Any]:
         'leader_lock_ttl': ('DNSE_WS_LEADER_LOCK_TTL', _coerce_int),
         'redis_memory_guard_mb': ('DNSE_WS_REDIS_MEMORY_GUARD_MB', _coerce_int),
         'max_stream_keys': ('DNSE_WS_MAX_STREAM_KEYS', _coerce_int),
-        'watchdog_seconds': ('DNSE_WS_WATCHDOG_SECONDS', _coerce_int),
+        'data_watchdog_seconds': ('DNSE_WS_DATA_WATCHDOG_SECONDS', _coerce_int),
         'max_symbols_per_conn': ('DNSE_WS_MAX_SYMBOLS_PER_CONN', _coerce_int),
     }
     for k, (env_name, caster) in env_map.items():
@@ -165,13 +169,20 @@ def load_dnse_ws_config() -> dict[str, Any]:
         if raw is not None:
             cfg[k] = caster(raw, DEFAULTS[k])
 
+    # B4 #2: env cũ DNSE_WS_WATCHDOG_SECONDS map sang key mới khi env mới không set.
+    if _env('DNSE_WS_DATA_WATCHDOG_SECONDS') is None:
+        legacy_raw = _env('DNSE_WS_WATCHDOG_SECONDS')
+        if legacy_raw is not None:
+            logger.warning('DNSE_WS_WATCHDOG_SECONDS deprecated; use DNSE_WS_DATA_WATCHDOG_SECONDS')
+            cfg['data_watchdog_seconds'] = _coerce_int(legacy_raw, DEFAULTS['data_watchdog_seconds'])
+
     # sanitize
     cfg['leader_lock_ttl'] = max(10, int(cfg['leader_lock_ttl']))
     cfg['leader_renew_seconds'] = max(1, int(cfg['leader_lock_ttl']) // 3)
     cfg['stream_maxlen_ticks'] = max(1, int(cfg['stream_maxlen_ticks']))
     cfg['max_stream_keys'] = max(1, int(cfg['max_stream_keys']))
     cfg['gap_catchup_max_symbols'] = max(1, int(cfg['gap_catchup_max_symbols']))
-    cfg['watchdog_seconds'] = max(30, int(cfg['watchdog_seconds']))
+    cfg['data_watchdog_seconds'] = max(60, int(cfg['data_watchdog_seconds']))
     cfg['reconnect_before_hours'] = max(0.001, float(cfg['reconnect_before_hours']))
     return cfg
 
@@ -207,6 +218,33 @@ def ws_session_allows(*, cfg: dict[str, Any], now=None) -> bool:
     if not cfg.get('session_only', True):
         return True
     return ws_session_window_open(now=now, cfg=cfg)
+
+
+def ws_continuous_trading_open(now=None, *, cfg: dict[str, Any] | None = None) -> bool:
+    """True khi đang trong pha CONTINUOUS (ICT) — cùng biên với session_phase.py:57-62.
+
+    09:15:00-11:30:00 và 13:00:00-14:30:00 (gồm cả hai đầu mút giây). Mọi lỗi => False
+    (data-watchdog tắt/trượt mốc thay vì reconnect oan).
+    """
+    try:
+        from datetime import time as dt_time
+        from zoneinfo import ZoneInfo
+
+        cfg = cfg or {}
+        tz_name = str(cfg.get('session_tz') or os.getenv('DNSE_WS_SESSION_TZ') or 'Asia/Ho_Chi_Minh')
+        tz = ZoneInfo(tz_name)
+        if now is None:
+            local_now = datetime.now(tz)
+        elif isinstance(now, datetime):
+            local_now = now.astimezone(tz) if now.tzinfo is not None else now.replace(tzinfo=tz)
+        else:
+            local_now = datetime.fromtimestamp(float(now), tz=dt_timezone.utc).astimezone(tz)
+        clock = local_now.time()
+        return (dt_time(9, 15, 0) <= clock <= dt_time(11, 30, 0)
+                or dt_time(13, 0, 0) <= clock <= dt_time(14, 30, 0))
+    except Exception as exc:
+        logger.warning('dnse_ws continuous-phase check failed: %s', exc)
+        return False
 
 
 # ---- redis / metrics helpers ----
@@ -658,67 +696,25 @@ class _WsClientProtocol:
 
 
 def _build_vnbroker_client(*, api_key: str, api_secret: str, on_message: Callable[[dict[str, Any]], None]):
-    """Build real vnbroker DNSEWebSocketClient. Import lazily (only on VPS with vnbroker)."""
+    """Build real vnbroker DNSEWebSocketClient. Import lazily (only on VPS with vnbroker).
+
+    vnbroker 3.12.0 public API: `on_message(channel, data)` chỉ nhận data frame
+    (control frame do lib xử lý nội bộ). Data-watchdog đếm ngay trong forward này
+    qua `DNSEWSService._on_message` — không bọc private transport nữa.
+    """
     from vnbroker.connector.dnse.core.config import DNSEConfig  # type: ignore
     from vnbroker.connector.dnse.websocket import DNSEWebSocketClient  # type: ignore
 
-    # vnbroker 3.11.0: __init__(config: DNSEConfig, *, encoding='json', reconnect=True)
-    client = DNSEWebSocketClient(DNSEConfig(api_key=api_key, api_secret=api_secret))
-
-    # wrap on_message/_handle_message to stamp watchdog on any frame
-    orig = getattr(client, '_handle_message', None)
-
-    async def _wrapped(message):
-        try:
-            on_message({'__frame__': True})
-        except Exception:
-            pass
-        if orig is not None:
-            return await orig(message)
-        # fallback: dispatch by type
-        try:
-            data = json.loads(message) if isinstance(message, str) else message
-            if isinstance(data, dict):
-                on_message(data)
-        except Exception:
-            pass
-        return None
-
-    if orig is not None:
-        setattr(client, '_handle_message', _wrapped)
-
-    # R2-B1: data frames reach the service only through `_message_handler` - `_dispatch_data`
-    # returns early when it is None (vnbroker 3.11.0 websocket.py:526-536). The frame stamp in
-    # `_wrapped` above still runs for every frame, control frames included.
     def _forward_message(msg_type, data):
         try:
             on_message({'T': msg_type, 'data': data})
         except Exception:
             logger.warning('dnse_ws message handler failed T=%s', msg_type)
 
-    setattr(client, '_message_handler', _forward_message)
-
-    # also hook tick/top_price callbacks if present
-    for cb_name in ('on_tick', 'on_top_price', 'on_board_event'):
-        if hasattr(client, cb_name):
-            orig_cb = getattr(client, cb_name)
-
-            def _make_cb(name, prev):
-                def _cb(payload):
-                    try:
-                        on_message({'__frame__': True, 'T': name, 'data': payload})
-                    except Exception:
-                        pass
-                    if callable(prev):
-                        return prev(payload)
-                return _cb
-
-            try:
-                setattr(client, cb_name, _make_cb(cb_name, orig_cb))
-            except Exception:
-                pass
-
-    return client
+    return DNSEWebSocketClient(
+        DNSEConfig(api_key=api_key, api_secret=api_secret),
+        on_message=_forward_message,
+    )
 
 
 # ---- main service ----
@@ -734,7 +730,7 @@ class DNSEWSService:
     leader: LeaderLock | None = None
     writer: StreamWriter | None = None
     _stop: threading.Event = field(default_factory=threading.Event)
-    _last_frame_ts: float = 0.0
+    _last_data_frame_ts: float = 0.0
     _connected_since: float = 0.0
     _reconnects: int = 0
     _last_gap_at: float = 0.0
@@ -748,8 +744,8 @@ class DNSEWSService:
 
     def _metric_heartbeat(self):
         _metrics_set(self.redis, HEARTBEAT_KEY, _now_ts())
-        if self._last_frame_ts:
-            _metrics_set(self.redis, LAST_FRAME_AGE_KEY, max(0, int(self.now_fn() - self._last_frame_ts)))
+        if self._last_data_frame_ts:
+            _metrics_set(self.redis, LAST_FRAME_AGE_KEY, max(0, int(self.now_fn() - self._last_data_frame_ts)))
 
     def _resolve_credentials(self) -> tuple[str | None, str | None]:
         try:
@@ -843,7 +839,7 @@ class DNSEWSService:
 
     def _on_message(self, payload: dict[str, Any]) -> None:
         # watchdog stamp for any frame
-        self._last_frame_ts = self.now_fn()
+        self._last_data_frame_ts = self.now_fn()
         if not isinstance(payload, dict):
             return
         if payload.get('__frame__') and 'data' not in payload:
@@ -873,7 +869,7 @@ class DNSEWSService:
         boards = [b.upper() for b in (self.cfg.get('boards') or ['G1']) if str(b).strip()]
         channels_per_symbol = max(1, int(self.cfg.get('channels_per_symbol') or 2))
         max_symbols = max(1, int(self.cfg.get('max_symbols_per_conn') or 50))
-        # aliases per vnbroker 3.11.0 CHANNEL_ALIASES: trade->tick, quote->top_price
+        # aliases per vnbroker 3.12.0 CHANNEL_ALIASES: trade->tick, quote->top_price
         channel_aliases = ['trade']
         if channels_per_symbol >= 2:
             channel_aliases.append('quote')
@@ -948,7 +944,7 @@ class DNSEWSService:
             return 'no_channels'
 
         self._connected_since = self.now_fn()
-        self._last_frame_ts = self.now_fn()
+        self._last_data_frame_ts = self.now_fn()
         _metrics_set(self.redis, CONNECTIONS_KEY, 1)
 
         is_async = any(asyncio_iscoro(getattr(client, n, None)) for n in ('connect', 'subscribe', 'run_until_stopped'))
@@ -1044,7 +1040,7 @@ class DNSEWSService:
 
     async def _pump_client_async(self, client, runner_task) -> str:
         import asyncio
-        watchdog = int(self.cfg.get('watchdog_seconds') or 240)
+        watchdog = int(self.cfg.get('data_watchdog_seconds') or 600)
         reconnect_after = float(self.cfg.get('reconnect_before_hours') or 7.5) * 3600.0
         renew_every = max(1, int(self.cfg.get('leader_renew_seconds') or 10))
         next_renew = self.now_fn()
@@ -1062,9 +1058,13 @@ class DNSEWSService:
             if now >= next_hb:
                 self._metric_heartbeat()
                 next_hb = now + 30
-            if self._last_frame_ts and (now - self._last_frame_ts) > watchdog:
-                self._log('DNSE_WS_WATCHDOG_TIMEOUT age=%ss', int(now - self._last_frame_ts))
-                return 'watchdog_timeout'
+            if ws_continuous_trading_open(now, cfg=self.cfg):
+                if self._last_data_frame_ts and (now - self._last_data_frame_ts) > watchdog:
+                    self._log('DNSE_WS_WATCHDOG_TIMEOUT age=%ss', int(now - self._last_data_frame_ts))
+                    return 'watchdog_timeout'
+            else:
+                # ngoài Continuous: trượt mốc data-frame, không reconnect, không catch-up REST
+                self._last_data_frame_ts = now
             if self._connected_since and (now - self._connected_since) >= reconnect_after:
                 self._log('DNSE_WS_PROACTIVE_RECONNECT age=%ss', int(now - self._connected_since))
                 return 'proactive_reconnect'
@@ -1079,7 +1079,7 @@ class DNSEWSService:
         return 'stopped'
 
     def _pump_client(self, client) -> str:
-        watchdog = int(self.cfg.get('watchdog_seconds') or 240)
+        watchdog = int(self.cfg.get('data_watchdog_seconds') or 600)
         reconnect_after = float(self.cfg.get('reconnect_before_hours') or 7.5) * 3600.0
         renew_every = max(1, int(self.cfg.get('leader_renew_seconds') or 10))
         next_renew = self.now_fn()
@@ -1118,10 +1118,13 @@ class DNSEWSService:
                 self._metric_heartbeat()
                 next_hb = now + 30
 
-            # watchdog
-            if self._last_frame_ts and (now - self._last_frame_ts) > watchdog:
-                self._log('DNSE_WS_WATCHDOG_TIMEOUT age=%ss', int(now - self._last_frame_ts))
-                return 'watchdog_timeout'
+            # watchdog data-frame theo pha: chỉ bắn trong Continuous; ngoài pha trượt mốc
+            if ws_continuous_trading_open(now, cfg=self.cfg):
+                if self._last_data_frame_ts and (now - self._last_data_frame_ts) > watchdog:
+                    self._log('DNSE_WS_WATCHDOG_TIMEOUT age=%ss', int(now - self._last_data_frame_ts))
+                    return 'watchdog_timeout'
+            else:
+                self._last_data_frame_ts = now
 
             # proactive reconnect
             if self._connected_since and (now - self._connected_since) >= reconnect_after:
@@ -1186,7 +1189,7 @@ class DNSEWSService:
                     return reason
                 # gap detection (X5: proactive reconnect is healthy rollover, not a data gap)
                 disconnected_for = max(0.0, self.now_fn() - before)
-                frame_gap = max(0.0, self.now_fn() - self._last_frame_ts) if self._last_frame_ts else disconnected_for
+                frame_gap = max(0.0, self.now_fn() - self._last_data_frame_ts) if self._last_data_frame_ts else disconnected_for
                 gap_threshold = float(self.cfg.get('gap_threshold_seconds') or 60)
                 is_proactive = reason == 'proactive_reconnect'
                 # Catch up from the last real message, not from the length of a healthy cycle (X5).

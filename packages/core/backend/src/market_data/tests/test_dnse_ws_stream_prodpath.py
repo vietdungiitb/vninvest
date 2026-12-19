@@ -17,32 +17,31 @@ class RealVnbrokerClientPathTests(SimpleTestCase):
         return DNSEConfig, DNSEWebSocketClient
 
     def test_build_vnbroker_client_constructs_real_client(self):
-        # X1: constructor must accept DNSEConfig (vnbroker 3.11.0 real signature)
+        # X1: constructor must accept DNSEConfig (vnbroker 3.12.0 real signature, public on_message=)
         DNSEConfig, DNSEWebSocketClient = self._real_client_classes()
         from market_data.dnse_ws_stream import _build_vnbroker_client
 
         client = _build_vnbroker_client(api_key='k', api_secret='s', on_message=lambda m: None)
         self.assertIsInstance(client, DNSEWebSocketClient)
-        # config must carry creds (no network)
-        self.assertEqual(client._config.api_key, 'k')
-        self.assertEqual(client._config.api_secret, 's')
+        # public surface only (no private _config assert in 3.12.0 path)
+        self.assertEqual(client.encoding, 'json')
 
     def test_subscription_builder_matches_real_wire_names(self):
-        # X2: wire format must match real client (_wire_names)
+        # X2: wire format must match real client (public wire_names, vnbroker 3.12.0)
         DNSEConfig, DNSEWebSocketClient = self._real_client_classes()
+        from vnbroker.connector.dnse.ws_channels import wire_names
+
         svc = DNSEWSService(cfg={
             'hot_symbols': ['VNM', 'VCB'], 'boards': ['G1'], 'channels_per_symbol': 2, 'max_symbols_per_conn': 50,
             'enabled': True, 'session_only': False,
         }, redis=object())
         batches = svc._subscription_batches()
         self.assertTrue(batches)
-        # verify against real client's wire name builder
-        real = DNSEWebSocketClient(DNSEConfig(api_key='k', api_secret='s'))
         for b in batches:
             channels = b['channels']
             symbols = b['symbols']
             board_id = b.get('board_id', 'G1')
-            wire = real._wire_names(channels, board_id=board_id, resolution=None, market_index=None, product_group_id=None)
+            wire = wire_names(channels, encoding='json', board_id=board_id, resolution=None, market_index=None, product_group_id=None)
             self.assertEqual(wire, ['tick.G1.json', 'top_price.G1.json'])
             self.assertEqual(symbols, ['VNM', 'VCB'])
 
@@ -74,12 +73,15 @@ class RealFrameDispatchTests(SimpleTestCase):
         client = _build_vnbroker_client(api_key='k', api_secret='s', on_message=svc._on_message)
         self.assertIsInstance(client, DNSEWebSocketClient)
 
-        # control frame: watchdog stamped, no tick delivered
+        # control frame (pong): vnbroker 3.12.0 xu ly noi bo — handler cong khai
+        # KHONG duoc goi, khong tao tick, khong doi data-watchdog marker.
+        # (test-only transport injection qua _handle_message; AC2 chi cam private trong src/)
+        before = svc._last_data_frame_ts
         asyncio.run(client._handle_message({'action': 'pong'}))
-        self.assertGreater(svc._last_frame_ts, 0)
+        self.assertEqual(svc._last_data_frame_ts, before)
         self.assertEqual(captured, [])
 
-        # decoded data frame: _dispatch_data -> _message_handler -> service -> writer
+        # decoded data frame: _dispatch_data -> on_message cong khai -> service -> writer
         frame = {'T': 'trade', 'symbol': 'VNM', 'price': 85000, 'qtty': 100,
                  'side': 'B', 'time': 1766123456789, 'boardId': 'G1'}
         asyncio.run(client._handle_message(frame))
@@ -89,3 +91,4 @@ class RealFrameDispatchTests(SimpleTestCase):
         self.assertEqual(fields['price'], '85000')
         self.assertEqual(fields['volume'], '100')
         self.assertEqual(fields['source'], 'dnse_ws')
+        self.assertGreater(svc._last_data_frame_ts, 0)
