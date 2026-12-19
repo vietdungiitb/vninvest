@@ -97,6 +97,8 @@ QUEUE_DOMAIN_MATRIX = {
             'market_serving.materializers.materialize_session_facts',
             # C2: native intraday tick hydration — same SSOT universe, persists to IntradayTick
             'data_ingest.tasks.warm_intraday_universe',
+            # S3 DNSE WS: bridge stream->DB (queue realtime_prefetch)
+            'market_data.tasks.bridge_dnse_ws_ticks',
         ),
         'periodic_tasks': (
             'materialize-session-facts-5m',
@@ -104,6 +106,7 @@ QUEUE_DOMAIN_MATRIX = {
             'materialize-bucket-facts-5m',
             # C2: native intraday hydrate — today's ticks every 5 minutes
             'warm-intraday-realtime-5m',
+            'bridge-dnse-ws-ticks-5s',
         ),
     },
     'market_serving_analytics': {
@@ -123,9 +126,12 @@ QUEUE_DOMAIN_MATRIX = {
     },
     'realtime_stream_ingest': {
         'queue': 'realtime_stream',
-        'task_routes': (),
+        'task_routes': (
+            'market_data.tasks.run_dnse_ws_stream_task',
+        ),
         'periodic_tasks': (
             'run_stream_consumer_batch',
+            'ensure-dnse-ws-stream-60s',
         ),
     },
     # Slice E (QueueRecovery, PA1): daily-backfill EOD tách khỏi marathon cuối tuần.

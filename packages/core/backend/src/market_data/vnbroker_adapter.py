@@ -1583,7 +1583,7 @@ def _extract_dnse_trade_records(body: Any) -> list[dict[str, Any]]:
     return []
 
 
-def _fetch_dnse_raw_trades(q: Any, symbol_upper: str, trade_date_str: str) -> list[dict[str, Any]] | None:
+def _fetch_dnse_raw_trades(q: Any, symbol_upper: str, trade_date_str: str, *, priority: str = 'backfill') -> list[dict[str, Any]] | None:
     """Fetch paginated raw DNSE trades preserving boardId; return None if _market.get_trades unavailable."""
     market = getattr(q, '_market', None)
     get_trades = getattr(market, 'get_trades', None)
@@ -1596,7 +1596,7 @@ def _fetch_dnse_raw_trades(q: Any, symbol_upper: str, trade_date_str: str) -> li
     next_token: str | None = None
     seen_tokens: set[str] = set()
     for _ in range(500):
-        if not acquire_provider_budget('DNSE', domain='intraday_tape_history', priority='backfill'):
+        if not acquire_provider_budget('DNSE', domain='intraday_tape_history', priority=priority):
             raise ProviderBudgetExhausted(f'budget denied for DNSE intraday_tape_history symbol={symbol_upper} date={trade_date_str}')
         _, body = get_trades(
             symbol=symbol_upper,
@@ -1629,6 +1629,7 @@ def fetch_intraday_tape_history(
     api_secret: str | None = None,
     *,
     source: str = 'dnse',
+    priority: str = 'backfill',
 ) -> list[dict[str, Any]]:
     """
     Fetch historical intraday tape từ DNSE cho một ngày giao dịch cụ thể.
@@ -1673,9 +1674,9 @@ def fetch_intraday_tape_history(
         raw_records: list[dict[str, Any]] | None = None
         df = None
         try:
-            raw_records = _fetch_dnse_raw_trades(q, symbol_upper, trade_date_str)
+            raw_records = _fetch_dnse_raw_trades(q, symbol_upper, trade_date_str, priority=priority)
             if raw_records is None:
-                if not acquire_provider_budget('DNSE', domain='intraday_tape_history', priority='backfill'):
+                if not acquire_provider_budget('DNSE', domain='intraday_tape_history', priority=priority):
                     raise ProviderBudgetExhausted(f'budget denied for DNSE intraday_tape_history symbol={symbol_upper} date={trade_date_str}')
                 df = q.intraday(date=trade_date_str, get_all=True, page_size=1000)
         except ProviderBudgetExhausted:
