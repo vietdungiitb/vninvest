@@ -1,0 +1,22 @@
+{
+  "slice": "DEPTH-CHART-0122",
+  "agent": "depth-chart-0122",
+  "branch": "feat/depth-chart-0122",
+  "worktrees": {
+    "repo": "D:\\Mujoco Projects\\wt\\depth-chart-0122"
+  },
+  "files": [
+    "packages/core/backend/src/**",
+    "docs/PLAN_DEPTH_CHART_0122.md",
+    "docs/evidence/depth-chart-0122/**",
+    "docs/CLAIMS.md",
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md",
+    "docs/handoffs/**"
+  ],
+  "denyExemptions": [],
+  "startedAt": "2026-12-19T05:15:57.527Z",
+  "heartbeat": "2026-12-19T05:15:57.528Z",
+  "ttlMinutes": 480,
+  "status": "in-progress",
+  "note": "S7 DNSE-primary: RealtimeDepthChartView doc Redis vninvest:depth:{symbol} tu S3 (top_price), validate qtty, fail-closed unavailable, khong sinh du lieu gia; phu thuoc live top_price schema tu probe thu Hai S3; lessons L-002 L-M02 L-005 L-B01 L-B02 L-V01 L-V04 L-G02 L-M08"
+}
