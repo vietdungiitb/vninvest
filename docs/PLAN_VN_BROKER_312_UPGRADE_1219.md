@@ -53,7 +53,7 @@ Phân vai theo Owner. Độc lập auditor tính theo **model+provider slot** (O
 - Không đổi routing S4, budget S1, circuit S2, semantics catch-up/bridge.
 - Không nới trần subscriptions khi chưa có AC2 live (giữ nguyên `DNSE_WS_MAX_SYMBOLS_PER_CONN` tạm).
 - Không sửa `docker-compose*.yml`, `entrypoint.sh`, `Dockerfile` (không có version pin ở đó; khối token Dockerfile là legacy, không đổi).
-- Không sửa `vnbroker_adapter.py:1592` (`_to_vn_day_bounds` private import) trừ khi 3.12.0 đã bỏ hàm này và test đỏ — khi đó mở finding riêng theo LIMIT (không tự mở rộng).
+- Không sửa `vnbroker_adapter.py:1592` (`_to_vn_day_bounds` private import): ĐÃ KIỂM 3.12.0 còn hàm (`vnbroker/explorer/dnse/quote.py:118`) => giữ nguyên, ghi nhận là nợ kỹ thuật đã biết.
 - Không bật/tắt DNSE daily hay company/financials DNSE.
 
 **Claim CAS:** `origin/vnsc-claims:VN-BROKER-312-UPGRADE-1219.json` in-progress, `files` gồm requirements, `src/**`, plan, evidence, claims, ledger, handoffs; `denyExemptions: []`. Mọi file SCOPE nằm trong claim.
@@ -67,6 +67,8 @@ Phân vai theo Owner. Độc lập auditor tính theo **model+provider slot** (O
   `ssh -o BatchMode=yes root@14.225.255.47 "docker exec vninvest-core-api python -c 'import vnbroker; print(vnbroker.__version__)'"` => `3.11.0`.
 - Baseline test S3 (trên VPS, runbook §12.3): 4 module `test_dnse_ws_stream_{dedup,config_session,runtime,prodpath}` => 44 tests OK (đo 2026-12-19, `0db2da211`).
 - Baseline regression: 6 module AC10 => 125 tests OK (skipped=39) trên VPS.
+- Baseline dev sha: `origin/dev` = `1a7fde7d4` (đo 2026-12-19); AC4 so với sha này.
+- Baseline các module bổ sung (data_ingest/cafef/corporate_actions): **CHƯA ĐO** trên VPS - B1 phải đo trước khi nâng pin.
 - `3.11.0` literal còn trong code/comment (sẽ sửa): `dnse_ws_stream.py:5,665,691,876`; `test_dnse_ws_stream_runtime.py:445`; `test_dnse_ws_stream_prodpath.py:20`.
 - Mọi số đo phải ghi lệnh tái hiện; `CHƯA ĐO`/`CHƯA CHẠY` không được suy diễn thành PASS (L-G02).
 
@@ -97,17 +99,37 @@ API công khai 3.12.0 (đọc từ source 3.12.0 tại `D:\Mujoco Projects\wt\vn
 | Vòng `hasattr(on_tick/on_top_price/on_board_event)` | `dnse_ws_stream.py:701-719` | **BỎ** - 3.12.0 không có các attribute này; là dead code từ 3.11.0 |
 | `client._wire_names(...)` trong test | `test_dnse_ws_stream_prodpath.py:44` | `from vnbroker.connector.dnse.ws_channels import wire_names` (hàm public `ws_channels.py:98`) |
 | `client._config.api_key/api_secret` trong test | `test_dnse_ws_stream_prodpath.py:26-27` | BỎ assert private; thay bằng `isinstance(client, DNSEWebSocketClient)` + `client.encoding == 'json'` + frame-delivery test |
-| `from vnbroker.explorer.dnse.quote import _to_vn_day_bounds` | `vnbroker_adapter.py:1592` | NGOÀI SCOPE WS: giữ nguyên; kiểm tra còn tồn tại ở 3.12.0. Nếu 3.12.0 bỏ => mở finding riêng (không tự mở scope) |
+| `from vnbroker.explorer.dnse.quote import _to_vn_day_bounds` | `vnbroker_adapter.py:1592` | NGOÀI SCOPE WS: giữ nguyên. ĐÃ KIỂM ở 3.12.0: CÒN (`vnbroker/explorer/dnse/quote.py:118`, dùng nội bộ `:439-446`) => tape history an toàn; vẫn là private import đã biết |
 
 - `_forward_message(msg_type, data)` giữ dạng adapter mỏng: `on_message({'T': msg_type, 'data': data})` để `DNSEWSService._on_message` xử lý như hiện tại.
 - Comment lịch sử `3.11.0` tại `dnse_ws_stream.py:5,665,691,876` cập nhật `3.12.0` (không giữ nhắc tới `_message_handler`/`_handle_message` trong src - AC2).
 
-### 5.3 Watchdog khi không còn hook control frame
+### 5.3 Watchdog data-frame theo pha phiên
 
-- 3.12.0 public `on_message(channel, data)` chỉ nhận **data frame** (đi qua `_dispatch_data` -> dispatcher). Control frame (ping/pong/connection_expired/auth) do lib xử lý nội bộ, KHÔNG expose ra handler public; muốn đếm control frame phải chạm private (AC2 cấm).
-- Vì vậy: **control-frame liveness là trách nhiệm của vnbroker 3.12.0**: enforce pong deadline (W2 `_send` có `wait_for`), đóng + reconnect khi `connection_expired` (W3), cancel task cũ khi reconnect (W4). vninvest không nhân đôi các cơ chế này.
-- vninvest giữ **watchdog data-frame**: `_last_data_frame_ts` cập nhật trong `_forward_message`; ngưỡng `DNSE_WS_DATA_WATCHDOG_SECONDS` default **600s** (10 phút, trong phiên) - chỉ để phát hiện dispatcher/handler bị kẹt, không thay pong deadline 60s của lib. Lý do 600s: chuỗi hot symbol thanh khoản phải có tick trong 10 phút; nếu không, restart client an toàn hơn treo im lặng.
-- Giữ proactive reconnect 7.5h (belt-and-braces quanh trần 8h; lib W3 đã xử lý expiry nhưng timer chủ động tránh rơi đúng biên), outer restart mỗi cycle (leader lock lifecycle + full reset), leader renew 10s.
+- 3.12.0 public `on_message(channel, data)` chỉ nhận **data frame** (`websocket.py:467-474` tách control trước; `:542-559` chỉ dispatch data). Control frame (ping/pong/connection_expired/auth) do lib xử lý nội bộ - KHÔNG thể đếm qua handler công khai mà không chạm private (AC2 cấm).
+- **Control-frame liveness = trách nhiệm vnbroker 3.12.0**: pong deadline enforce (`websocket.py:500-509`), `connection_expired` đóng để reconnect (`:521-529`), task cũ bị cancel khi reconnect (`:311-314`). vninvest không nhân đôi.
+- **Watchdog data-frame theo pha phiên** (mốc thật từ `market_data/session_phase.py:57-62`, ICT):
+
+  | Pha (ICT) | Khung giờ code thật | Watchdog |
+  |---|---|---|
+  | Pre-open | trước 09:00 | tắt (trượt mốc) |
+  | ATO | 09:00:00-09:14:59 | tắt (trượt mốc) |
+  | Continuous | 09:15:00-11:30:00 và 13:00:00-14:30:00 | **bật**, ngưỡng 600s |
+  | Nghỉ trưa | sau 11:30:00 - trước 13:00:00 | tắt (trượt mốc) |
+  | ATC | 14:30:01-14:59:59 | tắt (trượt mốc) |
+  | Post-ATC | sau 15:00 | tắt (trượt mốc) |
+
+- Cơ chế: helper mới `ws_continuous_trading_open(now)` cùng biên ICT với `session_phase.py`; mỗi vòng pump:
+  - ngoài Continuous: `_last_data_frame_ts = now` (mốc trượt), không reconnect, không catch-up REST;
+  - trong Continuous và `now - _last_data_frame_ts > DNSE_WS_DATA_WATCHDOG_SECONDS` (default 600): trả `watchdog_timeout` -> outer loop reconnect + catch-up (gap thật).
+- Đổi tên: env `DNSE_WS_WATCHDOG_SECONDS` -> `DNSE_WS_DATA_WATCHDOG_SECONDS`; cfg key `watchdog_seconds` -> `data_watchdog_seconds` (đọc fallback key cũ 1 vòng để không vỡ DB row nếu có). Sanitize `max(60, int(...))`.
+- Test từng pha (mock clock, `test_dnse_ws_stream_runtime.py`):
+  - `test_watchdog_skips_preopen`: 08:45 + 90 phút không tick => không disconnect.
+  - `test_watchdog_skips_lunch`: 11:45 + 90 phút => không disconnect.
+  - `test_watchdog_skips_atc`: 14:35 + 30 phút => không disconnect.
+  - `test_watchdog_fires_in_continuous`: 09:20 + 601s không tick => `watchdog_timeout`.
+  - `test_phase_helper_matches_session_phase_boundaries`: control case (L-V01) so `ws_continuous_trading_open` với `resolve_session_phase(dt, None) == CONTINUOUS` tại 08:59, 09:00, 09:14:59, 09:15, 11:30, 11:30:01, 12:59, 13:00, 14:30, 14:30:01, 14:59:59, 15:00.
+- Giữ proactive reconnect 7.5h, outer restart mỗi cycle, leader renew 10s.
 
 ### 5.4 Phần giữ lại của vninvest (không phải của lib)
 
@@ -126,17 +148,23 @@ API công khai 3.12.0 (đọc từ source 3.12.0 tại `D:\Mujoco Projects\wt\vn
 - **Async limiter đơn vị (R2)**: grep `RATE_LIMIT_RPM|configure_rate_limiter|set_provider_limiter|get_provider_limiter|last_rate_limit` trong `packages/core/backend/src` => **0 match**. vninvest không cấu hình limiter của vnbroker => không ảnh hưởng. Ghi nhận.
 - **Stub DNSECompany/DNSEFinance raise (R4)**: grep `DNSECompany|DNSEFinance|explorer.dnse.company|explorer.dnse.finance` trong src => **0 match**. Company/financials đi qua facade `vnbroker.api.company.Company` (`vnbroker_adapter.py:1863-1864`) và `vnbroker.api.financial.Finance` (`:1996-1997`) với chain S4 `_company_domain_chain` (KBS→VCI, routing cấm DNSE). Kỳ vọng không vỡ; **phải chứng minh bằng test** (AC5): assert DNSE không có trong chain company/financials và mock stub DNSECompany raise để chắc không bị gọi.
 - **`last_rate_limit` (R1)**: chưa nơi nào dùng; ghi nhận có thể nối vào S1 sau (ngoài scope).
-- **`_to_vn_day_bounds` private**: `vnbroker_adapter.py:1592` vẫn import private từ vnbroker; CHƯA XÁC MINH 3.12.0 còn hàm. Nếu mất => test DNSE tape đỏ, mở finding riêng.
+- **`_to_vn_day_bounds` private**: ĐÃ KIỂM 3.12.0 còn (`vnbroker/explorer/dnse/quote.py:118`, dùng nội bộ `:439-446`) => tape history an toàn; vẫn là nợ kỹ thuật private import đã biết, ngoài scope WS.
 
 ### 5.6 Test
 
 - `test_dnse_ws_stream_prodpath.py`:
   - `test_build_vnbroker_client_constructs_real_client`: bỏ `_config`, assert `isinstance` + `client.encoding == 'json'`.
   - `test_subscription_builder_matches_real_wire_names`: dùng `ws_channels.wire_names` public.
-  - `test_real_client_data_frame_reaches_service_writer`: giữ, inject frame offline qua `client._handle_message(decoded)` **test-only** (3.12.0 không có public transport injection; AC2 chỉ cấm private trong `src/`), assert writer nhận symbol/price/volume/source.
-- `test_dnse_ws_stream_public_api.py` (MỚI):
-  - AST-gate: parse `dnse_ws_stream.py`, assert không có attribute access `_message_handler` / `_handle_message` / `on_tick` / `on_top_price` / `on_board_event` trên object client (RED trước fix vì src còn `_message_handler`+`_handle_message`; GREEN sau fix).
-  - Assert source không còn literal `vnbroker 3.11.0` (doc/comment cũng đổi 3.12.0).
+  - `test_real_client_data_frame_reaches_service_writer`: **sửa kỳ vọng** (đóng O1/O4):
+    - control frame `{'action':'pong'}`: assert `captured == []` (handler công khai KHÔNG được gọi) và `svc._last_data_frame_ts` KHÔNG đổi; KHÔNG còn assert `assertGreater(svc._last_frame_ts, 0)` như `test_dnse_ws_stream_prodpath.py:77-79` hiện tại (3.12.0 xử lý pong nội bộ `websocket.py:512-513`, không qua `_message_handler` `:542-556`).
+    - data frame: assert writer nhận `symbol/price/volume/source` VÀ `svc._last_data_frame_ts > 0`.
+  - Inject offline qua `client._handle_message(decoded)` **test-only** (3.12.0 không có public transport injection; AC2 chỉ cấm private trong `src/`).- `test_dnse_ws_stream_public_api.py` (MỚI):
+  - AST-gate mạnh (đóng O3): parse `dnse_ws_stream.py`, FAIL nếu có bất kỳ:
+    - `Attribute` với `attr` thuộc {`_message_handler`,`_handle_message`,`on_tick`,`on_top_price`,`on_board_event`};
+    - `Call` tới `getattr/setattr/hasattr/delattr` với argument thứ 2 là chuỗi (sau fold hằng) thuộc danh sách trên;
+    - `Subscript` vào `client.__dict__` / `vars(client)` với key thuộc danh sách trên;
+    - `Constant` string thuộc danh sách trên (bắt cả `'_message' + '_handler'` sau fold).
+  - Self-test control (L-V01): gate là hàm `find_private_api_violations(source) -> list`; test gieo từng mẫu `getattr(client,'_message_handler')`, `setattr(client,'_handle_message',f)`, `client.__dict__['_message_handler']`, `'_message' + '_handler'`, `client._message_handler` => mỗi mẫu gate ĐỎ; source sạch => 0; chạy gate trên file thật => 0.  - Assert source không còn literal `vnbroker 3.11.0` (doc/comment cũng đổi 3.12.0).
 - `test_dnse_ws_stream_runtime.py`: `FakeWsClient` mô phỏng public API 3.12.0 (`on_message` kw trong factory nếu cần; `set_message_handler` optional); comment version cập nhật. Không đổi semantics các test khác.
 - Regression trên VPS với image build từ `requirements.txt` mới: 4 module S3 + `market_serving.tests.test_depth_chart_*` (S7 hiện có) + adapter liên quan (`test_vnbroker_realtime_latest`, `test_vnbroker_adapter_circuit_fallback`, `test_provider_metrics`, `test_provider_budget`, `test_circuit_v2`, `test_realtime_prefetch`) + `manage.py check`.
 - Lệnh mẫu (VPS §12.3, DB tạm riêng):
@@ -148,7 +176,7 @@ API công khai 3.12.0 (đọc từ source 3.12.0 tại `D:\Mujoco Projects\wt\vn
 ## 6. CHƯA XÁC MINH / cần đo
 
 1. **vnbroker 3.12.0 có thật trên PyPI** (context đã báo publish success): B1 chạy `pip index versions vnbroker` (hoặc `pip download vnbroker==3.12.0`) trong build mới; nếu không kéo được => DỪNG, báo coordinator (không hạ pin giả).
-2. **`_to_vn_day_bounds` còn ở 3.12.0?** grep source 3.12.0; nếu mất => finding riêng.
+2. **`_to_vn_day_bounds`**: ĐÃ KIỂM - 3.12.0 còn (`vnbroker/explorer/dnse/quote.py:118`, dùng nội bộ `:439-446`) => tape history an toàn; vẫn là private import đã biết ngoài scope WS.
 3. **Hành vi dispatcher với handler đồng bộ** (queue 1000, drop khi đầy): chưa đo tải thật; CHƯA XÁC MINH - ghi nhận, không mở scope.
 4. **Live DNSE tick/probe** (AC2 đơn vị trần, AC3 tick thật, AC9, AC11, AC12): thứ Hai 2026-12-21 - giữ nguyên như S3/S7, không đóng mới ở slice này.
 5. **R4 stub trên đường facade** với DNSE: routing đã cấm DNSE company/financials, nhưng hành vi facade khi source=DNSE chưa chạy live; test mock là bằng chứng offline.
@@ -161,21 +189,21 @@ API công khai 3.12.0 (đọc từ source 3.12.0 tại `D:\Mujoco Projects\wt\vn
   Lệnh: `rg -n "3\.11\.0" packages/core/backend/requirements.txt packages/core/backend/src --glob '!*.pyc'` => rỗng; `rg -n "vnbroker==" packages/core/backend/requirements.txt` => đúng 1 dòng `vnbroker==3.12.0`.
 
 - **AC2 Không còn private API vnbroker trong `dnse_ws_stream.py`:**
-  Lệnh: `rg -n "_message_handler|_handle_message" packages/core/backend/src/market_data/dnse_ws_stream.py` => rỗng; AST-gate trong `test_dnse_ws_stream_public_api.py` xanh. Không còn `hasattr(client, 'on_tick'|'on_top_price'|'on_board_event')`.
-  Pass: 0 match; test AST-gate chạy trên VPS.
-
+  Lệnh: `rg -n "_message_handler|_handle_message|on_tick|on_top_price|on_board_event" packages/core/backend/src/market_data/dnse_ws_stream.py` => rỗng; `market_data.tests.test_dnse_ws_stream_public_api` (AST-gate + self-test control) xanh trên VPS.
+  Pass: 0 match; gate bắt đủ 5 mẫu gián tiếp (getattr/setattr, `__dict__`, chuỗi ghép).
 - **AC3 Frame trade qua client 3.12.0 thật tới writer (offline, không mạng):**
   Test: `market_data.tests.test_dnse_ws_stream_prodpath.RealFrameDispatchTests::test_real_client_data_frame_reaches_service_writer`.
-  Lệnh: chạy trên VPS với image cài 3.12.0. Pass: writer nhận `symbol/price/volume/source`; frame control không tạo tick; `vnbroker.__version__ == '3.12.0'`.
-
+  Pass: data frame => writer nhận `symbol/price/volume/source` + `_last_data_frame_ts > 0`; control frame (`pong`) => KHÔNG gọi handler công khai, không tạo tick, không đổi `_last_data_frame_ts`; `vnbroker.__version__ == '3.12.0'`.
 - **AC4 Targeted + regression xanh trên VPS image mới:**
-  `manage.py test market_data.tests.test_dnse_ws_stream_dedup market_data.tests.test_dnse_ws_stream_config_session market_data.tests.test_dnse_ws_stream_runtime market_data.tests.test_dnse_ws_stream_prodpath market_data.tests.test_dnse_ws_stream_public_api market_serving.tests.test_depth_chart_ws_0122 market_data.tests.test_vnbroker_realtime_latest market_data.tests.test_vnbroker_adapter_circuit_fallback market_data.tests.test_provider_metrics market_serving.tests.test_realtime_prefetch market_data.tests.test_provider_budget market_data.tests.test_circuit_v2 --noinput`
-  + `manage.py check`. Pass: 0 đỏ mới so baseline §4; image verify 3.12.0.
-
+  `manage.py test market_data.tests.test_dnse_ws_stream_dedup market_data.tests.test_dnse_ws_stream_config_session market_data.tests.test_dnse_ws_stream_runtime market_data.tests.test_dnse_ws_stream_prodpath market_data.tests.test_dnse_ws_stream_public_api market_serving.tests.test_depth_chart_ws_0122 market_data.tests.test_vnbroker_realtime_latest market_data.tests.test_vnbroker_adapter_circuit_fallback market_data.tests.test_provider_metrics market_serving.tests.test_realtime_prefetch market_data.tests.test_provider_budget market_data.tests.test_circuit_v2 data_ingest.tests.test_tasks data_ingest.tests.test_backfill_tasks market_data.tests.test_cafef_contract market_data.tests.test_cafef_fallback market_data.tests.test_cafef_importer market_data.tests.test_corporate_action_ingest --noinput`
+  + `manage.py check`. Baseline sha: `origin/dev` = `1a7fde7d4` (đo 2026-12-19); baseline các module bổ sung **CHƯA ĐO** - B1 đo trước khi nâng pin.
+  Pass: 0 đỏ mới so baseline; image verify `vnbroker.__version__ == '3.12.0'`.
 - **AC5 Stub raise không vỡ company/financials của vninvest:**
-  Lệnh: `manage.py test market_data.tests.test_provider_routing market_data.tests.test_vnbroker_company_source_guard --noinput` (test guard MOI trong `src/market_data/tests/`: `_company_domain_chain(None,'company')` và `(None,'financials')` không chứa `DNSE`; patch `vnbroker.explorer.dnse.company.DNSECompany` / `finance.DNSEFinance` side_effect `NotImplementedError` và assert `fetch_company_info`/`fetch_company_financials` vẫn trả dữ liệu từ provider fallback mock).
-  Pass: không lần nào chạm stub; facade fallback chạy.
-
+  Lệnh: `PROVIDER_ROUTING_V2_ENABLED=true manage.py test market_data.tests.test_provider_routing market_data.tests.test_vnbroker_company_source_guard --noinput`.
+  V2 ON tường minh vì `routing_v2_enabled()` mặc định legacy khi TESTING (`provider_routing.py:51-58`); thiếu env thì assertion là tầm thường.
+  Điểm patch chính xác (giữ class object): `from vnbroker.core.registry import ProviderRegistry`; `patch.dict(ProviderRegistry._registry, {('company','dnse'): RaisingCompanyStub, ('financial','dnse'): RaisingFinanceStub})` (dict tại `vnbroker/core/registry.py:90`, facade lấy qua `ProviderRegistry.get` `:121-151`, `vnbroker/base.py:109-129`). KHÔNG patch thuộc tính module `vnbroker.explorer.dnse.company` (không có tác dụng với call path thật).
+  Test: `_company_domain_chain(None,'company')` và `(None,'financials')` không chứa `DNSE`; `fetch_company_info`/`fetch_company_financials` trả dữ liệu mock KBS/VCI; stub đánh dấu `instantiated=False` và assert không bị instantiate.
+  Ghi chú legacy: V2 OFF + caller truyền `source='DNSE'` thì `_company_domain_chain` trả `['DNSE']` (`vnbroker_adapter.py:1832-1834`) -> facade fallback; không phải đường production (routing V2 ON), ghi nhận không mở scope.
 - **AC6 Post-deploy verify:** sau khi deploy staging image mới:
   `docker exec vninvest-core-api python -c "import vnbroker; print(vnbroker.__version__)"` => `3.12.0`; `pip show vnbroker`;
   `curl -s http://127.0.0.1:8080/api/core/v1/health` tren VPS (hoac `https://docker.edusuccess.vn/api/core/v1/health`) - endpoint health that `{status,package,timestamp,request_id}` (khong co commit field) => status ok;
@@ -203,9 +231,12 @@ API công khai 3.12.0 (đọc từ source 3.12.0 tại `D:\Mujoco Projects\wt\vn
 1. **3.12.0 đổi API bất ngờ** (tên tham số, dispatcher) → B1 đọc source 3.12.0 trong worktree harden TRƯỚC khi code; test prodpath dùng client thật bắt lệch ngay.
 2. **Mất watchdog control-frame** → bù bằng pong deadline/connection_expired của lib + data-frame watchdog 600s; ghi rõ CHƯA XÁC MINH nếu chưa đo live.
 3. **R4 stub làm đường company vỡ** → AC5; routing S4 đã cấm DNSE.
-4. **`_to_vn_day_bounds` mất ở 3.12.0** → kiểm sớm; nếu có, finding riêng (không mở scope).
+4. **`_to_vn_day_bounds`** → ĐÃ KIỂM: 3.12.0 còn (`vnbroker/explorer/dnse/quote.py:118`) - không rủi ro; vẫn là private import đã biết.
 5. **Build không kéo được 3.12.0 từ PyPI** → dừng, báo coordinator; không giữ pin 3.11.0 giả PASS.
 6. **Redis memory khi chạy bridge** → không đổi trong slice; guard hiện có giữ nguyên.
+7. **Dispatcher drop (R1)** → vnbroker `ws_dispatch.py:70-88` drop khi queue 1000 đầy và log warning "DNSE WebSocket dispatch queue full; dropped frame"; không có metric public => quan sát qua log worker; `CHƯA ĐO` trên dashboard, defer S9.
+8. **Dispatcher consumer lag (R3)** → `_on_message` chỉ `StreamWriter.enqueue_tick` (non-blocking, queue 5000); XADD chạy trong writer thread => lag là giả thuyết, `CHƯA ĐO`; không refactor trong slice.
+9. **Nhịp tick đỉnh theo pha** → `CHƯA ĐO`; watchdog 600s chỉ áp Continuous (§5.3).
 
 ---
 
