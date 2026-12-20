@@ -838,23 +838,35 @@ def _task_in_redis_queue(task_id: str, queue_names: tuple[str, ...]) -> bool:
         return False
 
 
-def _get_redis_queue_depth(queue_name: str) -> int:
-    """Return the current number of pending tasks in a Redis Celery queue list."""
+def _get_redis_queue_depth(queue_name: str) -> int | None:
+    """Return current pending tasks in a Redis Celery queue list.
+
+    Returns None on Redis/config errors (never fake 0) so callers can fail-open with metric.
+    """
     try:
         import redis as redis_module
         from django.conf import settings
 
         broker_url = getattr(settings, 'CELERY_BROKER_URL', None) or getattr(settings, 'REDIS_URL', None)
         if not broker_url:
-            return 0
-        # Slice G: timeout ngắn — helper này chạy trong loop scheduler 30s và request
-        # observability; Redis ốm không được treo caller hàng chục giây.
+            return None
+        # Slice G: timeout ngan - helper nay chay trong loop scheduler 30s va request
+        # observability; Redis do khong duoc treo caller hang chuc giay.
         client = redis_module.from_url(
             broker_url, socket_connect_timeout=2, socket_timeout=2)
         return int(client.llen(queue_name) or 0)
     except Exception as exc:
-        logger.debug('_get_redis_queue_depth failed for queue=%s: %s', queue_name, exc)
-        return 0
+        logger.warning('_get_redis_queue_depth failed for queue=%s: %s', queue_name, exc)
+        try:
+            import redis as _redis_mod
+            from django.conf import _settings
+            _broker_url = getattr(_settings, 'CELERY_BROKER_URL', None) or getattr(_settings, 'REDIS_URL', None)
+            if _broker_url:
+                _c = _redis_mod.from_url(_broker_url, socket_connect_timeout=1, socket_timeout=1)
+                _c.incr('core:1:metrics:queue:depth_error')
+        except Exception:
+            pass
+        return None
 
 
 def _is_celery_task_live(task_id: str | None) -> bool | None:
@@ -1144,7 +1156,7 @@ def run_market_data_queue_tier_scheduler(self):
         # which triggers orphan-recovery and creates a vicious cycle of failed runs.
         planner_queue_name = get_market_data_queue_tier_execution_queue(tier_name)
         queue_depth = _get_redis_queue_depth(planner_queue_name)
-        if queue_depth > REALTIME_PREFETCH_MAX_QUEUE_DEPTH:
+        if queue_depth is not None and queue_depth > REALTIME_PREFETCH_MAX_QUEUE_DEPTH:
             logger.warning(
                 'queue_tier_scheduler: skipping dispatch for tier=%s — queue=%s depth=%d > max=%d',
                 tier_name,

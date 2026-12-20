@@ -1,23 +1,32 @@
 from __future__ import annotations
 
+import os
+from fnmatch import fnmatch
+
 from kombu import Exchange, Queue
 
 QUEUE_NAMES = (
     'celery',
     'realtime_prefetch',
-    # Slice D (QueueRecovery): scheduler heartbeat 3s ra queue riêng để không bao giờ
-    # chôn materialize/ingest (77k backlog 2026-09-21). Worker riêng, nhẹ.
+    # Slice D (QueueRecovery): scheduler heartbeat 3s ra queue rieng de khong bao gio
+    # chan materialize/ingest (77k backlog 2026-09-21). Worker rieng, nho.
     'realtime_scheduler',
     'realtime_stream',
+    # S9: catch-up realtime tach khoi bulk/prefetch (co the co consumer rieng).
+    'realtime_catchup',
     'enrichment_offhours',
-    # Slice E (QueueRecovery, PA1): daily-backfill EOD 17:05 ra worker riêng để marathon
-    # cuối tuần (deep-history 8h / pre5y 12h) không bao giờ chặn PENDING.
+    # Slice E (QueueRecovery, PA1): daily-backfill EOD 17:05 ra worker rieng de marathon
+    # cuoi tuan (deep-history 8h / pre5y 12h) khong bao gio chan PENDING.
     'enrichment_eod',
+    # S9: bulk backfill tach khoi manual_on_demand.
+    'backfill_bulk',
     'analytics_heavy',
     'manual_on_demand',
     # W2: dedicated queue for screener scans — previously shared manual_on_demand
     # where backfill floods (LLEN=7672) starved screener jobs (Entry 81 residual).
     'screener',
+    # S9: webhook delivery retry lane (consumer them o B9).
+    'webhooks_queue',
 )
 
 
@@ -36,10 +45,12 @@ QUEUE_DOMAIN_MATRIX = {
             'identity_access.tasks.cross_ref_pat_audit_events',
             'identity_access.email_tasks.prune_email_verification_tokens',
             'ops_audit.tasks.aggregate_api_call_rollup',
-            # R2.6: probe sức khoẻ deployment + auto-evict / khôi phục.
-            'advisory.tasks.probe_deployments_health',
-            # R3.1 AC6: retention AITrace (>90 ngày).
-            'advisory.tasks.purge_ai_traces',
+            # R2.6: probe suc khoe deployment + auto-evict / khoi phuc.
+            'advisory.probe_deployments_health',
+            # R3.1 AC6: retention AITrace (>90 ngay).
+            'advisory.purge_ai_traces',
+            # R4.3 AC2: retention AIAuditLog (task rieng).
+            'advisory.purge_ai_audit_logs',
         ),
         'periodic_tasks': (
             'flush-quota-counters',
@@ -48,10 +59,10 @@ QUEUE_DOMAIN_MATRIX = {
             'snapshot-quota-history',
             'check-usage-thresholds',
             'manage-subscriptions-lifecycle-hourly',
-            # R2.6 - 5 phút: đủ nhanh để phát hiện provider chết, đủ chậm để
-            # không probe lãng phí (AC2 cần 3 lần liên tiếp mới tắt).
+            # R2.6 - 5 phut: du nhanh de phat hien provider chet, du cham de
+            # khong probe lang phi (AC2 can 3 lan lien tiep moi tat).
             'probe-ai-deployments-health',
-            # R3.1 AC6: 24h — retention 90 ngày không cần chính xác từng giờ.
+            # R3.1 AC6: 24h — retention 90 ngay khong can chinh xac tung gio.
             'purge-ai-traces',
             'prune-email-verification-tokens-hourly',
             'flush-pat-audit-log',
@@ -77,7 +88,7 @@ QUEUE_DOMAIN_MATRIX = {
             'process-outbox-events-30s',
         ),
     },
-    # Slice D (QueueRecovery): tách heartbeat scheduler khỏi materialize/ingest.
+    # Slice D (QueueRecovery): tach heartbeat scheduler khoi materialize/ingest.
     'market_serving_scheduler': {
         'queue': 'realtime_scheduler',
         'task_routes': (
@@ -87,10 +98,10 @@ QUEUE_DOMAIN_MATRIX = {
             'schedule-realtime-prefetch-shards',
         ),
     },
-    # Corrective live-measured v4: price-board + snapshot là batch PROVIDER-BOUND chậm
-    # (đo live 150-340s/run) — để trên realtime_prefetch chúng chiếm slot của shard nhanh
-    # (8-17s). Chuyển sang manual_on_demand (worker rảnh, LLEN=0 thường trực).
-    # Session-facts (vài giây) + warm chunk (bounded) + shard ở lại fast lane.
+    # Corrective live-measured v4: price-board + snapshot la batch PROVIDER-BOUND cham
+    # (do live 150-340s/run) — de tren realtime_prefetch chung chiem slot cua shard nhanh
+    # (8-17s). Chuyen sang manual_on_demand (worker ranh, LLEN=0 thuong truc).
+    # Session-facts (vai giay) + warm chunk (bounded) + shard o lai fast lane.
     'market_serving_realtime': {
         'queue': 'realtime_prefetch',
         'task_routes': (
@@ -99,6 +110,8 @@ QUEUE_DOMAIN_MATRIX = {
             'data_ingest.tasks.warm_intraday_universe',
             # S3 DNSE WS: bridge stream->DB (queue realtime_prefetch)
             'market_data.tasks.bridge_dnse_ws_ticks',
+            # Realtime shard prefetch (had explicit queue= decorator before S9)
+            'market_serving.realtime_prefetch.prefetch_realtime_ticker_shard',
         ),
         'periodic_tasks': (
             'materialize-session-facts-5m',
@@ -108,6 +121,14 @@ QUEUE_DOMAIN_MATRIX = {
             'warm-intraday-realtime-5m',
             'bridge-dnse-ws-ticks-5s',
         ),
+    },
+    # S9: catch-up realtime tach rieng (gap WS / recovery nhe), khong chia voi bulk.
+    'realtime_catchup_lane': {
+        'queue': 'realtime_catchup',
+        'task_routes': (
+            'market_data.tasks.dnse_ws_gap_catchup',
+        ),
+        'periodic_tasks': (),
     },
     'market_serving_analytics': {
         'queue': 'analytics_heavy',
@@ -130,21 +151,21 @@ QUEUE_DOMAIN_MATRIX = {
             'market_data.tasks.run_dnse_ws_stream_task',
         ),
         'periodic_tasks': (
-            'run_stream_consumer_batch',
+            # run_stream_consumer_batch: dangling (no task) — removed S9
             'ensure-dnse-ws-stream-60s',
         ),
     },
-    # Slice E (QueueRecovery, PA1): daily-backfill EOD tách khỏi marathon cuối tuần.
-    # Meta-audit fix (Entry 141B): worker này RẢNH ~23h/ngày nên kiêm slow-batch lane —
-    # price-board + snapshot là batch provider-bound chậm (đo live 150-340s/run); để trên
-    # manual_on_demand chúng đẩy depth > 20 → backpressure guard skip tier recovery_backlog
-    # vĩnh viễn (test_soc_tasks 1 fail live). enrichment_eod không tier nào map làm skip-guard.
+    # Slice E (QueueRecovery, PA1): daily-backfill EOD tach khoi marathon cuoi tuan.
+    # Meta-audit fix (Entry 141B): worker nay RANH ~23h/ngay nen kiem slow-batch lane —
+    # price-board + snapshot la batch provider-bound cham (do live 150-340s/run); de tren
+    # manual_on_demand chung day depth > 20 -> backpressure guard skip tier recovery_backlog
+    # vinh vien (test_soc_tasks 1 fail live). enrichment_eod khong tier nao map lam skip-guard.
     'offhours_eod': {
         'queue': 'enrichment_eod',
         'task_routes': (
-            # Daily OHLCV backfill after market close — worker riêng, không chia slot marathon
+            # Daily OHLCV backfill after market close — worker rieng, khong chia slot marathon
             'data_ingest.tasks.backfill_daily_prices',
-            # Slow-batch lane: provider-bound chậm, cách ly khỏi fast lane lẫn manual lane.
+            # Slow-batch lane: provider-bound cham, cach ly khoi fast lane len manual lane.
             'market_serving.materializers.materialize_symbol_snapshot',
             'data_ingest.tasks.fetch_and_upsert_price_board',
         ),
@@ -157,30 +178,51 @@ QUEUE_DOMAIN_MATRIX = {
     'offhours_enrichment': {
         'queue': 'enrichment_offhours',
         'task_routes': (
-            'enrich_*',
+            # S9: explicit (dead glob enrich_* removed)
             'market_serving.materializers.materialize_pre_open_snapshots',
             # Pre-5-year historical OHLCV backfill to market inception
             'data_ingest.tasks.backfill_pre5y_to_market_inception',
+            # Offhours DNSE quarterly reconcile (explicit queue decorator kept historically)
+            'data_ingest.tasks.enqueue_dnse_quarterly_backfill',
+            'data_ingest.tasks.reconcile_eod_full_tape_daily',
         ),
         'periodic_tasks': (
-            'enrich_history_bars',
             'materialize-pre-open-snapshots-20m',
-            # Slice E: daily-backfill-prices-1700 đã chuyển sang domain offhours_eod (trên) —
-            # cấm để lại ở đây (build_scheduler_queue_map: domain sau ghi đè domain trước).
+            # Slice E: daily-backfill-prices-1700 da chuyen sang domain offhours_eod (tren) —
+            # cam de lai o day (build_scheduler_queue_map: domain sau ghi de domain truoc).
             # Deep history bootstrap: Sun 03:00 ICT (5 years) — gap-fill for all active symbols
             'deep-history-bootstrap-weekly',
             # Pre-5-year historical backfill — complements deep-history 5-year job
             'pre5y-history-backfill-weekly',
-            # DNSE intraday tape 90-ngày — Sun 01:00 ICT orchestrator
+            # DNSE intraday tape 90-ngay — Sun 01:00 ICT orchestrator
             'dnse-quarterly-backfill-intraday',
             # BE-02: EOD full-tape reconcile at 15:20 ICT weekdays
             'reconcile-eod-full-tape-1520',
         ),
     },
+    # S9: backfill bulk lane (B9 them consumer; truoc B9 task nam cho, khong mat).
+    'backfill_bulk_lane': {
+        'queue': 'backfill_bulk',
+        'task_routes': (
+            'data_ingest.tasks.backfill_intraday_tick_system',
+            'data_ingest.tasks.backfill_intraday_tick_user',
+        ),
+        'periodic_tasks': (),
+    },
+    # Webhook delivery lane (S9) — consumer them o B9.
+    'webhooks': {
+        'queue': 'webhooks_queue',
+        'task_routes': (
+            'identity_access.tasks.deliver_webhook',
+            'identity_access.tasks.retry_failed_webhooks',
+            'identity_access.tasks.cleanup_webhook_deliveries',
+        ),
+        'periodic_tasks': (),
+    },
     'manual_operations': {
         'queue': 'manual_on_demand',
         'task_routes': (
-            'manual_*',
+            # S9: explicit (dead glob manual_* removed)
             'signal_intelligence.tasks.run_signal_detection_job',
             'service_ops.run_scrape_cycle',
             'service_ops.scrape_cell_task',
@@ -188,8 +230,11 @@ QUEUE_DOMAIN_MATRIX = {
             'service_ops.cleanup_market_data_parity_snapshots',
             'service_ops.monitor_market_data_parity_retention_health',
             'service_ops.reconcile_stale_running_service_run_logs',
-            # Meta-audit fix: batch chậm đã chuyển sang offhours_eod — cấm để lại ở đây
-            # (manual depth > 20 kích backpressure guard, skip tier recovery_backlog vĩnh viễn).
+            'service_ops.reconcile_beat_schedule_ssot',
+            'data_ingest.tasks.run_vnbroker_price_board_benchmark',
+            'data_ingest.tasks.synthesize_intraday_bars_from_ticks',
+            # Meta-audit fix: batch cham da chuyen sang offhours_eod — cam de lai o day
+            # (manual depth > 20 kich backpressure guard, skip tier recovery_backlog vinh vien).
         ),
         'periodic_tasks': (
             'manual_refresh_task',
@@ -200,7 +245,7 @@ QUEUE_DOMAIN_MATRIX = {
         ),
     },
     # W2: screener scans on their own queue (P3, allowed post-P2).
-    # Beat 'screener-scheduled-run-5m' resolves via SCHEDULER_QUEUE_MAP → 'screener'.
+    # Beat 'screener-scheduled-run-5m' resolves via SCHEDULER_QUEUE_MAP -> 'screener'.
     'screener_scans': {
         'queue': 'screener',
         'task_routes': (
@@ -212,6 +257,28 @@ QUEUE_DOMAIN_MATRIX = {
         ),
     },
 }
+
+
+# S9 rollback: when disabled, keep legacy queue placement for split-sensitive tasks.
+LEGACY_ROUTE_OVERRIDES: dict[str, str] = {
+    'data_ingest.tasks.warm_intraday_universe': 'realtime_prefetch',
+    'market_data.tasks.dnse_ws_gap_catchup': 'realtime_stream',
+    'data_ingest.tasks.backfill_intraday_tick_system': 'manual_on_demand',
+    'data_ingest.tasks.backfill_intraday_tick_user': 'manual_on_demand',
+}
+
+
+def queue_routing_split_enabled() -> bool:
+    val = os.environ.get('QUEUE_ROUTING_SPLIT_ENABLED')
+    if val is None:
+        # fallback to Django settings if available
+        try:
+            from django.conf import settings as _settings
+
+            return bool(getattr(_settings, 'QUEUE_ROUTING_SPLIT_ENABLED', True))
+        except Exception:
+            return True
+    return str(val).strip().lower() in {'1', 'true', 'yes', 'on'}
 
 
 def build_celery_task_queues() -> tuple[Queue, ...]:
@@ -227,6 +294,9 @@ def build_task_routes() -> dict[str, dict[str, str]]:
         queue_name = str(domain['queue'])
         for route_key in domain['task_routes']:
             task_routes[str(route_key)] = {'queue': queue_name}
+    if not queue_routing_split_enabled():
+        for task_name, queue_name in LEGACY_ROUTE_OVERRIDES.items():
+            task_routes[str(task_name)] = {'queue': queue_name}
     return task_routes
 
 
@@ -237,6 +307,53 @@ def build_scheduler_queue_map() -> dict[str, str]:
         for periodic_task_name in domain['periodic_tasks']:
             scheduler_queue_map[str(periodic_task_name)] = queue_name
     return scheduler_queue_map
+
+
+def match_task_route(task_name: str) -> str | None:
+    """Return routed queue for task_name (exact or glob) or None."""
+    name = str(task_name or '')
+    routes = build_task_routes()
+    if name in routes:
+        return str(routes[name]['queue'])
+    for pattern, value in routes.items():
+        if fnmatch(name, str(pattern)):
+            return str(value['queue'])
+    return None
+
+
+def resolve_queue(task_name: str, default: str | None = None) -> str:
+    """Resolve effective queue honoring split flag and legacy overrides.
+
+    Used by dispatch sites that pass queue= explicitly (must not bypass rollback).
+    """
+    name = str(task_name or '')
+    if not queue_routing_split_enabled():
+        legacy = LEGACY_ROUTE_OVERRIDES.get(name)
+        if legacy:
+            return legacy
+    routed = match_task_route(name)
+    if routed:
+        return routed
+    if default:
+        return str(default)
+    return 'celery'
+
+
+def resolve_task_queue(task_name: str) -> str | None:
+    """Classify task queue for inventory/AC1.
+
+    TASK_ROUTES (exact/glob, split-aware) -> allowlist -> None.
+    """
+    routed = match_task_route(task_name)
+    if routed:
+        return routed
+    try:
+        from vninvest_core.queue_allowlist import DEFAULT_QUEUE_ALLOWLIST
+    except Exception:
+        DEFAULT_QUEUE_ALLOWLIST = {}
+    if str(task_name or '') in DEFAULT_QUEUE_ALLOWLIST:
+        return 'celery'
+    return None
 
 
 CELERY_TASK_QUEUES = build_celery_task_queues()

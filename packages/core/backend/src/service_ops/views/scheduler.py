@@ -581,6 +581,8 @@ def _execute_scheduler_action(
                     except Exception:
                         pass
 
+                from vninvest_core.queue_policy import resolve_queue as _resolve_queue
+                queue = _resolve_queue(task_path, default=queue)
                 async_result = celery_app.send_task(task_path, kwargs=kwargs, queue=queue)
                 celery_task_id = async_result.id
 

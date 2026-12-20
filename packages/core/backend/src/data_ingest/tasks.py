@@ -2881,7 +2881,7 @@ def backfill_intraday_tick_system(self, *, symbol: str, trade_date: str, force: 
 _USER_BACKFILL_MAX_DAYS = 180  # §14.8: clamp tại view layer
 
 
-@shared_task(bind=True, name='data_ingest.tasks.backfill_intraday_tick_user', queue='manual_on_demand')
+@shared_task(bind=True, name='data_ingest.tasks.backfill_intraday_tick_user')
 def backfill_intraday_tick_user(self, *, user_id: int, symbol: str, trade_date: str) -> dict:
     """
     User self-serve backfill: dùng credential của user để fetch DNSE tape.
