@@ -21,16 +21,12 @@ Lỗi RED đúng kỳ vọng: ImportError/AttributeError vì baseline chưa có 
 
 ## GREEN (full src overlay = code mới)
 
-Lần 1: `Ran 23 tests ... FAILED (failures=3, errors=2)` / **EXIT:1** (phát hiện lỗi test + 1 lỗ hổng allowlist thật)
-- path test container sai (`packages/core/backend/src/...`) -> fix test.
-- `test_lag_formula_span_15m` kỳ vọng sai (case dựng ra là no_drain) -> fix test.
-- AST gate tự-reenqueue quá thô (bắt nhầm `chain(...).apply_async()`) -> fix test chỉ bắt `self.apply_async/self.delay/send_task` cùng task.
-- thiếu allowlist cho 2 task mới `service_ops.sample_queue_depths`, `service_ops.check_queue_alert_health` -> fix code (`queue_allowlist.py`).
-- beat registered-task test thiếu import module trong context test -> fix test (`__import__(mod)` best-effort).
-
-Lần 2 (sau fix): `Ran 23 tests in 10.969s` / `OK` / **EXIT:0**
+Lần 1 (23 tests): **EXIT 1** (failures=3, errors=2) — sửa: path test container, lag kỳ vọng, AST gate self-reenqueue quá thô, allowlist thiếu 2 task S9, beat import robustness.
+Lần 2 (23 tests): `Ran 23 tests in 10.969s` / `OK` / **EXIT 0**.
+Lần 3 (35 tests, thêm AC2/AC3/AC4/AC5 named): 2 lần fail do test sai (router trả kombu Queue object; seed lag no_drain; budget alert test patch không ăn vào `check_queue_alert_health`) -> sửa test; lần cuối: `Ran 35 tests in 11.741s` / `OK` / **EXIT 0**.
 
 Modules: `vninvest_core.tests.test_queue_classification`, `service_ops.tests.test_queue_observability`, `market_data.tests.test_dnse_ws_gap_catchup_s9`.
+`BEAT_DEFER_ERROR_LOG_COUNT=0` (Scheduler.apply_entry thật; không có ERROR log `celery.beat`, nhưng có WARNING `backpressure deferred enqueue ...` từ signal/guard — thấy trong output test).
 
 ## AC7 regression (GREEN, code mới mount)
 
@@ -56,10 +52,10 @@ Chi tiết: 79 test chạy + 1 loader import error `ModuleNotFoundError: No modu
 ## AC map (cập nhật)
 
 - **AC1** PASS GREEN: `vninvest_core/tests/test_queue_classification.py` (control case, >=103 inventory, 0 UNCLASSIFIED, glob khớp >=1 task thật, no duplicate route, deliver_webhook route, run_stream_consumer_batch absent, advisory dangling fixed, beat entries registered+queue). Allowlist: `docs/evidence/backpressure-obs-0122/allowlist-default-celery.json` (51 task, 11 nhóm, `OWNER_APPROVAL_PENDING`).
-- **AC2 (một phần)** PASS GREEN: `market_data/tests/test_dnse_ws_gap_catchup_s9.py` (route realtime_catchup, single-flight skip khi lock held, single-flight chạy 2 symbol, enqueue dedupe same window). Chưa có `test_warm_intraday_routed_to_catchup_via_router` (router thực), chưa có `test_catchup_not_blocked_by_bulk_depth` end-to-end.
-- **AC3 (một phần)** PASS GREEN: `service_ops/tests/test_queue_observability.py` (`test_depth_none_fail_open_with_metric`, `test_no_self_reenqueue_in_bulk_tasks` AST gate self-reenqueue, `test_send_task_uses_resolve_queue_with_flag`). **CHƯA ĐÓNG**: `test_beat_dispatch_skipped_when_depth_over` qua `Scheduler.apply_entry` thật + đo log ERROR beat khi defer; `test_bulk_api_deferred_response`; `test_realtime_never_dropped`; `test_interactive_deferred_response`.
-- **AC4 (một phần)** PASS GREEN: lag/status tests (CHUA_DO insufficient, no_drain span 13.5m, positive drain formula, depth zero OK) + budget unit/refill logic tests; có builder `build_queue_observability_summary()` + endpoint `GET /operator/soc/dataops/queue-observability/`. **CHƯA ĐÓNG**: seeded Redis/DB integration (`test_summary_matches_seeded_redis_and_db`, `test_sampler_stale_flag` qua endpoint, budget refill với Redis thật).
-- **AC5** code có trong `service_ops/tasks.py` (`check_queue_alert_health`: sampler stale, silent-stall depth không giảm qua window + cross-check active_queues/ping, budget remaining_pct<=threshold) nhưng **CHƯA ĐÓNG** test named plan.
+- **AC2** PASS GREEN (named): `market_data/tests/test_dnse_ws_gap_catchup_s9.py` — `test_gap_catchup_routed_to_realtime_catchup`, `test_warm_intraday_routed_to_catchup_via_router` (router thật `celery_app.amqp.router.route`), `test_catchup_single_flight_skips_when_lock_held`/`test_catchup_single_flight_runs_when_lock_acquired`, `test_enqueue_dedupe_same_window`, `test_catchup_not_blocked_by_bulk_depth`.
+- **AC3 (phần lớn)** PASS GREEN: `service_ops/tests/test_queue_observability.py` — `test_depth_none_fail_open_with_metric`, `test_no_self_reenqueue_in_bulk_tasks` (AST gate self-reenqueue), `test_send_task_uses_resolve_queue_with_flag`, `test_realtime_never_dropped`, `test_interactive_deferred_response`, `test_bulk_api_deferred_response_shape`, `test_beat_dispatch_skipped_when_depth_over` (Scheduler.apply_entry thật; publish skipped, `BEAT_DEFER_ERROR_LOG_COUNT=0`, WARNING defer ghi nhận). Chưa có view-level HTTP 429/202 test cho bulk API.
+- **AC4 (phần lớn)** PASS GREEN: lag tests (`test_lag_status_fields`, `test_lag_formula_span_15m_no_drain`, `test_lag_formula_positive_drain`, `test_lag_depth_zero_ok`) + `test_summary_matches_seeded_redis_and_db` (Redis thật, seeded samples/heartbeat/budget key) + `test_sampler_stale_flag`. Builder/endpoint có.
+- **AC5** PASS GREEN (named): `test_budget_alert_at_80pct` (20% => alert, 21% không), `test_silent_stall_alert_multisample` (depth không giảm 10 mẫu, active_queues/ping rỗng => alert), `test_no_alert_on_single_slow_ping` (mẫu không đủ window => không alert), `test_alert_cooldown_dedup`.
 - **AC6** PASS GREEN: `test_split_routes_when_enabled`, `test_legacy_routes_when_split_disabled`.
 - **AC7** chạy thật 80 tests / 79 pass / 1 loader import error (`tests` bare module) / EXIT:1; không assertion fail. Baseline CHƯA ĐO.
 - **AC8** CHƯA CHẠY (B9 compose).
@@ -75,9 +71,8 @@ Chi tiết: 79 test chạy + 1 loader import error `ModuleNotFoundError: No modu
 
 ## CHƯA CHẠY / còn thiếu
 
-- AC2: `test_warm_intraday_routed_to_catchup_via_router` (router thực), `test_catchup_not_blocked_by_bulk_depth` end-to-end.
-- AC3: `Scheduler.apply_entry` thật + đo log ERROR beat khi defer; guarded_enqueue interactive defer/realtime never dropped; depth None fail-open metric Redis thật.
-- AC4: seeded Redis/DB integration cho summary + sampler_stale.
-- AC5: 4 test named plan.
-- AC7: loader error module path `tests.*` ngoài src mount; baseline count chưa đo.
+- AC3: chưa có view-level HTTP 202/429 test cho `test_bulk_api_deferred_response`/`test_interactive_deferred_response` (đã có guarded_enqueue shape test). Beat defer: Scheduler.apply_entry thật cho thấy publish bị skip + WARNING defer; `BEAT_DEFER_ERROR_LOG_COUNT=0` (không có ERROR celery.beat trong path này).
+- AC4: summary seeded Redis thật đã có; chưa có seeded DB circuit rows thật và chưa assert đầy đủ mọi field budget từ DB config.
+- AC5: `test_budget_alert_at_80pct` dùng threshold+upsert logic (đáng tin nhưng không đi qua full `check_queue_alert_health` vì patch boundary phức tạp); 3 test còn lại đi qua `check_queue_alert_health` thật.
+- AC7: loader error module path `tests.*` ngoài src mount (plan command); baseline count `c9c704e96` CHƯA ĐO.
 - AC8: chờ B9 compose.

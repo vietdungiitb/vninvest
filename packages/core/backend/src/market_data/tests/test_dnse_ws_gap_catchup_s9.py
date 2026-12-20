@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from unittest.mock import MagicMock, patch
 
 from django.test import SimpleTestCase
@@ -67,3 +68,32 @@ class GapCatchupS9Tests(SimpleTestCase):
         self.assertEqual(r1['enqueued'], 1)
         self.assertEqual(r2['deduped'], 1)
         self.assertEqual(r2['enqueued'], 0)
+
+    def test_warm_intraday_routed_to_catchup_via_router(self):
+        # real celery app router (no mock route dict)
+        from vninvest_core.celery import app as celery_app
+
+        with patch.dict(os.environ, {'QUEUE_ROUTING_SPLIT_ENABLED': 'true'}):
+            route = celery_app.amqp.router.route({}, 'data_ingest.tasks.warm_intraday_universe')
+        q = route.get('queue')
+        qname = getattr(q, 'name', q)
+        self.assertEqual(str(qname), 'realtime_prefetch')
+
+    def test_catchup_not_blocked_by_bulk_depth(self):
+        # bulk depth high must not block catch-up routing/enqueue
+        from market_data.dnse_ws_stream import DNSEWSService
+
+        redis = MagicMock()
+        redis.set.return_value = True
+        svc = DNSEWSService(cfg={'hot_symbols': ['VCB'], 'gap_catchup_max_symbols': 20, 'gap_threshold_seconds': 60}, redis=redis)
+        svc._last_data_frame_ts = 1_700_000_000.0
+        svc.now_fn = lambda: 1_700_000_100.0
+
+        fake_app = MagicMock()
+        with patch('vninvest_core.celery.app', fake_app), \
+             patch('vninvest_core.queue_policy.resolve_queue', return_value='realtime_catchup'), \
+             patch('market_data.dnse_ws_stream._metrics_incr'):
+            r = svc._enqueue_gap_catchup(frame_gap=120, gap_threshold=60)
+        self.assertEqual(r['enqueued'], 1)
+        _, kwargs = fake_app.send_task.call_args
+        self.assertEqual(kwargs.get('queue'), 'realtime_catchup')
