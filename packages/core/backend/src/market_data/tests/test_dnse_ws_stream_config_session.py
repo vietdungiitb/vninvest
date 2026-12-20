@@ -43,6 +43,41 @@ class ConfigDbFirstTests(SimpleTestCase):
         self.assertFalse(cfg['enabled'])
 
 
+class DataWatchdogLoaderTests(SimpleTestCase):
+    """VN-BROKER-312-UPGRADE-1219 B4 #2: key/env mới + fallback key/env cũ ở loader."""
+
+    def _load(self, extra, env):
+        fake_cfg = SimpleNamespace(extra={'dnse_ws': extra} if extra is not None else {})
+        with patch('market_data.vnbroker_adapter.get_active_config', return_value=fake_cfg):
+            with patch.dict(os.environ, env, clear=True):
+                return load_dnse_ws_config()
+
+    def test_default_600_when_unset(self):
+        cfg = self._load({}, {})
+        self.assertEqual(cfg['data_watchdog_seconds'], 600)
+        self.assertNotIn('watchdog_seconds', cfg)
+
+    def test_db_legacy_key_fallback(self):
+        cfg = self._load({'watchdog_seconds': 123}, {})
+        self.assertEqual(cfg['data_watchdog_seconds'], 123)
+
+    def test_db_new_key_wins_over_legacy(self):
+        cfg = self._load({'watchdog_seconds': 123, 'data_watchdog_seconds': 456}, {})
+        self.assertEqual(cfg['data_watchdog_seconds'], 456)
+
+    def test_env_new_key(self):
+        cfg = self._load({}, {'DNSE_WS_DATA_WATCHDOG_SECONDS': '789'})
+        self.assertEqual(cfg['data_watchdog_seconds'], 789)
+
+    def test_env_legacy_fallback_maps_to_new_key(self):
+        cfg = self._load({}, {'DNSE_WS_WATCHDOG_SECONDS': '321'})
+        self.assertEqual(cfg['data_watchdog_seconds'], 321)
+
+    def test_env_new_wins_over_legacy(self):
+        cfg = self._load({}, {'DNSE_WS_WATCHDOG_SECONDS': '321', 'DNSE_WS_DATA_WATCHDOG_SECONDS': '789'})
+        self.assertEqual(cfg['data_watchdog_seconds'], 789)
+
+
 class SessionGateFailClosedTests(SimpleTestCase):
     def test_open_inside_window(self):
         # Monday 10:00 ICT

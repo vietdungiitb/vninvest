@@ -314,12 +314,18 @@ class BridgeConsumerGroupTests(SimpleTestCase):
         self.assertEqual(keys, {'ws:VNM:1766123456789-0', 'ws:VCB:1766123456789-0'})
 
 class FakeWsClient:
-    def __init__(self, messages=None, on_connect=None):
+    """Fake theo public API vnbroker 3.12.0: on_message kw ở factory + set_message_handler."""
+
+    def __init__(self, messages=None, on_connect=None, on_message=None):
         self.messages = list(messages or [])
         self.connected = False
         self.subscriptions = []
         self.disconnected = False
         self.on_connect = on_connect
+        self.on_message = on_message
+
+    def set_message_handler(self, handler):
+        self.on_message = handler
 
     def connect(self):
         self.connected = True
@@ -353,7 +359,7 @@ class ServiceRuntimeTests(SimpleTestCase):
             'leader_renew_seconds': 10,
             'redis_memory_guard_mb': 512,
             'max_stream_keys': 200,
-            'watchdog_seconds': 240,
+            'data_watchdog_seconds': 600,
             'max_symbols_per_conn': 50,
             'channels_per_symbol': 2,
             'bridge_batch': 200,
@@ -421,15 +427,24 @@ class ServiceRuntimeTests(SimpleTestCase):
         self.assertEqual(subs0, subs1)
         self.assertGreater(subs0, 0)
 
+    @staticmethod
+    def _ict_epoch(hour, minute, second=0):
+        from datetime import datetime, timezone as dt_tz
+        from zoneinfo import ZoneInfo
+
+        dt = datetime(2026, 12, 21, hour, minute, second, tzinfo=ZoneInfo('Asia/Ho_Chi_Minh'))
+        return dt.astimezone(dt_tz.utc).timestamp()
+
     def test_watchdog_timeout_on_no_frames(self):
+        # Continuous phai dung mock clock trong pha Continuous (09:20 ICT).
         r = FakeRedis()
         created = []
         def factory(**kw):
-            c = FakeWsClient(); created.append(c); return c
-        t = {'v': 1000.0}
+            c = FakeWsClient(on_message=kw.get('on_message')); created.append(c); return c
+        t = {'v': self._ict_epoch(9, 20)}
         def now(): return t['v']
-        def sleep(s): t['v'] += 5.0  # jump time fast so watchdog trips
-        svc = DNSEWSService(cfg=self._cfg(watchdog_seconds=5), redis=r,
+        def sleep(s): t['v'] += 61.0  # >600s sau ~10 vong, van trong Continuous (truoc 11:30)
+        svc = DNSEWSService(cfg=self._cfg(data_watchdog_seconds=600), redis=r,
                             client_factory=factory, now_fn=now, sleep_fn=sleep)
         # simulate leader already acquired (run_forever normally does this)
         svc.leader = LeaderLock(redis=r, ttl_seconds=30)
@@ -438,11 +453,65 @@ class ServiceRuntimeTests(SimpleTestCase):
             reason = svc._run_one_connection_cycle()
         self.assertEqual(reason, 'watchdog_timeout')
 
+    def test_phase_helper_matches_session_phase_boundaries(self):
+        # Control case (L-V01): helper phai khop resolve_session_phase tai moi bien.
+        # 11:30:00 va 14:30:00 thuoc CONTINUOUS (session_phase.py:61-62).
+        from market_data.dnse_ws_stream import ws_continuous_trading_open
+        from market_data.session_phase import CONTINUOUS, resolve_session_phase
+
+        cases = [(8, 59, 0), (9, 0, 0), (9, 14, 59), (9, 15, 0), (11, 30, 0), (11, 30, 1),
+                 (12, 59, 0), (13, 0, 0), (14, 30, 0), (14, 30, 1), (14, 59, 59), (15, 0, 0)]
+        for h, m, s in cases:
+            with self.subTest(clock=f'{h:02d}:{m:02d}:{s:02d}'):
+                from datetime import datetime
+                from zoneinfo import ZoneInfo
+
+                dt = datetime(2026, 12, 21, h, m, s, tzinfo=ZoneInfo('Asia/Ho_Chi_Minh'))
+                expected = resolve_session_phase(dt, None) == CONTINUOUS
+                self.assertEqual(ws_continuous_trading_open(dt.timestamp()), expected)
+                self.assertEqual(ws_continuous_trading_open(dt), expected)
+
+    def _run_silent_phase(self, start_h, start_m, step_seconds, max_loops):
+        r = FakeRedis()
+        t = {'v': self._ict_epoch(start_h, start_m)}
+        loops = {'n': 0}
+        svc = DNSEWSService(cfg=self._cfg(data_watchdog_seconds=600), redis=r,
+                            client_factory=lambda **kw: FakeWsClient(on_message=kw.get('on_message')),
+                            now_fn=lambda: t['v'],
+                            sleep_fn=lambda s: None)
+        svc.leader = LeaderLock(redis=r, ttl_seconds=30)
+        self.assertTrue(svc.leader.acquire())
+
+        def sleep(seconds):
+            t['v'] += step_seconds
+            loops['n'] += 1
+            if loops['n'] >= max_loops:
+                svc.stop()
+
+        svc.sleep_fn = sleep
+        with patch.object(svc, '_resolve_credentials', return_value=('k', 's')):
+            return svc._run_one_connection_cycle()
+
+    def test_watchdog_skips_preopen(self):
+        # B4 #1: chi assert trong pha lang (08:45 -> 08:55, truoc 09:00) — khong vuot bien.
+        reason = self._run_silent_phase(8, 45, step_seconds=60, max_loops=10)
+        self.assertEqual(reason, 'stopped')
+
+    def test_watchdog_skips_lunch(self):
+        # 11:45 -> 12:15 (nghi trua), khong vuot bien 13:00.
+        reason = self._run_silent_phase(11, 45, step_seconds=60, max_loops=30)
+        self.assertEqual(reason, 'stopped')
+
+    def test_watchdog_skips_atc(self):
+        # 14:35 -> 14:55 (ATC), khong vuot bien 15:00.
+        reason = self._run_silent_phase(14, 35, step_seconds=60, max_loops=20)
+        self.assertEqual(reason, 'stopped')
+
     def test_subscription_cap_batches_by_channel_count(self):
         r = FakeRedis()
         svc = DNSEWSService(cfg=self._cfg(hot_symbols=['A','B','C','D','E'], channels_per_symbol=2, max_symbols_per_conn=2), redis=r)
         batches = svc._subscription_batches()
-        # vnbroker 3.11.0: subscribe(channels, symbols, board_id=...) — wire count = len(channels) (aliases)
+        # vnbroker 3.12.0: subscribe(channels, symbols, board_id=...) — wire count = len(channels) (aliases)
         # cap splits by max_symbols_per_conn; channels are aliases (trade/quote)
         for b in batches:
             self.assertIsInstance(b, dict)
@@ -584,7 +653,7 @@ class ServiceGapCatchupTests(SimpleTestCase):
             'leader_renew_seconds': 10,
             'redis_memory_guard_mb': 512,
             'max_stream_keys': 200,
-            'watchdog_seconds': 240,
+            'data_watchdog_seconds': 600,
             'max_symbols_per_conn': 50,
             'channels_per_symbol': 2,
             'bridge_batch': 200,
