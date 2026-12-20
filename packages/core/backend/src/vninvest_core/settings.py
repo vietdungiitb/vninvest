@@ -90,6 +90,14 @@ if not DEBUG:
         )
     del _pat_pepper
 
+# S5b CREDENTIAL-HARDENING-0122: gate ?token= tren WS/SSE. Giai doan 1 mac dinh
+# true (giu hanh vi cu); chi flip false qua env sau AC4 (rolling 7 ngay token=0
+# tai ca 5 diem) + widget/mobile ticket-only, boi Owner/coordinator o B9.
+WS_ALLOW_QUERY_TOKEN_COMPAT = (
+    os.environ.get('WS_ALLOW_QUERY_TOKEN_COMPAT', 'true').strip().lower()
+    in ('1', 'true', 'yes', 'on')
+)
+
 # BL-02: Password strength — Django validators, always on (incl. dev).
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},

@@ -1,5 +1,4 @@
 """PAT-based authentication for packages/core DRF views."""
-import hmac
 import ipaddress
 
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
@@ -96,9 +95,11 @@ class CorePATAuthentication(BaseAuthentication):
         """
         cached = getattr(request, '_pat_credential', None)
         if cached is not None:
-            from .models import _hash_pat_secret
+            # Chấp nhận cả current lẫn previous pepper; KHÔNG rehash ở cached
+            # path — lần resolve qua DB kế tiếp sẽ migrate (S5b B4 ràng buộc 1).
+            from .models import verify_pat_secret
             try:
-                matches = hmac.compare_digest(cached.token_secret_hash, _hash_pat_secret(raw_secret))
+                matches = verify_pat_secret(raw_secret, cached.token_secret_hash) is not None
             except (AttributeError, TypeError):
                 matches = False
             if matches:

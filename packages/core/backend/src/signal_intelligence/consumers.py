@@ -55,15 +55,17 @@ class MarketTickerConsumer(AsyncWebsocketConsumer):
         # => handshake auth xep hang => timeout/reset. DB query thread-safe qua worker thread.
         from asgiref.sync import sync_to_async
 
-        from identity_access.ws_ticket import resolve_user_from_ws_query
+        from identity_access.ws_ticket import resolve_ws_identity
 
         query_string = self.scope.get('query_string', b'').decode()
-        user = await sync_to_async(resolve_user_from_ws_query, thread_sensitive=False)(query_string)
-        if user is None:
+        identity = await sync_to_async(resolve_ws_identity, thread_sensitive=False)(query_string)
+        if identity is None:
             logger.warning('[WS] Unauthenticated WS for %s', self.symbol)
             await self.close(code=4401)
             return
 
+        user = identity['user']
+        self.auth_method = identity['auth_method']
         self.user = user
         self.group_name = f'market_{self.symbol}'
 

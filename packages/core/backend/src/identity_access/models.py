@@ -38,10 +38,44 @@ def _extract_pat_prefix(raw_secret: str) -> str:
     return str(raw_secret or '')[:12]
 
 
-def _hash_pat_secret(raw_secret: str) -> str:
-    """HMAC-SHA256 hash of the PAT secret using a pepper from environment."""
-    pepper = os.environ.get('CORE_PAT_PEPPER', 'dev-pat-pepper-replace-in-production')
-    return hmac.new(pepper.encode(), raw_secret.encode(), hashlib.sha256).hexdigest()
+def _pat_peppers() -> list:
+    """[current, previous?] — env-first, không bao giờ None/rỗng.
+
+    settings.py validate CORE_PAT_PEPPER rồi `del` (không lưu vào settings),
+    nên env là nguồn chính; settings fallback chỉ để test/override_settings.
+    """
+    from django.conf import settings
+
+    current = (
+        os.environ.get('CORE_PAT_PEPPER')
+        or getattr(settings, 'CORE_PAT_PEPPER', None)
+        or 'dev-pat-pepper-replace-in-production'
+    )
+    peppers = [current]
+    previous = (
+        os.environ.get('CORE_PAT_PEPPER_PREVIOUS')
+        or getattr(settings, 'CORE_PAT_PEPPER_PREVIOUS', None)
+    )
+    if previous and previous != current:
+        peppers.append(previous)
+    return peppers
+
+
+def _hash_pat_secret(raw_secret: str, pepper=None) -> str:
+    """HMAC-SHA256 hash of the PAT secret; pepper mặc định = current."""
+    if pepper is None:
+        pepper = _pat_peppers()[0]
+    return hmac.new(str(pepper).encode(), str(raw_secret).encode(), hashlib.sha256).hexdigest()
+
+
+def verify_pat_secret(raw_secret: str, stored_hash: str):
+    """Trả 'current' | 'previous' | None: pepper nào khớp stored_hash (constant-time)."""
+    if not raw_secret or not stored_hash:
+        return None
+    for index, pepper in enumerate(_pat_peppers()):
+        if hmac.compare_digest(str(stored_hash), _hash_pat_secret(raw_secret, pepper)):
+            return 'current' if index == 0 else 'previous'
+    return None
 
 
 class CoreTenant(models.Model):
@@ -340,13 +374,38 @@ class CorePATCredential(models.Model):
         candidates = cls.objects.select_related(
             'service_account__tenant', 'issued_for_member'
         ).filter(token_prefix=prefix)
-        hashed = _hash_pat_secret(raw_secret)
         for credential in candidates:
-            if hmac.compare_digest(credential.token_secret_hash, hashed):
-                if credential.status != cls.StatusChoices.REVOKED:
-                    return credential
+            verdict = verify_pat_secret(raw_secret, credential.token_secret_hash)
+            if verdict is None:
+                continue
+            if credential.status == cls.StatusChoices.REVOKED:
                 break
+            if verdict == 'previous':
+                cls._rehash_on_use(credential, raw_secret)
+            return credential
         return None
+
+    @classmethod
+    def _rehash_on_use(cls, credential, raw_secret: str) -> None:
+        """Migrate PAT verify bằng pepper PREVIOUS sang current (fail-open).
+
+        UPDATE lỗi vẫn trả credential (auth thành công) + log warning; không
+        log pepper/hash/secret. Stamp last_used_at cùng lần lưu làm marker
+        "đã dùng trong cửa sổ rotate" cho dormant gate (§6.4 bước 7).
+        """
+        from identity_access.ws_auth_metrics import record_pepper_legacy_verified
+
+        logger.info('pat_pepper_legacy_verified credential_id=%s', credential.pk)
+        record_pepper_legacy_verified()
+        try:
+            credential.token_secret_hash = _hash_pat_secret(raw_secret)
+            credential.last_used_at = timezone.now()
+            credential.save(update_fields=['token_secret_hash', 'last_used_at', 'updated_at'])
+        except Exception as exc:
+            logger.warning(
+                'pat_pepper_rehash_failed credential_id=%s err=%s',
+                credential.pk, type(exc).__name__,
+            )
 
     @classmethod
     def issue_for_service_account(cls, service_account: CoreServiceAccount, scopes: list[str], expires_at=None, label: str = '', audit_reason: str = '', allowed_cidr_blocks: list[str] = None, is_human_session: bool = False, issued_for_member=None):
