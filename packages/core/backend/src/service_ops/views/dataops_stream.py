@@ -100,20 +100,32 @@ class DataOpsStreamView(SOCBaseView):
             except Exception:
                 pass
         # Tương thích: ?token= cho client cũ — log cảnh báo, sẽ bỏ sau 1 tuần.
+        # S5b: gate bằng flag WS_ALLOW_QUERY_TOKEN_COMPAT (default true giai đoạn 1).
+        token_ok = False
         token = request.query_params.get("token") or request.GET.get("token")
         if not ticket_ok and token and not request.META.get("HTTP_AUTHORIZATION"):
-            logger.warning("sse_token_query_deprecated: DataOpsStreamView van nhan ?token=")
-            request.META["HTTP_AUTHORIZATION"] = f"Bearer {token}"
-            try:
-                from identity_access.authentication import CorePATAuthentication
+            from identity_access.ws_ticket import ws_query_token_compat_enabled
 
-                pat_auth = CorePATAuthentication()
-                user_auth = pat_auth.authenticate(request)
-                if user_auth is not None:
-                    request.user, request.auth = user_auth
-            except Exception:
-                pass
-        return super().initial(request, *args, **kwargs)
+            if ws_query_token_compat_enabled():
+                logger.warning("sse_token_query_deprecated: DataOpsStreamView van nhan ?token=")
+                request.META["HTTP_AUTHORIZATION"] = f"Bearer {token}"
+                try:
+                    from identity_access.authentication import CorePATAuthentication
+
+                    pat_auth = CorePATAuthentication()
+                    user_auth = pat_auth.authenticate(request)
+                    if user_auth is not None:
+                        request.user, request.auth = user_auth
+                        token_ok = True
+                except Exception:
+                    pass
+        result = super().initial(request, *args, **kwargs)
+        # S5b telemetry: chi dem khi initial (authn+permission) da pass; denied khong ghi.
+        if ticket_ok or token_ok:
+            from identity_access.ws_auth_metrics import record_ws_auth
+
+            record_ws_auth("ticket" if ticket_ok else "token", "sse")
+        return result
 
     @extend_schema(exclude=True)
     def get(self, request):
