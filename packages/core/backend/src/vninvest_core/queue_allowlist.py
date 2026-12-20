@@ -53,6 +53,8 @@ DEFAULT_QUEUE_ALLOWLIST: dict[str, str] = {
     'service_ops.run_signals_detection_workflow': 'service_ops: manual detection workflow (default celery)',
     'service_ops.tasks.import_cafef_ohlc_task': 'service_ops: manual import (default celery)',
     'service_ops.test_system_broker_connection_task': 'service_ops: manual connection test (default celery)',
+    'service_ops.sample_queue_depths': 'service_ops: S9 queue depth sampler (default celery)',
+    'service_ops.check_queue_alert_health': 'service_ops: S9 queue alert health (default celery)',
 
     # signal intelligence (default celery, keep current behavior)
     'signal_intelligence.materializers.materialize_market_anomaly_alerts': 'signal: materializer (default celery)',

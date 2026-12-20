@@ -747,6 +747,18 @@ CELERY_BEAT_SCHEDULE = {
         'options': {'queue': 'celery'},
     },
 
+    # === S9 BACKPRESSURE-OBS-0122 queue observability ===
+    'sample-queue-depths-60s': {
+        'task': 'service_ops.sample_queue_depths',
+        'schedule': 60.0,
+        'options': {'queue': 'celery'},
+    },
+    'check-queue-alert-health-5m': {
+        'task': 'service_ops.check_queue_alert_health',
+        'schedule': 300.0,
+        'options': {'queue': 'celery'},
+    },
+
     # === Market-data SSOT queue-tier scheduler ===
     # The task runs every 30s and evaluates tier-specific runtime cadence from ServiceConfig.
     'market-data-queue-tier-scheduler-30s': {

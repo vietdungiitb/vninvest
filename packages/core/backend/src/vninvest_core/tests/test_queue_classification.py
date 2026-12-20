@@ -77,10 +77,18 @@ class QueueClassificationTests(SimpleTestCase):
         from django.conf import settings
         from vninvest_core.celery import app as celery_app
 
+        celery_app.loader.import_default_modules()
         schedule = getattr(settings, 'CELERY_BEAT_SCHEDULE', {})
         for name, entry in schedule.items():
             task = str(entry.get('task') or '')
             self.assertTrue(task, f'beat entry missing task: {name}')
+            if task not in celery_app.tasks:
+                # best-effort: import module to register task
+                mod = task.rsplit('.', 1)[0]
+                try:
+                    __import__(mod)
+                except Exception:
+                    pass
             self.assertIn(task, celery_app.tasks, f'beat entry references unregistered task: {name} -> {task}')
             options = entry.get('options') or {}
             has_queue = bool(options.get('queue')) or (match_task_route(task) is not None)

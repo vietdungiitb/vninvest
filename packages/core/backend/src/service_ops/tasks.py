@@ -1476,3 +1476,160 @@ def import_cafef_ohlc_task(self, run_id, exchange, year, dry_run=False):
             run_log.finished_at = timezone.now()
             run_log.save(update_fields=['status', 'error_detail', 'finished_at'])
         raise
+
+
+# -----------------
+# S9 BACKPRESSURE-OBS-0122
+# -----------------
+
+@shared_task(name='service_ops.sample_queue_depths')
+def sample_queue_depths():
+    'Sample queue depths with timestamp for lag/stall observability.'
+    import time as _time
+    from service_ops.queue_observability import (
+        SAMPLER_HEARTBEAT_KEY,
+        _redis_client,
+        _queue_names,
+        record_queue_depth_sample,
+    )
+    client = _redis_client()
+    now_ts = _time.time()
+    results = []
+    for q in _queue_names():
+        res = record_queue_depth_sample(q, now_ts=now_ts, client=client)
+        results.append(res)
+    # heartbeat (even if some queues failed, sampler itself ran)
+    if client is not None:
+        try:
+            client.set(SAMPLER_HEARTBEAT_KEY, str(int(now_ts)))
+        except Exception:
+            pass
+    return {'ok': True, 'sampled': len(results), 'ts': int(now_ts), 'results': results}
+
+
+@shared_task(name='service_ops.check_queue_alert_health')
+def check_queue_alert_health():
+    'Check sampler staleness + silent-stall + budget remaining <=20% and emit alerts.'
+    import time as _time
+    from service_ops.queue_observability import (
+        SAMPLER_HEARTBEAT_KEY,
+        _redis_client,
+        _queue_names,
+        _stall_window_min,
+        read_queue_samples,
+    )
+    client = _redis_client()
+    now_ts = _time.time()
+    out = {'sampler_stale': None, 'stalled_queues': [], 'budget_alerts': []}
+
+    # sampler stale
+    sampler_age = None
+    if client is not None:
+        try:
+            raw = client.get(SAMPLER_HEARTBEAT_KEY)
+            if raw is not None:
+                s = raw.decode('utf-8', errors='replace') if isinstance(raw, (bytes, bytearray)) else str(raw)
+                sampler_age = max(0.0, now_ts - float(s))
+        except Exception:
+            sampler_age = None
+    out['sampler_stale'] = sampler_age is None or sampler_age > 300
+    out['sampler_age_seconds'] = sampler_age
+
+    if out['sampler_stale']:
+        _upsert_queue_alert(
+            source_ref='queue:sampler:stale',
+            title='Queue sampler stale',
+            body=f'Queue sampler stale (age={sampler_age}).',
+            severity=UnifiedAlert.SeverityChoices.HIGH,
+            metadata={'sampler_age_seconds': sampler_age},
+        )
+
+    # silent-stall: depth not decreasing over N samples
+    window = _stall_window_min()
+    stalled = []
+    for q in _queue_names():
+        samples = read_queue_samples(q, limit=window, client=client)
+        if len(samples) < window:
+            continue
+        samples.sort(key=lambda x: x[0], reverse=True)
+        depths = [d for _, d in samples]
+        # not decreasing across the whole window and depth > 0
+        non_decreasing = all(depths[i] >= depths[i + 1] for i in range(len(depths) - 1))
+        if non_decreasing and depths[0] > 0 and depths[-1] > 0:
+            # cross-check: active_queues / ping (best-effort)
+            has_consumer = None
+            ping_ok = None
+            try:
+                from vninvest_core.celery import app as celery_app
+                insp = celery_app.control.inspect(timeout=1.0)
+                active_queues = insp.active_queues() or {}
+                has_consumer = any(
+                    any(str(x.get('name')) == q for x in (queues or []))
+                    for queues in active_queues.values()
+                ) if active_queues else False
+                ping = insp.ping(timeout=1.0) or {}
+                ping_ok = bool(ping)
+            except Exception:
+                has_consumer = None
+                ping_ok = None
+            stalled.append({'queue': q, 'depths': depths, 'has_consumer': has_consumer, 'ping_ok': ping_ok})
+            _upsert_queue_alert(
+                source_ref=f'queue:stall:{q}',
+                title=f'Queue stalled: {q}',
+                body=f'Queue {q} depth not decreasing over {window} samples (depth={depths[0]}).',
+                severity=UnifiedAlert.SeverityChoices.HIGH,
+                metadata={'queue': q, 'depths': depths, 'has_consumer': has_consumer, 'ping_ok': ping_ok},
+            )
+    out['stalled_queues'] = stalled
+
+    # budget remaining <= 20%
+    try:
+        from market_data.provider_budget import snapshot_buckets
+        for b in snapshot_buckets():
+            remaining = b.get('remaining_pct')
+            if remaining is None:
+                continue
+            if float(remaining) <= float(getattr(settings, 'BUDGET_ALERT_REMAINING_PCT', 20) or 20):
+                bucket = b.get('bucket')
+                _upsert_queue_alert(
+                    source_ref=f'budget:low:{bucket}',
+                    title=f'Budget low: {bucket}',
+                    body=f'Budget remaining {remaining}% for {bucket}.',
+                    severity=UnifiedAlert.SeverityChoices.MEDIUM,
+                    metadata=b,
+                )
+                out['budget_alerts'].append(b)
+    except Exception as exc:
+        logger.warning('budget alert check failed: %s', exc)
+
+    return out
+
+
+def _upsert_queue_alert(*, source_ref: str, title: str, body: str, severity: str, metadata: dict | None = None) -> dict:
+    from django.conf import settings as _settings
+    now_value = timezone.now()
+    cooldown_hours = int(getattr(_settings, 'SOC_ALERT_COOLDOWN_HOURS', 4) or 4)
+    existing = UnifiedAlert.objects.filter(
+        source_ref=source_ref,
+        alert_type=UnifiedAlert.AlertTypeChoices.SYSTEM,
+        triggered_at__gte=now_value - timedelta(hours=cooldown_hours),
+    ).first()
+    if existing:
+        return {'alert_emitted': False, 'reason': 'cooldown', 'source_ref': source_ref}
+    alert = UnifiedAlert.objects.create(
+        alert_type=UnifiedAlert.AlertTypeChoices.SYSTEM,
+        symbol='system',
+        severity=severity,
+        confidence=0.9,
+        freshness_state='fresh',
+        title=title,
+        body=body,
+        value=None,
+        direction=UnifiedAlert.DirectionChoices.NEUTRAL,
+        session_date=now_value.date(),
+        triggered_at=now_value,
+        source_ref=source_ref,
+        metadata=metadata or {},
+        evidence=metadata or {},
+    )
+    return {'alert_emitted': True, 'alert_id': str(alert.alert_id), 'source_ref': source_ref}
