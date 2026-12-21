@@ -1,6 +1,5 @@
-NOTE (claim scope): file nay tam luu o evidence vi claim DNSE-WS-LIVE-FIX-1221 chua gom `market_data/tests/`.
-Khi coordinator mo rong claim: copy ve `packages/core/backend/src/market_data/tests/` va chay
-`market_data.tests.test_dnse_ws_stream_live_frames`.
+# Moved from docs/evidence/dnse-ws-live-fix-1221/ to market_data/tests/ after the
+# DNSE-WS-LIVE-FIX-1221 claim was extended to market_data/tests/** (2026-12-21).
 """Live-fix tests (DNSE-WS-LIVE-FIX-1221): real DNSE WS frame mapping, S7 depth schema, bridge dead-letter, E2E chain."""
 import os
 from datetime import datetime, timezone as dt_timezone
