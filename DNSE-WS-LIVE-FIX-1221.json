@@ -1,0 +1,28 @@
+{
+  "slice": "DNSE-WS-LIVE-FIX-1221",
+  "agent": "dnse-ws-live-fix-1221",
+  "branch": "feat/dnse-ws-live-fix-1221",
+  "worktrees": {
+    "repo": "D:\\Mujoco Projects\\wt\\dnse-ws-live-fix-1221"
+  },
+  "files": [
+    "packages/core/backend/src/market_data/dnse_ws_stream.py",
+    "packages/core/backend/src/market_data/tasks.py",
+    "packages/core/backend/src/market_data/tick_dedup.py",
+    "packages/core/backend/src/market_data/vnbroker_adapter.py",
+    "packages/core/backend/src/vninvest_core/celery.py",
+    "packages/core/backend/src/vninvest_core/settings.py",
+    "packages/core/backend/src/data_ingest/**",
+    "docs/PLAN_DNSE_WS_LIVE_FIX_1221.md",
+    "docs/evidence/dnse-ws-live-fix-1221/**",
+    "docs/CLAIMS.md",
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md",
+    "docs/handoffs/**"
+  ],
+  "denyExemptions": [],
+  "startedAt": "2026-12-21T03:42:08.077Z",
+  "heartbeat": "2026-12-21T03:42:08.077Z",
+  "ttlMinutes": 480,
+  "status": "in-progress",
+  "note": "Overlap co chu dich voi BACKPRESSURE-OBS-0122 (src/**): fix live S3 khan trong phien 21/12, branch rieng tu dev, merge tuan tu sau S9 neu dung cung file; ly do: bridge bi discard revoked + frame map sai"
+}
