@@ -51,6 +51,10 @@ frontend/.env.*.local
 # lo file da untrack, hook chan `git add` lai.
 compose*.env
 !compose*.env.example
+# Backup env tren VPS (chi chua cau hinh van hanh, khong chua secret token R2 —
+# token nam o ~/.config/rclone/rclone.conf ngoai repo) + ban sao luu script khi deploy nong.
+infra/backup/backup.env
+infra/backup/*.bak-*
 
 # ── Node / React ─────────────────────────────────────────────────────────────
 node_modules/
