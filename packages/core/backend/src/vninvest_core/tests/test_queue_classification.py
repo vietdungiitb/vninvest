@@ -27,7 +27,7 @@ def _iter_task_names_from_ast() -> list[str]:
 class QueueClassificationTests(SimpleTestCase):
     def test_control_case_route_and_unclassified(self):
         # L-V01 control: known routing behavior
-        self.assertEqual(match_task_route('data_ingest.tasks.warm_intraday_universe'), 'realtime_prefetch')
+        self.assertEqual(match_task_route('data_ingest.tasks.warm_intraday_universe'), 'realtime_catchup')
         self.assertEqual(match_task_route('data_ingest.tasks.backfill_intraday_tick_system'), 'backfill_bulk')
         self.assertIsNone(resolve_task_queue('definitely.not.a.real.task'))
 
@@ -103,7 +103,74 @@ class QueueClassificationTests(SimpleTestCase):
         with patch.dict(os.environ, {'QUEUE_ROUTING_SPLIT_ENABLED': 'true'}):
             self.assertEqual(resolve_queue('market_data.tasks.dnse_ws_gap_catchup'), 'realtime_catchup')
             self.assertEqual(resolve_queue('data_ingest.tasks.backfill_intraday_tick_system'), 'backfill_bulk')
-            self.assertEqual(resolve_queue('data_ingest.tasks.warm_intraday_universe'), 'realtime_prefetch')
+            self.assertEqual(resolve_queue('data_ingest.tasks.warm_intraday_universe'), 'realtime_catchup')
+
+    def test_no_arg_scan_matches_explicit_src_root(self):
+        # O5: default scan (repo + container /app/src) phải cho cùng tập task
+        # như truyền SRC_ROOT tường minh; không nhân đôi tên `src.*`.
+        import os
+        from unittest.mock import patch
+
+        with patch.dict(os.environ, {'QUEUE_ROUTING_SPLIT_ENABLED': 'true'}):
+            explicit = scan_task_inventory([SRC_ROOT])
+            default = scan_task_inventory()
+        self.assertGreaterEqual(len(explicit), 103, f'explicit scan too small: {len(explicit)}')
+        self.assertGreaterEqual(len(default), 103, f'default scan too small: {len(default)}')
+        self.assertEqual(
+            {str(x['task']) for x in default},
+            {str(x['task']) for x in explicit},
+        )
+        self.assertEqual(len(default), len(explicit), 'default scan must not duplicate roots')
+        self.assertFalse([x for x in default if str(x['task']).startswith('src.')])
+
+    def test_no_queue_override_contradicts_routes(self):
+        # O1: decorator queue= (qua inventory) và dispatch queue= hằng số trong
+        # data_ingest/tasks.py không được mâu thuẫn TASK_ROUTES (split enabled);
+        # warm continuation không được pin queue= biến số.
+        import os
+        from unittest.mock import patch
+
+        with patch.dict(os.environ, {'QUEUE_ROUTING_SPLIT_ENABLED': 'true'}):
+            contradictions = []
+            for item in scan_task_inventory([SRC_ROOT]):
+                pin = item.get('queue')
+                if not pin:
+                    continue
+                routed = match_task_route(str(item['task']))
+                if routed is not None and str(pin) != routed:
+                    contradictions.append(f"{item['task']}: pin={pin} routed={routed} line={item['line']}")
+            self.assertEqual(contradictions, [])
+
+            tasks_path = SRC_ROOT / 'data_ingest' / 'tasks.py'
+            tree = ast.parse(tasks_path.read_text(encoding='utf-8-sig'))
+            func_to_task: dict[str, str] = {}
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.FunctionDef):
+                    continue
+                for dec in node.decorator_list:
+                    if isinstance(dec, ast.Call):
+                        for kw in dec.keywords:
+                            if kw.arg == 'name' and isinstance(kw.value, ast.Constant):
+                                func_to_task[node.name] = str(kw.value.value)
+            offenders = []
+            for node in ast.walk(tree):
+                if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'apply_async'):
+                    continue
+                if not isinstance(node.func.value, ast.Name):
+                    continue
+                task_name = func_to_task.get(node.func.value.id)
+                queue_kw = next((kw for kw in node.keywords if kw.arg == 'queue'), None)
+                if queue_kw is None or task_name is None:
+                    continue
+                if node.func.value.id == 'warm_intraday_universe':
+                    offenders.append(f'warm_intraday_universe:{node.lineno}:queue override present')
+                elif isinstance(queue_kw.value, ast.Constant) and isinstance(queue_kw.value.value, str):
+                    routed = match_task_route(task_name)
+                    if routed is not None and queue_kw.value.value != routed:
+                        offenders.append(f'{task_name}:{node.lineno}: pin={queue_kw.value.value} routed={routed}')
+                else:
+                    offenders.append(f'{task_name}:{node.lineno}: non-constant queue pin')
+            self.assertEqual(offenders, [])
 
     def test_legacy_routes_when_split_disabled(self):
         import os

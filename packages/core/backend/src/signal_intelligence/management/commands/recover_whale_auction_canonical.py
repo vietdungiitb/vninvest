@@ -114,13 +114,23 @@ class Command(BaseCommand):
                 'Dung --purge-ticks --confirm-purge neu can. Dispatch backfill...'
             )
             if matched:
-                from data_ingest.tasks import backfill_intraday_tick_system
+                from service_ops.backpressure import guarded_enqueue
+
                 pairs = sorted({(r[2], r[3]) for r in matched})
+                enqueued = 0
+                deferred = 0
                 for sym, session_date in pairs:
-                    backfill_intraday_tick_system.apply_async(
+                    dispatch = guarded_enqueue(
+                        'data_ingest.tasks.backfill_intraday_tick_system',
                         kwargs={'symbol': sym, 'trade_date': session_date.isoformat()},
                     )
-                self.stdout.write(f'CHAIN: da dispatch backfill cho {len(pairs)} (symbol,date).')
+                    if dispatch.get('enqueued'):
+                        enqueued += 1
+                    else:
+                        deferred += 1
+                self.stdout.write(
+                    f'CHAIN: da dispatch backfill cho {enqueued} (symbol,date); deferred={deferred}.'
+                )
 
 
 def _atc_window(executed_at: datetime) -> bool:

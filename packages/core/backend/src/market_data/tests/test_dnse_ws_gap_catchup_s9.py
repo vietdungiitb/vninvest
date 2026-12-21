@@ -77,7 +77,7 @@ class GapCatchupS9Tests(SimpleTestCase):
             route = celery_app.amqp.router.route({}, 'data_ingest.tasks.warm_intraday_universe')
         q = route.get('queue')
         qname = getattr(q, 'name', q)
-        self.assertEqual(str(qname), 'realtime_prefetch')
+        self.assertEqual(str(qname), 'realtime_catchup')
 
     def test_catchup_not_blocked_by_bulk_depth(self):
         # bulk depth high must not block catch-up routing/enqueue

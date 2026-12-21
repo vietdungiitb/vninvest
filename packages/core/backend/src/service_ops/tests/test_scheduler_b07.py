@@ -95,12 +95,10 @@ class BackfillRunNowViewTest(TestCase):
         self.assertIn('invalid_mode', data['code'])
 
     def test_valid_mode_enqueues(self):
-        mock_task = MagicMock()
-        mock_result = MagicMock()
-        mock_result.id = 'b07-task-id'
-        mock_task.apply_async.return_value = mock_result
+        def fake_guarded_enqueue(task_name, **kwargs):
+            return {'enqueued': True, 'deferred': False, 'queue': 'enrichment_eod', 'depth': 1, 'task_id': 'b07-task-id'}
 
-        with patch('service_ops.services.backfill_service.backfill_daily_prices', mock_task):
+        with patch('service_ops.backpressure.guarded_enqueue', side_effect=fake_guarded_enqueue):
             resp = self._post({'mode': 'repair_missing', 'days': 30, 'symbols': ['VCB']})
 
         self.assertEqual(resp.status_code, 202)
@@ -110,31 +108,39 @@ class BackfillRunNowViewTest(TestCase):
         self.assertIn('task_id', data)
 
     def test_deep_bootstrap_mode_accepted(self):
-        mock_task = MagicMock()
-        mock_task.apply_async.return_value = MagicMock(id='deep-id')
+        def fake_guarded_enqueue(task_name, **kwargs):
+            return {'enqueued': True, 'deferred': False, 'queue': 'enrichment_eod', 'depth': 1, 'task_id': 'deep-id'}
 
-        with patch('service_ops.services.backfill_service.backfill_daily_prices', mock_task):
+        with patch('service_ops.backpressure.guarded_enqueue', side_effect=fake_guarded_enqueue):
             resp = self._post({'mode': 'deep_bootstrap', 'days': 365})
 
         self.assertEqual(resp.status_code, 202)
         self.assertEqual(unwrapped_json(resp)['mode'], 'deep_bootstrap')
 
     def test_symbols_normalized_to_uppercase(self):
-        mock_task = MagicMock()
-        mock_task.apply_async.return_value = MagicMock(id='norm-id')
+        seen: dict = {}
 
-        with patch('service_ops.services.backfill_service.backfill_daily_prices', mock_task):
+        def fake_guarded_enqueue(task_name, **kwargs):
+            seen['task_name'] = task_name
+            seen['kwargs'] = kwargs.get('kwargs') or {}
+            return {'enqueued': True, 'deferred': False, 'queue': 'enrichment_eod', 'depth': 1, 'task_id': 'norm-id'}
+
+        with patch('service_ops.backpressure.guarded_enqueue', side_effect=fake_guarded_enqueue):
             resp = self._post({'mode': 'targeted_symbol_repair', 'symbols': ['vcb', 'fpt']})
 
         self.assertEqual(resp.status_code, 202)
-        self.assertIsNotNone(mock_task.apply_async.call_args, 'backfill_daily_prices.apply_async should be called')
-        call_kwargs = mock_task.apply_async.call_args
-        # apply_async(kwargs={...}) — symbols should be uppercased via view normalisation
-        kwargs_payload = None
-        if call_kwargs.kwargs and 'kwargs' in call_kwargs.kwargs:
-            kwargs_payload = call_kwargs.kwargs['kwargs']
-        elif len(call_kwargs.args) > 0 and isinstance(call_kwargs.args[0], dict):
-            kwargs_payload = call_kwargs.args[0].get('kwargs')
-        passed_symbols = (kwargs_payload or {}).get('symbols')
-        self.assertEqual(passed_symbols, ['VCB', 'FPT'])
+        self.assertEqual(seen.get('task_name'), 'data_ingest.tasks.backfill_daily_prices')
+        self.assertEqual(seen['kwargs'].get('symbols'), ['VCB', 'FPT'])
         self.assertIn('task_id', unwrapped_json(resp))
+
+    def test_deferred_returns_429(self):
+        def fake_guarded_enqueue(task_name, **kwargs):
+            return {'enqueued': False, 'deferred': True, 'queue': 'enrichment_eod', 'depth': 5000}
+
+        with patch('service_ops.backpressure.guarded_enqueue', side_effect=fake_guarded_enqueue):
+            resp = self._post({'mode': 'repair_missing', 'days': 30, 'symbols': ['VCB']})
+
+        self.assertEqual(resp.status_code, 429)
+        data = unwrapped_json(resp)
+        self.assertTrue(data.get('deferred'))
+        self.assertEqual(data.get('queue'), 'enrichment_eod')

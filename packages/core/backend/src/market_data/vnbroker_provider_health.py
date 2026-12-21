@@ -1913,17 +1913,17 @@ def snapshot_circuits() -> list[dict]:
     except Exception:
         pass
 
-    # DB mirror fallback
+    # DB mirror fallback (model thật: VnbrokerProviderHealth — circuit_state/failures)
     try:
-        from market_data.models import VnbrokerProviderCircuit
+        from market_data.models import VnbrokerProviderHealth
 
-        for row in VnbrokerProviderCircuit.objects.all().order_by('provider', 'domain')[:200]:
+        for row in VnbrokerProviderHealth.objects.all().order_by('provider')[:200]:
             out.append({
                 'provider': row.provider,
-                'domain': row.domain,
-                'state': row.state,
-                'failures': row.failures,
-                'opened_at': row.opened_at.isoformat() if row.opened_at else None,
+                'domain': 'default',
+                'state': row.circuit_state,
+                'failures': row.consecutive_failures,
+                'opened_at': row.circuit_opened_at.isoformat() if row.circuit_opened_at else None,
                 'updated_at': row.updated_at.isoformat() if row.updated_at else None,
                 'source': 'db_mirror',
             })

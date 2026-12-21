@@ -481,8 +481,6 @@ class SystemBackfillTriggerView(APIView):
         # ── Build (symbol, date) slots & apply missing-only filter via pandas ──
         import pandas as pd
 
-        from .tasks import backfill_intraday_tick_system
-
         # All candidate slots as DataFrame
         all_slots = pd.DataFrame(
             [(s, d) for s in symbols for d in trade_dates],
@@ -544,23 +542,41 @@ class SystemBackfillTriggerView(APIView):
                 status=status.HTTP_200_OK,
             )
 
+        from service_ops.backpressure import guarded_enqueue
+
         tasks_queued = 0
+        deferred_count = 0
+        deferred_queue = None
+        deferred_depth = None
         for row in missing_slots.itertuples(index=False):
-            backfill_intraday_tick_system.apply_async(
+            dispatch = guarded_enqueue(
+                'data_ingest.tasks.backfill_intraday_tick_system',
                 kwargs={'symbol': row.symbol, 'trade_date': row.trade_date},
             )
-            tasks_queued += 1
+            if dispatch.get('enqueued'):
+                tasks_queued += 1
+            else:
+                deferred_count += 1
+                deferred_queue = dispatch.get('queue')
+                deferred_depth = dispatch.get('depth')
 
-        return Response(
-            {
-                'tasks_queued': tasks_queued,
-                'skipped': skipped_count,
-                'symbols_count': len(symbols),
-                'from_date': from_date_str,
-                'to_date': to_date_str,
-            },
-            status=status.HTTP_202_ACCEPTED,
-        )
+        payload = {
+            'tasks_queued': tasks_queued,
+            'skipped': skipped_count,
+            'symbols_count': len(symbols),
+            'from_date': from_date_str,
+            'to_date': to_date_str,
+        }
+        if deferred_count:
+            payload.update({
+                'deferred': True,
+                'deferred_count': deferred_count,
+                'queue': deferred_queue,
+                'depth': deferred_depth,
+            })
+            if tasks_queued == 0:
+                return Response(payload, status=status.HTTP_429_TOO_MANY_REQUESTS)
+        return Response(payload, status=status.HTTP_202_ACCEPTED)
 
 
 @extend_schema(
@@ -610,9 +626,23 @@ class UserBackfillTriggerView(APIView):
                 f'trade_date không được trước {min_allowed.isoformat()} (tối đa {_USER_BACKFILL_MAX_DAYS} ngày).'
             )
 
-        from .tasks import backfill_intraday_tick_user
-        result = backfill_intraday_tick_user.apply_async(
+        from service_ops.backpressure import guarded_enqueue
+
+        dispatch = guarded_enqueue(
+            'data_ingest.tasks.backfill_intraday_tick_user',
             kwargs={'user_id': request.user.id, 'symbol': symbol, 'trade_date': trade_date_str},
         )
-        return Response({'task_id': result.id, 'symbol': symbol, 'trade_date': trade_date_str},
+        if not dispatch.get('enqueued'):
+            return Response(
+                {
+                    'task_id': None,
+                    'deferred': True,
+                    'queue': dispatch.get('queue'),
+                    'depth': dispatch.get('depth'),
+                    'symbol': symbol,
+                    'trade_date': trade_date_str,
+                },
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+        return Response({'task_id': dispatch.get('task_id'), 'symbol': symbol, 'trade_date': trade_date_str},
                         status=status.HTTP_202_ACCEPTED)

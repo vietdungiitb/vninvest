@@ -106,8 +106,6 @@ QUEUE_DOMAIN_MATRIX = {
         'queue': 'realtime_prefetch',
         'task_routes': (
             'market_serving.materializers.materialize_session_facts',
-            # C2: native intraday tick hydration — same SSOT universe, persists to IntradayTick
-            'data_ingest.tasks.warm_intraday_universe',
             # S3 DNSE WS: bridge stream->DB (queue realtime_prefetch)
             'market_data.tasks.bridge_dnse_ws_ticks',
             # Realtime shard prefetch (had explicit queue= decorator before S9)
@@ -127,6 +125,8 @@ QUEUE_DOMAIN_MATRIX = {
         'queue': 'realtime_catchup',
         'task_routes': (
             'market_data.tasks.dnse_ws_gap_catchup',
+            # C2: native intraday tick hydration — S9: catch-up lane, không chia bulk/prefetch
+            'data_ingest.tasks.warm_intraday_universe',
         ),
         'periodic_tasks': (),
     },

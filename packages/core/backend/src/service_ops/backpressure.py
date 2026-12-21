@@ -108,7 +108,26 @@ def guarded_enqueue(
         send_kwargs['args'] = list(args)
     if countdown is not None:
         send_kwargs['countdown'] = countdown
-    result = celery_app.send_task(task_name, **send_kwargs)
+    try:
+        result = celery_app.send_task(task_name, **send_kwargs)
+    except Exception as exc:
+        # Beat-publish signal may Ignore concurrently (depth raced past threshold after
+        # our check) — interactive callers must see a deferred result, never Ignore.
+        from celery.exceptions import Ignore
+
+        if isinstance(exc, Ignore):
+            logger.warning(
+                'backpressure publish ignored task=%s queue=%s depth=%s',
+                task_name, resolved_queue, depth,
+            )
+            return {
+                'enqueued': False,
+                'deferred': True,
+                'queue': resolved_queue,
+                'depth': depth,
+                'reason': 'publish_ignored',
+            }
+        raise
     return {
         'enqueued': True,
         'deferred': False,

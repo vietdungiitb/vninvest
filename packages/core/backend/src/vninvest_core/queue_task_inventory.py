@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 _DEFAULT_SCAN_ROOTS = (
-    Path(__file__).resolve().parents[2],  # .../packages/core/backend/src
+    Path(__file__).resolve().parents[1],  # .../src (repo: packages/core/backend/src; container: /app/src)
     Path('/app/src'),
 )
 

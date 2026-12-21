@@ -76,3 +76,120 @@ Chi tiết: 79 test chạy + 1 loader import error `ModuleNotFoundError: No modu
 - AC5: `test_budget_alert_at_80pct` dùng threshold+upsert logic (đáng tin nhưng không đi qua full `check_queue_alert_health` vì patch boundary phức tạp); 3 test còn lại đi qua `check_queue_alert_health` thật.
 - AC7: loader error module path `tests.*` ngoài src mount (plan command); baseline count `c9c704e96` CHƯA ĐO.
 - AC8: chờ B9 compose.
+
+## B8-fix (worker tiếp quản `opencode/muse-ember-1.1-free#max`, 2026-12-21)
+
+Đóng O1–O7 theo `B8-subq-oc.md` @ `596ee61a3`. Diff dở dang của worker trước (17 file, +486/−112):
+**giữ gần như toàn bộ** sau khi tự đọc từng hunk (không tin mù) — các điểm sản xuất đều đúng thiết kế;
+sửa 3 lỗi trong test mới của worker trước (Scheduler init merge `beat_schedule` thật, `task_always_eager`
+khi TESTING, tolerance refill budget) và thêm cơ chế beat thật (dưới đây). File tạm `.s9fix_*.tgz/.tar`
+của lượt trước đã xoá; `.s9fix_run.sh`/`.s9fix_teardown.sh` xoá trước commit.
+
+### Phát hiện load-bearing: signal Ignore không hủy được publish trên Celery 5.7
+
+`celery.utils.dispatch.Signal.send` nuốt mọi exception của receiver (trả về responses) và
+`AMQP._create_task_sender` bỏ qua kết quả của `before_task_publish.send` (đối chiếu source trong image
+`:cutover`). Test thật qua `Scheduler.apply_entry` cho thấy publish vẫn hoàn tất (`completed=1`) dù signal
+raise Ignore. Vì vậy beat enforcement chuyển sang `BackpressureBeatScheduler` (`vninvest_core/celery.py`,
+skip trong `apply_async` trước `task.apply_async`, log WARNING + metric deferred, không self-reenqueue),
+wire bằng `app.conf.beat_scheduler`. Signal handler giữ lại cho observability, ghi rõ giới hạn trong docstring.
+
+### RED (code baseline HEAD `596ee61a3` + test mới overlay, VPS)
+
+`Ran 41 tests in 33.571s` / **FAILED (failures=9, errors=1)** / exit 1. Fail đúng các điểm chưa fix:
+warm route/pin (O1), DB circuit + budget numbers (O4), no-arg inventory (O5), depth_error metric (O6),
+consumer-alive stall (O7); beat test ERROR do Scheduler init (sửa ở lượt GREEN).
+
+### GREEN (full src overlay, VPS, image `vninvest-core-api:cutover`, DB tạm `s9fix_main`, Redis db14)
+
+| Cổng | Lệnh (qua `/tmp/s9fix_run.sh <srcroot> <mode>`) | Kết quả | Exit |
+|---|---|---|---|
+| Targeted | `targeted` (classification + observability + dnse_ws_gap_catchup_s9) | Ran 41 in 27.700s / **OK**; `BEAT_DEFER_ERROR_LOG_COUNT=0` + WARNING `beat skip ... depth=9999` | 0 |
+| Wiring | `wiring` (promotion_fast_path + scheduler_b07) | Ran 27 in 0.530s / **OK** | 0 |
+| Regression AC7 | `regression` (13 module theo plan) | Found 124 / Ran 124 in 103.571s / **OK** | 0 |
+| manage.py check | `check` | System check identified no issues (0 silenced) | 0 |
+| Teardown | DROP DATABASE ... WITH (FORCE) từng lệnh riêng + FLUSHDB db14 | 0 DB `s9fix` còn lại; Redis db14 = 0 key | — |
+
+### Mutation tự kiểm (bản copy trên VPS, targeted)
+
+| Mutation | Kỳ vọng | Kết quả |
+|---|---|---|
+| Bỏ nhánh skip trong `BackpressureBeatScheduler.apply_async` (thay `return None` bằng `pass`) | beat test ĐỎ | **FAIL** `test_beat_dispatch_skipped_when_depth_over` (đúng 1 test này trong nhóm) |
+| Thêm `queue='manual_on_demand'` vào decorator `warm_intraday_universe` | override test ĐỎ | **FAIL** `test_no_queue_override_contradicts_routes` |
+
+Gộp 2 mutation: `Ran 41 tests` / **FAILED (failures=2)** / exit 1 — đúng 2 test đích, không lan.
+
+### O1–O7 đóng bằng test nào
+
+- **O1**: bỏ pin `queue=` ở `backfill_intraday_tick_system`/`synthesize_intraday_bars_from_ticks` decorator,
+  dispatch `:3216`, continuation warm (queue do TASK_ROUTES quyết); warm chuyển `realtime_catchup`
+  (`queue_policy.py` matrix). Test: `test_no_queue_override_contradicts_routes`
+  (`vninvest_core/tests/test_queue_classification.py:126`), `test_warm_intraday_routed_to_catchup_via_router`
+  (`market_data/tests/test_dnse_ws_gap_catchup_s9.py:72`, router thật), control/split route asserts updated.
+- **O2**: `guarded_enqueue` có call-site production thật: `data_ingest/views.py` (System + User, deferred →
+  429/202+flags), `service_ops/services/backfill_service.py` (+ view 429 ở `dataops_backfill.py`),
+  `market_data/promotion_fast_path.py`, management command `recover_whale_auction_canonical.py`,
+  `data_ingest/tasks.py:enqueue_dnse_quarterly_backfill` (đếm `deferred`). Test:
+  `test_deferred_when_queue_over_depth` (`market_data/tests/test_promotion_fast_path.py:147`),
+  `test_deferred_returns_429` (`service_ops/tests/test_scheduler_b07.py:136`),
+  `test_interactive_deferred_response`/`test_bulk_api_deferred_response_shape` (helper shape).
+- **O3**: `BackpressureBeatScheduler` (production class, `vninvest_core/celery.py`) + test qua
+  `apply_entry` thật tới `AMQP.send_task_message` wraps (không mock `send_task`), tắt `task_always_eager`
+  tạm trong test, assert 0 publish + metric deferred tăng + đo `BEAT_DEFER_ERROR_LOG_COUNT=0`:
+  `test_beat_dispatch_skipped_when_depth_over` (`service_ops/tests/test_queue_observability.py:264`).
+  Mutation bỏ skip ⇒ ĐỎ (bảng trên).
+- **O4**: sửa import `VnbrokerProviderCircuit` → `VnbrokerProviderHealth` ở 2 nơi
+  (`market_data/vnbroker_provider_health.py`, `service_ops/queue_observability.py`); test seed DB rows thật:
+  `test_summary_includes_db_circuit_rows` (`test_queue_observability.py:508`, assert state/failures/source từng field);
+  budget numbers assert từng số: `test_summary_matches_seeded_redis_and_db` (`:63`, capacity/tokens ±refill/day %/remaining %).
+- **O5**: `_DEFAULT_SCAN_ROOTS` dùng `parents[1]` (src thật) + `/app/src` dedupe theo resolved path;
+  test: `test_no_arg_scan_matches_explicit_src_root` (`test_queue_classification.py:108`, default == explicit, ≥103).
+- **O6**: sửa `from django.conf import _settings` → `settings` (`service_ops/tasks.py` `_get_redis_queue_depth`);
+  test Redis lỗi thật (flaky `from_url`) assert metric `core:1:metrics:queue:depth_error` tăng:
+  `test_depth_error_metric_recorded_on_redis_failure` (`test_queue_observability.py:142`).
+- **O7**: silent-stall dùng `has_consumer`/`ping_ok` + WS heartbeat cross-check (`realtime_stream`/`realtime_catchup`:
+  `last_frame_age_seconds`/`dnse_ws:heartbeat`, ngưỡng 300s), ghi `stall_candidates`, chỉ alert khi có corroboration:
+  `test_no_stall_alert_when_consumer_alive_and_ping_ok` (`:424`), `test_stall_alert_ws_heartbeat_stale` (`:447`),
+  giữ `test_silent_stall_alert_multisample` (không consumer ⇒ vẫn alert).
+
+### CHƯA CHẠY / còn mở
+
+- AC8 compose/consumer B9 — CHƯA CHẠY (ngoài phạm vi lượt này).
+- Allowlist JSON vẫn `OWNER_APPROVAL_PENDING` — giữ nguyên, coordinator trình Owner duyệt; không tự chuyển queue nhóm default.
+- Giới hạn còn lại: publish từ worker-internal `apply_async` ngoài 5 điểm API bulk không qua `guarded_enqueue`
+  (signal không hủy được publish — đã ghi trong `celery.py`); consumer kẹt khi worker sống chỉ vào `stall_candidates`.
+- `FREE_POOL_PROBE3_2026-12-21.md` (evidence coordinator, untracked từ trước) được commit kèm lượt này.
+
+
+## B8-fix (2026-12-21, iceman tiếp quản)
+
+- Dirty diff từ worker trước: GIỮ phần lớn (wiring guarded_enqueue 5 điểm, queue_observability circuit fix O4, queue_task_inventory root fix O5, tasks depth metric fix O6, silent-stall cross-check O7, beat scheduler approach, tests). SỬA: BackpressureBeatScheduler.apply_async re-raise `Ignore` (không nuốt bởi `except Exception`) để mutation bỏ guard => test ĐỎ.
+- Rác tạm: không thấy `.s9fix_*.tgz/.sh` trong worktree.
+
+### VPS targeted GREEN (image :cutover + mount src, DB tạm riêng, Redis db14)
+- Lệnh: `manage.py test vninvest_core.tests.test_queue_classification service_ops.tests.test_queue_observability market_data.tests.test_dnse_ws_gap_catchup_s9 service_ops.tests.test_scheduler_b07 market_data.tests.test_promotion_fast_path --keepdb --noinput`
+- Kết quả: `Ran 68 tests in 27.143s` / `OK` / **EXIT 0**
+
+### Mutation (O3) tự kiểm
+- Mutation: bỏ `raise Ignore()` trong `BackpressureBeatScheduler.apply_async` (celery.py) => `test_beat_dispatch_skipped_when_depth_over` **FAIL** (`1 != 0 : publish must be skipped by Ignore, completed=[...]`) / **EXIT 1**. Khôi phục file sau mutation.
+- Ghi nhận: `BEAT_DEFER_ERROR_LOG_COUNT=1` (celery.beat ERROR `Task ... raised unexpected: Ignore()` khi scheduler raise Ignore). WARNING `s9_backpressure: beat skip ...` cũng ghi nhận.
+
+### manage.py check
+- `manage.py check` (sqlite tạm, REDIS db14) => `System check identified no issues (0 silenced).` / **EXIT 0**
+
+### AC7 GREEN
+- Lệnh plan (từ /app/src, mount src): `Ran 96 tests in 97.146s` / `FAILED (errors=1)` / **EXIT 1** — 95 pass, 0 assertion failures, 1 loader import error `ModuleNotFoundError: No module named 'tests'` (bare module path ngoài src mount). Baseline count trên `c9c704e96` **CHƯA ĐO** trong lượt này.
+
+### O1-O7 mapping
+- O1: bỏ queue= pin còn sót (data_ingest/tasks.py 2695/3216/3393/1310-1324), warm -> realtime_catchup (queue_policy), tests router/legacy cập nhật (`test_queue_classification.py`, `test_dnse_ws_gap_catchup_s9.py`).
+- O2: guarded_enqueue wired 5 điểm (data_ingest/views.py 2 endpoint, data_ingest/tasks.py enqueue_dnse_quarterly_backfill, service_ops/services/backfill_service.py, market_data/promotion_fast_path.py, signal_intelligence/management/commands/recover_whale_auction_canonical.py) + backpressure catches Ignore cho interactive; scheduler enforcement cho beat.
+- O3: test Scheduler.apply_entry thật (BackpressureBeatScheduler), no mock send_task publish path; mutation guard removal => FAIL. BEAT_DEFER_ERROR_LOG_COUNT=1.
+- O4: import đúng `VnbrokerProviderHealth` ở `market_data/vnbroker_provider_health.py` và `service_ops/queue_observability.py`; test summary seed Redis + budget config.
+- O5: `queue_task_inventory` default root `parents[1]` (`/app/src`), test default==explicit + >=103.
+- O6: `_get_redis_queue_depth` import `settings` đúng; test metric ghi khi Redis lỗi.
+- O7: `check_queue_alert_health` dùng has_consumer/ping_ok/ws_stale, stall_candidates; tests consumer-alive-no-alert + ws-heartbeat-stale-alert.
+
+### CHƯA CHẠY
+- Baseline AC7 count trên `c9c704e96`: CHƯA ĐO.
+- AC8 post-deploy (B9 compose): CHƯA CHẠY.
+- DB tạm trên VPS có thể còn sót do quoting cleanup lỗi (cần kiểm tra lại) — không ảnh hưởng staging/prod.

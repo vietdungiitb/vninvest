@@ -859,7 +859,7 @@ def _get_redis_queue_depth(queue_name: str) -> int | None:
         logger.warning('_get_redis_queue_depth failed for queue=%s: %s', queue_name, exc)
         try:
             import redis as _redis_mod
-            from django.conf import _settings
+            from django.conf import settings as _settings
             _broker_url = getattr(_settings, 'CELERY_BROKER_URL', None) or getattr(_settings, 'REDIS_URL', None)
             if _broker_url:
                 _c = _redis_mod.from_url(_broker_url, socket_connect_timeout=1, socket_timeout=1)
@@ -1520,7 +1520,7 @@ def check_queue_alert_health():
     )
     client = _redis_client()
     now_ts = _time.time()
-    out = {'sampler_stale': None, 'stalled_queues': [], 'budget_alerts': []}
+    out = {'sampler_stale': None, 'stalled_queues': [], 'stall_candidates': [], 'budget_alerts': []}
 
     # sampler stale
     sampler_age = None
@@ -1544,9 +1544,16 @@ def check_queue_alert_health():
             metadata={'sampler_age_seconds': sampler_age},
         )
 
-    # silent-stall: depth not decreasing over N samples
+    # silent-stall (plan §6.6): depth không giảm qua window là tín hiệu CHÍNH, nhưng phải
+    # cross-check consumer/ping/WS-heartbeat trước khi kết luận stall:
+    # - consumer đang consume queue + ping ok (+ WS heartbeat tươi với lane WS) => KHÔNG alert
+    #   (queue đứng yên có thể là batch ổn định; limitation: consumer kẹt khi worker sống
+    #    chỉ phát hiện qua depth-không-giảm — ghi ở stall_candidates).
+    # - thiếu consumer, hoặc ping rỗng, hoặc WS heartbeat stale => alert.
+    # - inspect lỗi hẳn (None) => không đủ tín hiệu kết luận, chỉ ghi candidate.
     window = _stall_window_min()
     stalled = []
+    stall_candidates = []
     for q in _queue_names():
         samples = read_queue_samples(q, limit=window, client=client)
         if len(samples) < window:
@@ -1572,15 +1579,43 @@ def check_queue_alert_health():
             except Exception:
                 has_consumer = None
                 ping_ok = None
-            stalled.append({'queue': q, 'depths': depths, 'has_consumer': has_consumer, 'ping_ok': ping_ok})
+            # WS heartbeat cross-check cho lane realtime (plan §6.6 tín hiệu 4)
+            ws_stale = None
+            if q in ('realtime_stream', 'realtime_catchup'):
+                ws_stale = True
+                if client is not None:
+                    try:
+                        age_raw = client.get('core:1:metrics:dnse_ws:last_frame_age_seconds')
+                        hb_raw = client.get('core:1:metrics:dnse_ws:heartbeat')
+                        age_s = age_raw.decode('utf-8', errors='replace') if isinstance(age_raw, (bytes, bytearray)) else age_raw
+                        hb_s = hb_raw.decode('utf-8', errors='replace') if isinstance(hb_raw, (bytes, bytearray)) else hb_raw
+                        frame_age = float(age_s) if age_s is not None else None
+                        hb_age = (now_ts - float(hb_s)) if hb_s is not None else None
+                        ws_stale = bool(
+                            (frame_age is not None and frame_age > 300)
+                            or (hb_age is not None and hb_age > 300)
+                            or (frame_age is None and hb_age is None)
+                        )
+                    except Exception:
+                        ws_stale = None
+            candidate = {
+                'queue': q, 'depths': depths,
+                'has_consumer': has_consumer, 'ping_ok': ping_ok, 'ws_stale': ws_stale,
+            }
+            stall_candidates.append(candidate)
+            corroborated = (has_consumer is False) or (ping_ok is False) or (ws_stale is True)
+            if not corroborated:
+                continue
+            stalled.append(candidate)
             _upsert_queue_alert(
                 source_ref=f'queue:stall:{q}',
                 title=f'Queue stalled: {q}',
                 body=f'Queue {q} depth not decreasing over {window} samples (depth={depths[0]}).',
                 severity=UnifiedAlert.SeverityChoices.HIGH,
-                metadata={'queue': q, 'depths': depths, 'has_consumer': has_consumer, 'ping_ok': ping_ok},
+                metadata=candidate,
             )
     out['stalled_queues'] = stalled
+    out['stall_candidates'] = stall_candidates
 
     # budget remaining <= 20%
     try:
