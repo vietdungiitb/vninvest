@@ -21,7 +21,7 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-21T03:42:08.077Z",
-  "heartbeat": "2026-12-21T03:47:54.539Z",
+  "heartbeat": "2026-12-21T04:18:12.980Z",
   "ttlMinutes": 480,
   "status": "in-progress",
   "note": "Overlap co chu dich voi BACKPRESSURE-OBS-0122 (src/**): fix live S3 khan trong phien 21/12, branch rieng tu dev, merge tuan tu sau S9 neu dung cung file; ly do: bridge bi discard revoked + frame map sai"
