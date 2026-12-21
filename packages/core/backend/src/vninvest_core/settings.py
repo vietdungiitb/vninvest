@@ -575,6 +575,9 @@ BUDGET_ALERT_REMAINING_PCT = float(os.environ.get('BUDGET_ALERT_REMAINING_PCT', 
 QUEUE_LAG_MIN_SPAN_MIN = float(os.environ.get('QUEUE_LAG_MIN_SPAN_MIN', '5'))
 QUEUE_STALL_WINDOW_MIN = int(os.environ.get('QUEUE_STALL_WINDOW_MIN', '10'))
 QUEUE_SAMPLE_INTERVAL_SECONDS = int(os.environ.get('QUEUE_SAMPLE_INTERVAL_SECONDS', '60'))
+# B8 r2 R3 (plan §6.6/§10): stall chi xet khi depth toi thieu; rollback observability bang env nay.
+QUEUE_STALL_MIN_DEPTH = int(os.environ.get('QUEUE_STALL_MIN_DEPTH', '10'))
+QUEUE_OBS_ENABLED = os.environ.get('QUEUE_OBS_ENABLED', 'true').lower() in {'1', 'true', 'yes', 'on'}
 
 
 CELERY_BEAT_SCHEDULE = {
@@ -748,15 +751,20 @@ CELERY_BEAT_SCHEDULE = {
     },
 
     # === S9 BACKPRESSURE-OBS-0122 queue observability ===
+    # B8 r2 N1: o realtime_scheduler (queue_policy queue_observability_scheduler),
+    # khong phai default `celery` backlog lon. expire_seconds < chu ky de task tre
+    # tu huy: sampler 60s -> 55s; health 300s -> 240s.
     'sample-queue-depths-60s': {
         'task': 'service_ops.sample_queue_depths',
         'schedule': 60.0,
-        'options': {'queue': 'celery'},
+        'options': {'queue': SCHEDULER_QUEUE_MAP.get('sample-queue-depths-60s', 'realtime_scheduler')},
+        'expire_seconds': 55,
     },
     'check-queue-alert-health-5m': {
         'task': 'service_ops.check_queue_alert_health',
         'schedule': 300.0,
-        'options': {'queue': 'celery'},
+        'options': {'queue': SCHEDULER_QUEUE_MAP.get('check-queue-alert-health-5m', 'realtime_scheduler')},
+        'expire_seconds': 240,
     },
 
     # === Market-data SSOT queue-tier scheduler ===
@@ -841,7 +849,7 @@ CELERY_BEAT_SCHEDULE = {
     'warm-intraday-realtime-5m': {
         'task': 'data_ingest.tasks.warm_intraday_universe',
         'schedule': float(os.getenv('WARM_INTRADAY_BEAT_INTERVAL_SECONDS', '300') or 300),
-        'options': {'queue': SCHEDULER_QUEUE_MAP.get('warm-intraday-realtime-5m', 'realtime_prefetch')},
+        'options': {'queue': SCHEDULER_QUEUE_MAP.get('warm-intraday-realtime-5m', 'realtime_catchup')},
         'expire_seconds': int(os.getenv('WARM_INTRADAY_EXPIRE_SECONDS', '600') or 600),
     },
 

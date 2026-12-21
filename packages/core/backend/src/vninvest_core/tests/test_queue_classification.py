@@ -172,6 +172,42 @@ class QueueClassificationTests(SimpleTestCase):
                     offenders.append(f'{task_name}:{node.lineno}: non-constant queue pin')
             self.assertEqual(offenders, [])
 
+    def test_sampler_and_health_beat_on_realtime_scheduler_with_expiry(self):
+        # B8 r2 N1: sampler/health không được rơi queue default `celery`
+        # (backlog ~17k, core-worker concurrency 2) — phải ở realtime_scheduler
+        # + expire_seconds để task trễ tự hủy thay vì tích backlog.
+        # Sampler 60s -> expire 55s (plan §6.3); health 300s -> expire 240s.
+        import os
+        from unittest.mock import patch
+
+        from django.conf import settings
+
+        schedule = getattr(settings, 'CELERY_BEAT_SCHEDULE', {})
+        sampler = schedule['sample-queue-depths-60s']
+        health = schedule['check-queue-alert-health-5m']
+        self.assertEqual((sampler.get('options') or {}).get('queue'), 'realtime_scheduler')
+        self.assertEqual(sampler.get('expire_seconds'), 55)
+        self.assertEqual((health.get('options') or {}).get('queue'), 'realtime_scheduler')
+        self.assertEqual(health.get('expire_seconds'), 240)
+        # TASK_ROUTES phải nhất quán với beat options (không lệch queue_policy)
+        with patch.dict(os.environ, {'QUEUE_ROUTING_SPLIT_ENABLED': 'true'}):
+            self.assertEqual(match_task_route(sampler['task']), 'realtime_scheduler')
+            self.assertEqual(match_task_route(health['task']), 'realtime_scheduler')
+
+    def test_warm_beat_queue_matches_task_route(self):
+        # B8 r2 reservation R2: beat warm trước đây map realtime_prefetch trong
+        # khi task route realtime_catchup — beat options phải khớp route thật.
+        import os
+        from unittest.mock import patch
+
+        from django.conf import settings
+
+        entry = getattr(settings, 'CELERY_BEAT_SCHEDULE', {})['warm-intraday-realtime-5m']
+        with patch.dict(os.environ, {'QUEUE_ROUTING_SPLIT_ENABLED': 'true'}):
+            routed = match_task_route('data_ingest.tasks.warm_intraday_universe')
+        self.assertEqual(routed, 'realtime_catchup')
+        self.assertEqual((entry.get('options') or {}).get('queue'), routed)
+
     def test_legacy_routes_when_split_disabled(self):
         import os
         from unittest.mock import patch

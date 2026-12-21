@@ -193,3 +193,29 @@ Gộp 2 mutation: `Ran 41 tests` / **FAILED (failures=2)** / exit 1 — đúng 2
 - Baseline AC7 count trên `c9c704e96`: CHƯA ĐO.
 - AC8 post-deploy (B9 compose): CHƯA CHẠY.
 - DB tạm trên VPS có thể còn sót do quoting cleanup lỗi (cần kiểm tra lại) — không ảnh hưởng staging/prod.
+
+
+## B8-fix-r2 (2026-12-21, iceman tiếp quản)
+
+- Scope hẹp theo B8-subq-oc-r2: N1 + R2 + R3 (không đổi logic khác).
+- Diff dở dang đánh giá: GIỮ toàn bộ (settings beat/expire + QUEUE_STALL_MIN_DEPTH/QUEUE_OBS_ENABLED; queue_policy route+periodic map sampler/health/warm; tasks dùng QUEUE_OBS_ENABLED+QUEUE_STALL_MIN_DEPTH; allowlist/json bỏ 2 task đã route; tests mới).
+
+### GREEN targeted (VPS :cutover + mount src, DB tạm riêng, Redis db14)
+- Lệnh: `manage.py test vninvest_core.tests.test_queue_classification service_ops.tests.test_queue_observability service_ops.tests.test_queue_recovery_slice_d --keepdb --noinput`
+- Kết quả: `Ran 44 tests in 25.637s` / `OK` / **EXIT 0**
+- Bao gồm test mới: `test_sampler_and_health_beat_on_realtime_scheduler_with_expiry` (settings+TASK_ROUTES), `test_warm_beat_queue_matches_task_route`, `test_stall_ignored_below_min_depth`, `test_queue_obs_disabled_noops_sampler_and_health`.
+- RED fail-before: CHƯA CHẠY tách riêng (test+fix nằm cùng diff uncommitted); bằng chứng GREEN sau áp diff.
+
+### manage.py check
+- **EXIT 0** (`System check identified no issues (0 silenced).`)
+
+### N1 / reservations
+- N1 (major) ĐÓNG: `settings.py` beat `sample-queue-depths-60s` -> queue `realtime_scheduler` + `expire_seconds: 55`; `check-queue-alert-health-5m` -> `realtime_scheduler` + `expire_seconds: 240`. `queue_policy.py` thêm `queue_observability_scheduler` route+periodic map cho 2 task. Test: `test_queue_classification.py::test_sampler_and_health_beat_on_realtime_scheduler_with_expiry`.
+- R2 ĐÓNG: warm beat `options.queue` theo `SCHEDULER_QUEUE_MAP` default `realtime_catchup`; periodic map warm chuyển sang `realtime_catchup_lane`. Test: `test_queue_classification.py::test_warm_beat_queue_matches_task_route`, `test_queue_recovery_slice_d.py` cập nhật.
+- R3 ĐÓNG phần settings+logic: thêm `QUEUE_STALL_MIN_DEPTH` (default 10) và `QUEUE_OBS_ENABLED` (default true) trong `settings.py`; `service_ops/tasks.py` dùng thật (early-return disabled cho sampler/health, min-depth cho stall). Test: `test_queue_observability.py::test_stall_ignored_below_min_depth`, `test_queue_obs_disabled_noops_sampler_and_health`.
+- R1 (Owner approval allowlist) CHƯA XÁC MINH.
+- R4 (AC8 B9 compose) CHƯA CHẠY.
+- R5 (beat defer celery.beat ERROR count=1) giữ nguyên.
+
+### Cleanup
+- Redis db14 FLUSHDB OK; temp DBs dropped; /tmp s9* cleaned.

@@ -1485,6 +1485,10 @@ def import_cafef_ohlc_task(self, run_id, exchange, year, dry_run=False):
 @shared_task(name='service_ops.sample_queue_depths')
 def sample_queue_depths():
     'Sample queue depths with timestamp for lag/stall observability.'
+    from django.conf import settings as _obs_settings
+
+    if not bool(getattr(_obs_settings, 'QUEUE_OBS_ENABLED', True)):
+        return {'ok': False, 'disabled': True, 'sampled': 0}
     import time as _time
     from service_ops.queue_observability import (
         SAMPLER_HEARTBEAT_KEY,
@@ -1510,6 +1514,10 @@ def sample_queue_depths():
 @shared_task(name='service_ops.check_queue_alert_health')
 def check_queue_alert_health():
     'Check sampler staleness + silent-stall + budget remaining <=20% and emit alerts.'
+    from django.conf import settings as _obs_settings
+
+    if not bool(getattr(_obs_settings, 'QUEUE_OBS_ENABLED', True)):
+        return {'disabled': True, 'sampler_stale': None, 'stalled_queues': [], 'stall_candidates': [], 'budget_alerts': []}
     import time as _time
     from service_ops.queue_observability import (
         SAMPLER_HEARTBEAT_KEY,
@@ -1552,6 +1560,10 @@ def check_queue_alert_health():
     # - thiếu consumer, hoặc ping rỗng, hoặc WS heartbeat stale => alert.
     # - inspect lỗi hẳn (None) => không đủ tín hiệu kết luận, chỉ ghi candidate.
     window = _stall_window_min()
+    try:
+        stall_min_depth = max(0, int(getattr(_obs_settings, 'QUEUE_STALL_MIN_DEPTH', 10) or 0))
+    except Exception:
+        stall_min_depth = 10
     stalled = []
     stall_candidates = []
     for q in _queue_names():
@@ -1560,9 +1572,9 @@ def check_queue_alert_health():
             continue
         samples.sort(key=lambda x: x[0], reverse=True)
         depths = [d for _, d in samples]
-        # not decreasing across the whole window and depth > 0
+        # not decreasing across the whole window and depth >= QUEUE_STALL_MIN_DEPTH
         non_decreasing = all(depths[i] >= depths[i + 1] for i in range(len(depths) - 1))
-        if non_decreasing and depths[0] > 0 and depths[-1] > 0:
+        if non_decreasing and depths[0] >= stall_min_depth and depths[-1] >= stall_min_depth and depths[0] > 0:
             # cross-check: active_queues / ping (best-effort)
             has_consumer = None
             ping_ok = None

@@ -486,6 +486,37 @@ class QueueAlertTests(TestCase):
             res = check_queue_alert_health()
         self.assertEqual(res.get('stalled_queues', []), [])
 
+    def test_stall_ignored_below_min_depth(self):
+        # B8 r2 item 3: QUEUE_STALL_MIN_DEPTH phải được dùng thật — depth hằng
+        # số nhưng dưới ngưỡng tối thiểu thì không được coi là stall.
+        from service_ops.tasks import check_queue_alert_health
+
+        now = int(time.time())
+        samples = [(now - i * 60, 5) for i in range(10)]
+        with override_settings(QUEUE_STALL_MIN_DEPTH=10), \
+             patch('service_ops.queue_observability.read_queue_samples', return_value=samples), \
+             patch('service_ops.queue_observability._queue_names', return_value=['backfill_bulk']), \
+             patch('service_ops.queue_observability._redis_client', return_value=MagicMock(get=MagicMock(return_value=str(now).encode()))), \
+             patch('market_data.provider_budget.snapshot_buckets', return_value=[]):
+            res = check_queue_alert_health()
+        self.assertEqual(res.get('stalled_queues', []), [])
+        self.assertEqual(res.get('stall_candidates', []), [])
+
+    def test_queue_obs_disabled_noops_sampler_and_health(self):
+        # B8 r2 item 3: QUEUE_OBS_ENABLED=false (rollback plan §10) phải tắt
+        # thật sampler + alert health, không ghi sample/heartbeat/alert.
+        from service_ops.tasks import check_queue_alert_health, sample_queue_depths
+
+        with override_settings(QUEUE_OBS_ENABLED=False), \
+             patch('service_ops.queue_observability.record_queue_depth_sample') as mock_record:
+            res = sample_queue_depths()
+        self.assertTrue(res.get('disabled'))
+        mock_record.assert_not_called()
+
+        with override_settings(QUEUE_OBS_ENABLED=False):
+            out = check_queue_alert_health()
+        self.assertTrue(out.get('disabled'))
+
     def test_alert_cooldown_dedup(self):
         from service_ops.tasks import _upsert_queue_alert
         from signal_intelligence.models import UnifiedAlert

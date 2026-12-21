@@ -98,6 +98,20 @@ QUEUE_DOMAIN_MATRIX = {
             'schedule-realtime-prefetch-shards',
         ),
     },
+    # B8 r2 N1: queue observability (sampler 60s + alert health 5m) o lane
+    # realtime_scheduler nhe/rieng — khong roi queue default `celery`
+    # (backlog lon, concurrency 2); beat kem expire_seconds tu huy khi tre.
+    'queue_observability_scheduler': {
+        'queue': 'realtime_scheduler',
+        'task_routes': (
+            'service_ops.sample_queue_depths',
+            'service_ops.check_queue_alert_health',
+        ),
+        'periodic_tasks': (
+            'sample-queue-depths-60s',
+            'check-queue-alert-health-5m',
+        ),
+    },
     # Corrective live-measured v4: price-board + snapshot la batch PROVIDER-BOUND cham
     # (do live 150-340s/run) — de tren realtime_prefetch chung chiem slot cua shard nhanh
     # (8-17s). Chuyen sang manual_on_demand (worker ranh, LLEN=0 thuong truc).
@@ -115,8 +129,6 @@ QUEUE_DOMAIN_MATRIX = {
             'materialize-session-facts-5m',
             'materialize-symbol-snapshot-30s',
             'materialize-bucket-facts-5m',
-            # C2: native intraday hydrate — today's ticks every 5 minutes
-            'warm-intraday-realtime-5m',
             'bridge-dnse-ws-ticks-5s',
         ),
     },
@@ -128,7 +140,11 @@ QUEUE_DOMAIN_MATRIX = {
             # C2: native intraday tick hydration — S9: catch-up lane, không chia bulk/prefetch
             'data_ingest.tasks.warm_intraday_universe',
         ),
-        'periodic_tasks': (),
+        # B8 r2 R2: periodic warm phai khop route that cua task (realtime_catchup),
+        # truoc day o market_serving_realtime -> SCHEDULER_QUEUE_MAP realtime_prefetch.
+        'periodic_tasks': (
+            'warm-intraday-realtime-5m',
+        ),
     },
     'market_serving_analytics': {
         'queue': 'analytics_heavy',
