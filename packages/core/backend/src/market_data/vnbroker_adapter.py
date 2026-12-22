@@ -260,20 +260,21 @@ def _normalize_intraday_trade_rows(frame: pd.DataFrame, symbol_upper: str) -> li
     return normalized_rows
 
 
-def _publish_intraday_stream(symbol_upper: str, trades: list[dict[str, Any]]) -> None:
+def _publish_intraday_stream(symbol_upper: str, trades: list[dict[str, Any]],
+                             *, source: str = 'rest') -> None:
     if not trades:
         return
 
+    # REST cache-miss path: never label as dnse_ws (bridge would use ws: dedup and duplicate rows).
+    src = str(source or 'rest').strip().lower() or 'rest'
+    if src.startswith('dnse_ws'):
+        logger.warning('_publish_intraday_stream: REST caller passed dnse_ws; coercing to rest')
+        src = 'rest'
     try:
         import redis
 
         redis_client = redis.from_url(getattr(settings, 'REDIS_URL', 'redis://localhost:6379/1'))
         stream_key = f'vninvest:ticks:{symbol_upper}'
-        # live-fix-2: bridge doc source/leader_fence tu XADD; thieu => gan 'rest' + dedup sai.
-        try:
-            fence = int(redis_client.get('dnse:ws:fence') or 0)
-        except Exception:
-            fence = 0
         for trade in trades:
             redis_client.xadd(stream_key, {
                 'symbol': symbol_upper,
@@ -283,8 +284,7 @@ def _publish_intraday_stream(symbol_upper: str, trades: list[dict[str, Any]]) ->
                 'volume': str(trade['volume']),
                 'side': trade['side'],
                 'match_type': trade['match_type'],
-                'source': 'dnse_ws',
-                'leader_fence': str(fence),
+                'source': src,
             }, maxlen=500, approximate=True)
     except Exception as exc:
         logger.warning('Failed to publish intraday stream for %s: %s', symbol_upper, exc)
@@ -1529,7 +1529,8 @@ def fetch_intraday_tape(symbol: str, page_size: int = 50, bypass_cache: bool = F
         'fetched_at': now().isoformat(),
     }
 
-    _publish_intraday_stream(symbol_upper, trade_list)
+    _publish_intraday_stream(symbol_upper, trade_list,
+                             source=f"rest_{str(source or 'native').lower()}")
     
     # Cache for 5 minutes (300 seconds)
     cache.set(cache_key, result, timeout=300)
