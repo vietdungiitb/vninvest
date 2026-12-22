@@ -158,7 +158,7 @@ services:
       # BL-05: Django persistent conns OFF when behind PgBouncer (avoid double-pooling).
       CORE_DB_CONN_MAX_AGE: "0"
       # Slice E (QueueRecovery): kèm enrichment_eod (daily-backfill tách marathon).
-      CELERY_QUEUES: ${CELERY_QUEUES_BACKFILL:-celery,enrichment_offhours,enrichment_eod,manual_on_demand,analytics_heavy}
+      CELERY_QUEUES: ${CELERY_QUEUES_BACKFILL:-celery,enrichment_offhours,enrichment_eod,manual_on_demand,analytics_heavy,backfill_bulk,screener,webhooks_queue}
       CORS_ALLOWED_ORIGINS: ${CORE_CORS_ALLOWED_ORIGINS:?CORE_CORS_ALLOWED_ORIGINS must be set}
       MAIL_CREDENTIAL_FERNET_KEY: ${MAIL_CREDENTIAL_FERNET_KEY:?MAIL_CREDENTIAL_FERNET_KEY must be set}
     command: ["worker"]
@@ -243,7 +243,7 @@ services:
       # BL-05: Django persistent conns OFF when behind PgBouncer (avoid double-pooling).
       CORE_DB_CONN_MAX_AGE: "0"
       # Slice D (QueueRecovery): kèm realtime_scheduler (heartbeat 3s tách queue).
-      CELERY_QUEUES: realtime_prefetch,realtime_scheduler
+      CELERY_QUEUES: realtime_prefetch,realtime_scheduler,realtime_catchup
       CORS_ALLOWED_ORIGINS: ${CORE_CORS_ALLOWED_ORIGINS:?CORE_CORS_ALLOWED_ORIGINS must be set}
       CELERY_CONCURRENCY: "4"
       MAIL_CREDENTIAL_FERNET_KEY: ${MAIL_CREDENTIAL_FERNET_KEY:?MAIL_CREDENTIAL_FERNET_KEY must be set}
