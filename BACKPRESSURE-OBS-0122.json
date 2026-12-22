@@ -6,18 +6,12 @@
     "repo": "D:/Mujoco Projects/wt/backpressure-obs-0122"
   },
   "files": [
-    "packages/core/backend/src/**",
-    "docs/PLAN_BACKPRESSURE_OBS_0122.md",
-    "docs/evidence/backpressure-obs-0122/**",
-    "docs/CLAIMS.md",
-    "docs/CODE_CHANGE_AUDIT_LEDGER.md",
-    "docs/handoffs/**"
+    "docs/evidence/backpressure-obs-0122/**"
   ],
   "denyExemptions": [],
-  "startedAt": "2026-12-22T04:44:23.676Z",
-  "heartbeat": "2026-12-22T04:44:47.710Z",
-  "ttlMinutes": 480,
-  "status": "done",
-  "note": "Tam mo lai de push closeout Entry 779 (da dong som o buoc truoc); se dong ngay sau push",
-  "closedAt": "2026-12-22T04:44:47.708Z"
+  "startedAt": "2026-12-22T08:49:47.097Z",
+  "heartbeat": "2026-12-22T08:49:47.098Z",
+  "ttlMinutes": 120,
+  "status": "in-progress",
+  "note": "Tam mo de commit bo sung evidence FREE_POOL_PROBE3 (probe sau xoay IP lan 2); dong ngay sau push"
 }
