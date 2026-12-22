@@ -1,9 +1,9 @@
 {
   "slice": "DNSE-WS-LIVE-FIX-1221",
   "agent": "dnse-ws-live-fix-1221",
-  "branch": "feat/backpressure-obs-0122",
+  "branch": "feat/dnse-ws-live-fix-1221",
   "worktrees": {
-    "repo": "D:/Mujoco Projects/wt/backpressure-obs-0122"
+    "repo": "D:/Mujoco Projects/wt/dnse-ws-live-fix-1221"
   },
   "files": [
     "packages/core/backend/src/market_data/dnse_ws_stream.py",
@@ -22,10 +22,9 @@
     "docs/handoffs/**"
   ],
   "denyExemptions": [],
-  "startedAt": "2026-12-22T04:43:56.972Z",
-  "heartbeat": "2026-12-22T04:44:13.875Z",
+  "startedAt": "2026-12-22T04:44:57.181Z",
+  "heartbeat": "2026-12-22T04:44:57.183Z",
   "ttlMinutes": 480,
-  "status": "done",
-  "note": "Reopen sau S9 closeout push: tiep tuc deploy live-fix + compose passthrough queue S9; branch feat/dnse-ws-live-fix-1221 da co san",
-  "closedAt": "2026-12-22T04:44:13.874Z"
+  "status": "in-progress",
+  "note": "Reopen lan 2 sau S9 closeout da len dev: tiep tuc compose passthrough + merge/deploy live-fix"
 }
