@@ -15,8 +15,9 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-22T04:44:23.676Z",
-  "heartbeat": "2026-12-22T04:44:23.678Z",
+  "heartbeat": "2026-12-22T04:44:47.710Z",
   "ttlMinutes": 480,
-  "status": "in-progress",
-  "note": "Tam mo lai de push closeout Entry 779 (da dong som o buoc truoc); se dong ngay sau push"
+  "status": "done",
+  "note": "Tam mo lai de push closeout Entry 779 (da dong som o buoc truoc); se dong ngay sau push",
+  "closedAt": "2026-12-22T04:44:47.708Z"
 }
