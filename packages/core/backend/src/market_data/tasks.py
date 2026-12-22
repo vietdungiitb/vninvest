@@ -39,7 +39,7 @@ def bridge_dnse_ws_ticks(self, max_cycles: int = 1):
 
     cfg = load_dnse_ws_config()
     r = _redis_client()
-    total = {'read': 0, 'claimed': 0, 'upserted': 0, 'acked': 0, 'skipped': 0, 'cycles': 0}
+    total = {'read': 0, 'claimed': 0, 'upserted': 0, 'acked': 0, 'skipped': 0, 'dead_letter': 0, 'cycles': 0}
     for _ in range(max(1, int(max_cycles))):
         stats = bridge_consume_once(
             r,
@@ -48,7 +48,7 @@ def bridge_dnse_ws_ticks(self, max_cycles: int = 1):
             claim_idle_ms=int(cfg.get('bridge_claim_idle_ms') or 30000),
         )
         total['cycles'] += 1
-        for k in ('read', 'claimed', 'upserted', 'acked', 'skipped'):
+        for k in ('read', 'claimed', 'upserted', 'acked', 'skipped', 'dead_letter'):
             total[k] += int(stats.get(k) or 0)
         # if nothing pending/new, stop early
         if stats.get('read', 0) == 0 and stats.get('claimed', 0) == 0:

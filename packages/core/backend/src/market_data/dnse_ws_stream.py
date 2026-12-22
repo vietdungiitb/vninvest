@@ -10,6 +10,7 @@ Kiến trúc (plan + B4 consensus):
 """
 from __future__ import annotations
 
+import ast
 import json
 import logging
 import os
@@ -21,6 +22,9 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone as dt_timezone
 from typing import Any, Callable
+from zoneinfo import ZoneInfo
+
+VN_TZ = ZoneInfo('Asia/Ho_Chi_Minh')
 
 from django.conf import settings
 from django.utils import timezone
@@ -388,6 +392,15 @@ class StreamWriter:
             self.dropped += 1
             return False
 
+    def enqueue_depth(self, symbol: str, depth_fields: dict[str, str]) -> bool:
+        item = StreamWriteItem(symbol=symbol, fields={}, is_depth=True, depth_fields=depth_fields)
+        try:
+            self.q.put_nowait(item)
+            return True
+        except queue.Full:
+            self.dropped += 1
+            return False
+
     def _run(self) -> None:
         while not self._stop.is_set() or not self.q.empty():
             try:
@@ -426,13 +439,14 @@ class StreamWriter:
     def _write_one(self, item: StreamWriteItem) -> None:
         symbol = str(item.symbol).strip().upper()
         stream_key = f'vninvest:ticks:{symbol}'
-        if not self._memory_guard_ok(stream_key):
-            self.dropped += 1
-            return
-        # exact MAXLEN per plan
-        self.redis.xadd(stream_key, item.fields, maxlen=self.maxlen)
-        self._known_streams.add(stream_key)
-        self.written += 1
+        if item.fields:
+            if not self._memory_guard_ok(stream_key):
+                self.dropped += 1
+                return
+            # exact MAXLEN per plan
+            self.redis.xadd(stream_key, item.fields, maxlen=self.maxlen)
+            self._known_streams.add(stream_key)
+            self.written += 1
         if item.is_depth and item.depth_fields:
             depth_key = f'vninvest:depth:{symbol}'
             self.redis.hset(depth_key, mapping=item.depth_fields)
@@ -466,6 +480,49 @@ def _parse_iso_ts(value: Any):
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=dt_timezone.utc)
     return dt
+
+
+def _frame_datetime(value: Any) -> datetime | None:
+    """Parse DNSE frame time: Go {Seconds,Nanos}, epoch sec/ms, ISO string, datetime, dict repr."""
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        secs = value.get('Seconds', value.get('seconds'))
+        nanos = value.get('Nanos', value.get('nanos')) or 0
+        if secs is None:
+            return None
+        try:
+            return datetime.fromtimestamp(float(secs) + float(nanos) / 1e9, tz=dt_timezone.utc)
+        except Exception:
+            return None
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=dt_timezone.utc)
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        v = float(value)
+        if v > 1e12:  # epoch ms
+            v = v / 1000.0
+        try:
+            return datetime.fromtimestamp(v, tz=dt_timezone.utc)
+        except Exception:
+            return None
+    s = str(value).strip()
+    if not s:
+        return None
+    if s.startswith('{') and ('Seconds' in s or 'seconds' in s):
+        try:
+            parsed = ast.literal_eval(s)
+            if isinstance(parsed, dict):
+                return _frame_datetime(parsed)
+        except Exception:
+            return None
+    return _parse_iso_ts(s)
+
+
+def _frame_time_fields(value: Any) -> tuple[str, str]:
+    """Return (ISO timestamp ICT, HH:MM:SS ICT). Fallback now(UTC) if unparseable."""
+    dt = _frame_datetime(value) or datetime.now(dt_timezone.utc)
+    local = dt.astimezone(VN_TZ)
+    return local.isoformat(), local.strftime('%H:%M:%S')
 
 
 def _normalize_side(side: Any) -> str:
@@ -580,7 +637,7 @@ def bridge_consume_once(r, *, group: str = BRIDGE_GROUP, consumer: str | None = 
     Trả về thống kê để test/evidence.
     """
     consumer = consumer or f"{BRIDGE_CONSUMER_PREFIX}-{socket.gethostname()}-{os.getpid()}"
-    stats = {'read': 0, 'claimed': 0, 'upserted': 0, 'acked': 0, 'skipped': 0}
+    stats = {'read': 0, 'claimed': 0, 'upserted': 0, 'acked': 0, 'skipped': 0, 'dead_letter': 0}
     if stream_keys is None:
         stream_keys = sorted({k.decode('utf-8') if isinstance(k, (bytes, bytearray)) else str(k)
                               for k in r.scan_iter(match='vninvest:ticks:*', count=200)})
@@ -651,9 +708,15 @@ def bridge_consume_once(r, *, group: str = BRIDGE_GROUP, consumer: str | None = 
         fence_filter = (max_fence_by_symbol or {}).get(symbol)
         rest_seen: dict[tuple, int] = {}
         for entry_id, fields in entries:
-            row = _build_tick_row_from_stream(symbol, entry_id, fields, fence_filter=fence_filter)
+            try:
+                row = _build_tick_row_from_stream(symbol, entry_id, fields, fence_filter=fence_filter)
+            except Exception as exc:
+                stats['dead_letter'] += 1
+                logger.warning('dnse_ws bridge dead-letter entry=%s err=%s', entry_id, type(exc).__name__)
+                ack_ids.append(entry_id)  # ack poison entry so the batch cannot stall
+                continue
             if row is None:
-                stats['skipped'] += 1
+                stats['dead_letter'] += 1
                 ack_ids.append(entry_id)  # ack dropped/invalid to avoid poison
                 continue
             # X8: REST rows need stable per-batch seq to avoid swallowing same-tuple ticks
@@ -797,80 +860,90 @@ class DNSEWSService:
         return ok
 
     def _build_stream_fields(self, symbol: str, payload: dict[str, Any]) -> dict[str, str]:
-        # canonical schema + additive source/leader_fence
-        ts = payload.get('timestamp') or payload.get('time') or payload.get('ts')
-        if isinstance(ts, (int, float)):
-            # epoch ms/sec
-            v = float(ts)
-            if v > 1e12:
-                v = v / 1000.0
-            ts_iso = datetime.fromtimestamp(v, tz=dt_timezone.utc).astimezone().isoformat()
-        elif isinstance(ts, datetime):
-            ts_iso = ts.isoformat()
-        else:
-            ts_iso = str(ts) if ts else datetime.now(dt_timezone.utc).astimezone().isoformat()
-        # display time HH:MM:SS local
+        # canonical schema + additive source/leader_fence (REST writer schema)
+        raw_ts = (
+            payload.get('time') or payload.get('transactTime')
+            or payload.get('multicastReceiveTime') or payload.get('timestamp')
+            or payload.get('ts')
+        )
+        ts_iso, time_str = _frame_time_fields(raw_ts)
+        price = payload.get('matchPrice') or payload.get('price') or payload.get('p') or 0
+        volume = payload.get('matchQtty') or payload.get('volume') or payload.get('qtty') or payload.get('q') or 0
         try:
-            dt = datetime.fromisoformat(ts_iso)
-            time_str = dt.strftime('%H:%M:%S')
+            volume_int = int(float(volume or 0))
         except Exception:
-            time_str = str(payload.get('time') or '')
-        side = str(payload.get('side') or '').lower()
-        fields = {
+            volume_int = 0
+        return {
             'symbol': symbol,
             'timestamp': ts_iso,
             'time': time_str,
-            'price': str(payload.get('price') or payload.get('matchPrice') or payload.get('p') or 0),
-            'volume': str(int(float(payload.get('volume') or payload.get('qtty') or payload.get('matchQtty') or payload.get('q') or 0))),
-            'side': side,
-            'match_type': str(payload.get('match_type') or payload.get('matchType') or payload.get('boardId') or 'NormalMatch'),
+            'price': str(price),
+            'volume': str(volume_int),
+            'side': str(payload.get('side') or '').lower(),
+            # boardId KHONG phai match type - chi dung matchType that neu co
+            'match_type': str(payload.get('matchType') or payload.get('match_type') or ''),
             'source': 'dnse_ws',
             'leader_fence': str(self.leader.fence if self.leader else 0),
         }
-        # top_price passthrough
-        if 'top_price' in payload and isinstance(payload['top_price'], dict):
-            fields['top_price'] = json.dumps(payload['top_price'], ensure_ascii=False)
-        return fields
 
     def _build_depth_fields(self, symbol: str, payload: dict[str, Any]) -> dict[str, str] | None:
-        top = payload.get('top_price') or payload.get('topPrice')
-        if not isinstance(top, dict):
+        bid = payload.get('bid')
+        offer = payload.get('offer')
+        if bid is None and offer is None:
+            top = payload.get('top_price') or payload.get('topPrice')
+            if isinstance(top, dict):
+                bid = top.get('bid')
+                offer = top.get('offer')
+        if bid is None and offer is None:
+            bid = payload.get('bids')
+            offer = payload.get('asks')
+        if bid is None and offer is None:
             return None
-        out = {
+        raw_ts = payload.get('time') or payload.get('multicastReceiveTime') or payload.get('timestamp')
+        dt = _frame_datetime(raw_ts)
+        updated_at = (dt.astimezone(VN_TZ) if dt else datetime.now(dt_timezone.utc)).isoformat()
+        return {
             'symbol': symbol,
             'source': 'dnse_ws',
             'leader_fence': str(self.leader.fence if self.leader else 0),
-            'updated_at': datetime.now(dt_timezone.utc).isoformat(),
+            'updated_at': updated_at,
+            # S7 depth_source.py: _decode (json -> ast.literal_eval) + _map_level(price, qtty)
+            'bid': str(bid if bid is not None else []),
+            'offer': str(offer if offer is not None else []),
         }
-        for k, v in top.items():
-            out[str(k)] = str(v)
-        return out
-
     def _on_message(self, payload: dict[str, Any]) -> None:
-        # watchdog stamp for any frame
+        # data-frame watchdog stamp (control frames are handled inside vnbroker)
         self._last_data_frame_ts = self.now_fn()
         if not isinstance(payload, dict):
             return
-        if payload.get('__frame__') and 'data' not in payload:
-            return
-        # normalize message shapes
         data = payload.get('data') if isinstance(payload.get('data'), dict) else payload
         if not isinstance(data, dict):
             return
-        msg_type = str(payload.get('T') or payload.get('type') or data.get('T') or data.get('type') or '').lower()
-        symbol = str(data.get('symbol') or data.get('s') or payload.get('symbol') or '').upper()
+        msg_type = str(payload.get('T') or data.get('T') or '').lower()
+        symbol = str(data.get('symbol') or data.get('s') or '').upper()
         if not symbol:
             return
-        if 'top' in msg_type or 'depth' in msg_type or 'top_price' in data or 'topPrice' in data:
+        is_quote = (
+            msg_type in {'q', 'quote', 'top_price'}
+            or any(k in data for k in ('bid', 'offer', 'bids', 'asks'))
+            or isinstance(data.get('top_price'), dict)
+            or isinstance(data.get('topPrice'), dict)
+        )
+        if is_quote:
             depth_fields = self._build_depth_fields(symbol, data)
-            tick_fields = self._build_stream_fields(symbol, data)
-            if self.writer:
-                self.writer.enqueue_tick(symbol, tick_fields, depth_fields=depth_fields)
+            if depth_fields and self.writer:
+                self.writer.enqueue_depth(symbol, depth_fields)
+                _metrics_incr(self.redis, 'core:1:metrics:dnse_ws:frames_quote', 1)
+            else:
+                _metrics_incr(self.redis, 'core:1:metrics:dnse_ws:depth_dropped', 1)
             return
-        # default: tick
+        is_trade = any(k in data for k in ('matchPrice', 'matchQtty', 'price', 'volume'))
+        if not is_trade:
+            _metrics_incr(self.redis, 'core:1:metrics:dnse_ws:frames_skipped', 1)
+            return
         if self.writer:
             self.writer.enqueue_tick(symbol, self._build_stream_fields(symbol, data))
-
+            _metrics_incr(self.redis, 'core:1:metrics:dnse_ws:frames_trade', 1)
     def _subscription_batches(self) -> list[dict[str, Any]]:
         """Build subscribe batches matching vnbroker DNSEWebSocketClient.subscribe(channels, symbols, board_id=...)."""
         symbols = [s.upper() for s in (self.cfg.get('hot_symbols') or []) if str(s).strip()]
