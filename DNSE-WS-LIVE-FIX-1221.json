@@ -23,7 +23,7 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-22T04:44:57.181Z",
-  "heartbeat": "2026-12-22T04:51:40.129Z",
+  "heartbeat": "2026-12-22T05:10:49.848Z",
   "ttlMinutes": 480,
   "status": "in-progress",
   "note": "Reopen lan 2 sau S9 closeout da len dev: tiep tuc compose passthrough + merge/deploy live-fix"
