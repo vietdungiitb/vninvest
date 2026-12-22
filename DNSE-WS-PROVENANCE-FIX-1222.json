@@ -1,0 +1,27 @@
+{
+  "slice": "DNSE-WS-PROVENANCE-FIX-1222",
+  "agent": "dnse-ws-provenance-fix-1222",
+  "branch": "feat/dnse-ws-provenance-fix-1222",
+  "worktrees": {
+    "repo": "D:\\Mujoco Projects\\wt\\dnse-ws-provenance-fix-1222"
+  },
+  "files": [
+    "packages/core/backend/src/market_data/vnbroker_adapter.py",
+    "packages/core/backend/src/market_data/dnse_ws_stream.py",
+    "packages/core/backend/src/market_data/tests/**",
+    "packages/core/backend/src/market_data/tick_dedup.py",
+    "packages/core/backend/src/vninvest_core/settings.py",
+    "docker-compose.prod.yml",
+    "docs/PLAN_DNSE_WS_PROVENANCE_FIX_1222.md",
+    "docs/evidence/dnse-ws-provenance-fix-1222/**",
+    "docs/CLAIMS.md",
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md",
+    "docs/handoffs/**"
+  ],
+  "denyExemptions": [],
+  "startedAt": "2026-12-22T09:27:37.812Z",
+  "heartbeat": "2026-12-22T09:27:37.814Z",
+  "ttlMinutes": 480,
+  "status": "in-progress",
+  "note": "Slice1 P0 theo HANDOFF audit 22/12: go nhan gia source=dnse_ws o _publish_intraday_stream (CONTRA-1 CRITICAL), on dinh consumer name dnse_ws_bridge (CONTRA-6), compose passthrough DEPTH_CHART_*/QUEUE_ROUTING_SPLIT_ENABLED (CONTRA-2, coordinator commit); verify live sau deploy"
+}
