@@ -22,8 +22,8 @@
     "docs/handoffs/**"
   ],
   "denyExemptions": [],
-  "startedAt": "2026-12-22T04:42:23.651Z",
-  "heartbeat": "2026-12-22T04:42:23.652Z",
+  "startedAt": "2026-12-22T04:42:41.315Z",
+  "heartbeat": "2026-12-22T04:42:41.316Z",
   "ttlMinutes": 480,
   "status": "in-progress",
   "note": "Reopen sau S9 merged: them docker-compose.prod.yml cho passthrough queue S9 (realtime_catchup/backfill_bulk/screener/webhooks_queue) coordinator B9; overlap S9 da dong claim"
