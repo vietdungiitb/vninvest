@@ -22,8 +22,9 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-21T08:56:34.763Z",
-  "heartbeat": "2026-12-21T08:57:26.043Z",
+  "heartbeat": "2026-12-22T04:41:05.340Z",
   "ttlMinutes": 480,
-  "status": "in-progress",
-  "note": "Amend scope DNSE-WS-LIVE-FIX-1221: them market_data/tests/** de chuyen test live_frames ve tests/ dung quy uoc (file tam o evidence co 3 dong thieu #); overlap voi S9 giu nguyen co chu dich"
+  "status": "done",
+  "note": "Amend scope DNSE-WS-LIVE-FIX-1221: them market_data/tests/** de chuyen test live_frames ve tests/ dung quy uoc (file tam o evidence co 3 dong thieu #); overlap voi S9 giu nguyen co chu dich",
+  "closedAt": "2026-12-22T04:41:05.339Z"
 }
