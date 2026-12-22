@@ -9,10 +9,9 @@
     "docs/evidence/backpressure-obs-0122/**"
   ],
   "denyExemptions": [],
-  "startedAt": "2026-12-22T08:49:47.097Z",
-  "heartbeat": "2026-12-22T08:50:00.019Z",
+  "startedAt": "2026-12-22T08:50:14.958Z",
+  "heartbeat": "2026-12-22T08:50:14.959Z",
   "ttlMinutes": 120,
-  "status": "done",
-  "note": "Tam mo de commit bo sung evidence FREE_POOL_PROBE3 (probe sau xoay IP lan 2); dong ngay sau push",
-  "closedAt": "2026-12-22T08:50:00.018Z"
+  "status": "in-progress",
+  "note": "Tam mo de push cherry-pick evidence probe3 len dev; dong ngay sau"
 }
