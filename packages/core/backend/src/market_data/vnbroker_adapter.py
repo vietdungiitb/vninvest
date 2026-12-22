@@ -269,6 +269,11 @@ def _publish_intraday_stream(symbol_upper: str, trades: list[dict[str, Any]]) ->
 
         redis_client = redis.from_url(getattr(settings, 'REDIS_URL', 'redis://localhost:6379/1'))
         stream_key = f'vninvest:ticks:{symbol_upper}'
+        # live-fix-2: bridge doc source/leader_fence tu XADD; thieu => gan 'rest' + dedup sai.
+        try:
+            fence = int(redis_client.get('dnse:ws:fence') or 0)
+        except Exception:
+            fence = 0
         for trade in trades:
             redis_client.xadd(stream_key, {
                 'symbol': symbol_upper,
@@ -278,6 +283,8 @@ def _publish_intraday_stream(symbol_upper: str, trades: list[dict[str, Any]]) ->
                 'volume': str(trade['volume']),
                 'side': trade['side'],
                 'match_type': trade['match_type'],
+                'source': 'dnse_ws',
+                'leader_fence': str(fence),
             }, maxlen=500, approximate=True)
     except Exception as exc:
         logger.warning('Failed to publish intraday stream for %s: %s', symbol_upper, exc)
