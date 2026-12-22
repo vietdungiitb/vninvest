@@ -30,6 +30,7 @@ from django.conf import settings
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
+_last_skipped_log_ts: float | None = None
 
 # ---- constants / metric keys (SSOT 5.8) ----
 LEADER_KEY = 'dnse:ws:leader'
@@ -636,7 +637,8 @@ def bridge_consume_once(r, *, group: str = BRIDGE_GROUP, consumer: str | None = 
 
     Trả về thống kê để test/evidence.
     """
-    consumer = consumer or f"{BRIDGE_CONSUMER_PREFIX}-{socket.gethostname()}-{os.getpid()}"
+    # Stable per-host name; concurrent bridges share it safely via idempotent dedup_key upserts.
+    consumer = consumer or f"{BRIDGE_CONSUMER_PREFIX}-{socket.gethostname()}"
     stats = {'read': 0, 'claimed': 0, 'upserted': 0, 'acked': 0, 'skipped': 0, 'dead_letter': 0}
     if stream_keys is None:
         stream_keys = sorted({k.decode('utf-8') if isinstance(k, (bytes, bytearray)) else str(k)
@@ -940,6 +942,11 @@ class DNSEWSService:
         is_trade = any(k in data for k in ('matchPrice', 'matchQtty', 'price', 'volume'))
         if not is_trade:
             _metrics_incr(self.redis, 'core:1:metrics:dnse_ws:frames_skipped', 1)
+            global _last_skipped_log_ts
+            now_ts = self.now_fn()
+            if _last_skipped_log_ts is None or (now_ts - _last_skipped_log_ts) >= 60:
+                _last_skipped_log_ts = now_ts
+                logger.info('dnse_ws frames_skipped keys=%s msg_type=%s', sorted(data.keys()), msg_type)
             return
         if self.writer:
             self.writer.enqueue_tick(symbol, self._build_stream_fields(symbol, data))
