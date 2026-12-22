@@ -23,8 +23,9 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-22T04:43:56.972Z",
-  "heartbeat": "2026-12-22T04:43:56.973Z",
+  "heartbeat": "2026-12-22T04:44:13.875Z",
   "ttlMinutes": 480,
-  "status": "in-progress",
-  "note": "Reopen sau S9 closeout push: tiep tuc deploy live-fix + compose passthrough queue S9; branch feat/dnse-ws-live-fix-1221 da co san"
+  "status": "done",
+  "note": "Reopen sau S9 closeout push: tiep tuc deploy live-fix + compose passthrough queue S9; branch feat/dnse-ws-live-fix-1221 da co san",
+  "closedAt": "2026-12-22T04:44:13.874Z"
 }
