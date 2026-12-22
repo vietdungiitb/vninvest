@@ -3,7 +3,7 @@
   "agent": "dnse-ws-live-fix-1221",
   "branch": "feat/dnse-ws-live-fix-1221",
   "worktrees": {
-    "repo": "D:/Mujoco Projects/wt/dnse-ws-live-fix-1221"
+    "repo": "D:\\Mujoco Projects\\wt\\wt\\dnse-ws-live-fix-1221"
   },
   "files": [
     "packages/core/backend/src/market_data/dnse_ws_stream.py",
@@ -14,6 +14,7 @@
     "packages/core/backend/src/vninvest_core/celery.py",
     "packages/core/backend/src/vninvest_core/settings.py",
     "packages/core/backend/src/data_ingest/**",
+    "docker-compose.prod.yml",
     "docs/PLAN_DNSE_WS_LIVE_FIX_1221.md",
     "docs/evidence/dnse-ws-live-fix-1221/**",
     "docs/CLAIMS.md",
@@ -21,10 +22,9 @@
     "docs/handoffs/**"
   ],
   "denyExemptions": [],
-  "startedAt": "2026-12-21T08:56:34.763Z",
-  "heartbeat": "2026-12-22T04:41:05.340Z",
+  "startedAt": "2026-12-22T04:42:23.651Z",
+  "heartbeat": "2026-12-22T04:42:23.652Z",
   "ttlMinutes": 480,
-  "status": "done",
-  "note": "Amend scope DNSE-WS-LIVE-FIX-1221: them market_data/tests/** de chuyen test live_frames ve tests/ dung quy uoc (file tam o evidence co 3 dong thieu #); overlap voi S9 giu nguyen co chu dich",
-  "closedAt": "2026-12-22T04:41:05.339Z"
+  "status": "in-progress",
+  "note": "Reopen sau S9 merged: them docker-compose.prod.yml cho passthrough queue S9 (realtime_catchup/backfill_bulk/screener/webhooks_queue) coordinator B9; overlap S9 da dong claim"
 }
