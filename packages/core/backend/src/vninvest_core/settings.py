@@ -568,25 +568,37 @@ from vninvest_core.queue_policy import SCHEDULER_QUEUE_MAP, TASK_ROUTES
 
 CELERY_TASK_ROUTES = TASK_ROUTES
 
+# S9 BACKPRESSURE-OBS-0122: routing split + backpressure/observability knobs
+QUEUE_ROUTING_SPLIT_ENABLED = os.environ.get('QUEUE_ROUTING_SPLIT_ENABLED', 'true').lower() in {'1', 'true', 'yes', 'on'}
+BULK_QUEUE_MAX_DEPTH = int(os.environ.get('BULK_QUEUE_MAX_DEPTH', '1000'))
+BUDGET_ALERT_REMAINING_PCT = float(os.environ.get('BUDGET_ALERT_REMAINING_PCT', '20'))
+QUEUE_LAG_MIN_SPAN_MIN = float(os.environ.get('QUEUE_LAG_MIN_SPAN_MIN', '5'))
+QUEUE_STALL_WINDOW_MIN = int(os.environ.get('QUEUE_STALL_WINDOW_MIN', '10'))
+QUEUE_SAMPLE_INTERVAL_SECONDS = int(os.environ.get('QUEUE_SAMPLE_INTERVAL_SECONDS', '60'))
+# B8 r2 R3 (plan §6.6/§10): stall chi xet khi depth toi thieu; rollback observability bang env nay.
+QUEUE_STALL_MIN_DEPTH = int(os.environ.get('QUEUE_STALL_MIN_DEPTH', '10'))
+QUEUE_OBS_ENABLED = os.environ.get('QUEUE_OBS_ENABLED', 'true').lower() in {'1', 'true', 'yes', 'on'}
+
+
 CELERY_BEAT_SCHEDULE = {
     # R2.6: probe sức khoẻ deployment định kỳ. AC2 yêu cầu 3 lần thất bại liên
     # tiếp mới tắt ⇒ chu kỳ 5 phút nghĩa là phải hỏng liên tục ~15 phút.
     'probe-ai-deployments-health': {
-        'task': 'advisory.tasks.probe_deployments_health',
+        'task': 'advisory.probe_deployments_health',
         'schedule': 300.0,
         'options': {'queue': SCHEDULER_QUEUE_MAP['probe-ai-deployments-health']},
     },
     # R3.1 AC6: retention AITrace >90 ngày. Task có hàm rồi mà không có beat thì
     # là code chết — dữ liệu sẽ tích lại vô hạn.
     'purge-ai-traces': {
-        'task': 'advisory.tasks.purge_ai_traces',
+        'task': 'advisory.purge_ai_traces',
         'schedule': 86400.0,
         'options': {'queue': SCHEDULER_QUEUE_MAP['purge-ai-traces']},
     },
     # R4.3 AC2: retention `AIAuditLog` — task RIÊNG, không gộp với trace, vì xoá
     # nhầm audit log là mất dấu vết kiểm toán.
     'purge-ai-audit-logs': {
-        'task': 'advisory.tasks.purge_ai_audit_logs',
+        'task': 'advisory.purge_ai_audit_logs',
         'schedule': 86400.0,
         'options': {'queue': SCHEDULER_QUEUE_MAP['purge-ai-traces']},
     },
@@ -735,6 +747,24 @@ CELERY_BEAT_SCHEDULE = {
     'daily-db-backup-2am': {
         'task': 'ops_audit.tasks.daily_db_backup',
         'schedule': crontab(hour=2, minute=0),
+        'options': {'queue': 'celery'},
+    },
+
+    # === S9 BACKPRESSURE-OBS-0122 queue observability ===
+    # B8 r2 N1: o realtime_scheduler (queue_policy queue_observability_scheduler),
+    # khong phai default `celery` backlog lon. expire_seconds < chu ky de task tre
+    # tu huy: sampler 60s -> 55s; health 300s -> 240s.
+    'sample-queue-depths-60s': {
+        'task': 'service_ops.sample_queue_depths',
+        'schedule': 60.0,
+        'options': {'queue': SCHEDULER_QUEUE_MAP.get('sample-queue-depths-60s', 'realtime_scheduler')},
+        'expire_seconds': 55,
+    },
+    'check-queue-alert-health-5m': {
+        'task': 'service_ops.check_queue_alert_health',
+        'schedule': 300.0,
+        'options': {'queue': SCHEDULER_QUEUE_MAP.get('check-queue-alert-health-5m', 'realtime_scheduler')},
+        'expire_seconds': 240,
     },
 
     # === Market-data SSOT queue-tier scheduler ===
@@ -819,7 +849,7 @@ CELERY_BEAT_SCHEDULE = {
     'warm-intraday-realtime-5m': {
         'task': 'data_ingest.tasks.warm_intraday_universe',
         'schedule': float(os.getenv('WARM_INTRADAY_BEAT_INTERVAL_SECONDS', '300') or 300),
-        'options': {'queue': SCHEDULER_QUEUE_MAP.get('warm-intraday-realtime-5m', 'realtime_prefetch')},
+        'options': {'queue': SCHEDULER_QUEUE_MAP.get('warm-intraday-realtime-5m', 'realtime_catchup')},
         'expire_seconds': int(os.getenv('WARM_INTRADAY_EXPIRE_SECONDS', '600') or 600),
     },
 

@@ -402,3 +402,96 @@ def acquire(
 def _reset_local_buckets() -> None:
     with _local_lock:
         _local_buckets.clear()
+
+def _scan_budget_keys(client) -> list[str]:
+    keys: list[str] = []
+    try:
+        # scan for both prefixed and non-prefixed
+        patterns = ['core:1:budget:*', 'budget:*']
+        seen = set()
+        for pat in patterns:
+            for k in client.scan_iter(match=pat, count=200):
+                ks = k.decode('utf-8', errors='replace') if isinstance(k, (bytes, bytearray)) else str(k)
+                if ks.endswith(':day'):
+                    continue
+                if ks in seen:
+                    continue
+                seen.add(ks)
+                keys.append(ks)
+    except Exception:
+        pass
+    return keys
+
+
+def snapshot_buckets() -> list[dict[str, Any]]:
+    'S9: return budget snapshot per bucket (refill-aware, percent units). Never raises.'
+    out: list[dict[str, Any]] = []
+    try:
+        cfg = _load_config()
+    except Exception:
+        cfg = {}
+    try:
+        client = _get_redis_client()
+    except Exception:
+        return out
+    try:
+        keys = _scan_budget_keys(client)
+    except Exception:
+        keys = []
+    now = time.time()
+    for key in keys:
+        try:
+            # key may be like core:1:budget:dnse:trades or budget:dnse:trades
+            name = key
+            for prefix in ('core:1:budget:', 'budget:'):
+                if name.startswith(prefix):
+                    name = name[len(prefix):]
+                    break
+            bucket = name
+            provider = bucket.split(':')[0] if bucket else 'unknown'
+            bcfg = _bucket_config(provider, bucket, cfg if isinstance(cfg, dict) else {})
+            capacity = max(1, int(bcfg.get('burst') or 1))
+            rpm = max(1, int(bcfg.get('rpm') or 1))
+            rate = rpm / 60.0
+            day_quota = int(bcfg.get('quota_per_day') or 0)
+            data = client.hgetall(key) or {}
+            # decode
+            decoded: dict[str, Any] = {}
+            for k, v in data.items():
+                ks = k.decode('utf-8', errors='replace') if isinstance(k, (bytes, bytearray)) else str(k)
+                vs = v.decode('utf-8', errors='replace') if isinstance(v, (bytes, bytearray)) else v
+                decoded[ks] = vs
+            tokens_raw = float(decoded.get('tokens', capacity) or 0.0)
+            last_raw = float(decoded.get('last', now) or now)
+            tokens_now = min(float(capacity), tokens_raw + max(0.0, now - last_raw) * rate)
+            token_remaining_pct = max(0.0, min(100.0, (tokens_now / float(capacity)) * 100.0))
+            day_remaining_pct = None
+            day_used = None
+            if day_quota > 0:
+                day_key = key + ':day'
+                try:
+                    day_val = client.get(day_key)
+                    day_used = int(day_val) if day_val is not None else 0
+                except Exception:
+                    day_used = 0
+                day_remaining_pct = max(0.0, min(100.0, ((day_quota - day_used) / float(day_quota)) * 100.0))
+                remaining_pct = min(token_remaining_pct, day_remaining_pct)
+            else:
+                remaining_pct = token_remaining_pct
+            out.append({
+                'bucket': bucket,
+                'provider': provider,
+                'capacity': capacity,
+                'rpm': rpm,
+                'quota_per_day': day_quota,
+                'tokens_raw': tokens_raw,
+                'tokens_now': round(tokens_now, 6),
+                'day_used': day_used,
+                'token_remaining_pct': round(token_remaining_pct, 6),
+                'day_remaining_pct': round(day_remaining_pct, 6) if day_remaining_pct is not None else None,
+                'remaining_pct': round(remaining_pct, 6),
+            })
+        except Exception:
+            continue
+    out.sort(key=lambda x: (str(x.get('provider')), str(x.get('bucket'))))
+    return out

@@ -1,4 +1,4 @@
-﻿"""DNSE WebSocket realtime stream (S3 DNSE-WS-REALTIME-0121).
+"""DNSE WebSocket realtime stream (S3 DNSE-WS-REALTIME-0121).
 
 Kiến trúc (plan + B4 consensus):
 - Single-leader Celery task (queue realtime_stream) giữ 1 WS connection.
@@ -104,6 +104,15 @@ def _coerce_list(val: Any, default: list[str]) -> list[str]:
         items = [str(x).strip().upper() for x in val if str(x).strip()]
         return items or list(default)
     return list(default)
+
+
+def build_ws_service(cfg: dict[str, Any] | None = None, redis=None) -> 'DNSEWSService':
+    """Factory dùng chung cho WS pump và gap-catchup task (S9)."""
+    if cfg is None:
+        cfg = load_dnse_ws_config()
+    if redis is None:
+        redis = _redis_client()
+    return DNSEWSService(cfg=cfg, redis=redis)
 
 
 def load_dnse_ws_config() -> dict[str, Any]:
@@ -1200,9 +1209,10 @@ class DNSEWSService:
                     self._last_gap_at = self.now_fn()
                     self._log('DNSE_WS_GAP_DETECTED reason=%s disconnected_for=%.1fs frame_gap=%.1fs', reason, disconnected_for, frame_gap)
                     try:
-                        self._run_gap_catchup(disconnected_for=frame_gap)
+                        self._enqueue_gap_catchup(frame_gap=frame_gap, gap_threshold=gap_threshold)
                     except Exception as exc:
-                        logger.warning('dnse_ws gap catchup failed: %s', exc)
+                        logger.warning('dnse_ws gap catchup enqueue failed: %s', exc)
+                        _metrics_incr(self.redis, 'core:1:metrics:dnse_ws:gap_catchup:enqueue_failed', 1)
 
                 # reconnect backoff with jitter
                 self._reconnects += 1
@@ -1231,6 +1241,45 @@ class DNSEWSService:
                 pass
 
 
+
+    def _enqueue_gap_catchup(self, *, frame_gap: float, gap_threshold: float) -> dict[str, Any]:
+        """S9: enqueue gap catch-up task (dedupe at enqueue). Never block pump."""
+        from vninvest_core.celery import app as celery_app
+        from vninvest_core.queue_policy import resolve_queue
+
+        symbols = list(self._symbols or self.cfg.get('hot_symbols') or [])
+        max_symbols = max(1, int(self.cfg.get('gap_catchup_max_symbols') or 20))
+        symbols = symbols[:max_symbols]
+        trade_date = datetime.now().strftime('%Y-%m-%d')
+        base_ts = float(self._last_data_frame_ts or self.now_fn())
+        gap_window_start = int(base_ts // max(float(gap_threshold or 60), 1.0) * max(float(gap_threshold or 60), 1.0))
+        enqueued = 0
+        deduped = 0
+        for symbol in symbols:
+            dedupe_key = f'dnse:ws:gap:enqueued:{symbol}:{trade_date}:{gap_window_start}'
+            try:
+                if self.redis is not None:
+                    ok = self.redis.set(dedupe_key, '1', nx=True, ex=120)
+                    if not ok:
+                        _metrics_incr(self.redis, 'core:1:metrics:dnse_ws:gap_catchup:deduped', 1)
+                        deduped += 1
+                        continue
+            except Exception:
+                # fail-open: still try to enqueue (single-flight in task is the safety net)
+                pass
+            try:
+                queue = resolve_queue('market_data.tasks.dnse_ws_gap_catchup', default='realtime_catchup')
+                celery_app.send_task(
+                    'market_data.tasks.dnse_ws_gap_catchup',
+                    kwargs={'symbols': [symbol], 'gap_seconds': float(frame_gap), 'trade_date': trade_date},
+                    queue=queue,
+                )
+                _metrics_incr(self.redis, 'core:1:metrics:dnse_ws:gap_catchup:enqueued', 1)
+                enqueued += 1
+            except Exception as exc:
+                logger.warning('dnse_ws gap catchup enqueue failed symbol=%s err=%s', symbol, exc)
+                _metrics_incr(self.redis, 'core:1:metrics:dnse_ws:gap_catchup:enqueue_failed', 1)
+        return {'enqueued': enqueued, 'deduped': deduped, 'symbols': symbols, 'gap_window_start': gap_window_start}
     def _run_gap_catchup(self, *, disconnected_for: float) -> dict[str, Any]:
         """Gap catch-up (AC6). Budget/circuit/routing guarded."""
         from market_data.provider_budget import ProviderBudgetExhausted

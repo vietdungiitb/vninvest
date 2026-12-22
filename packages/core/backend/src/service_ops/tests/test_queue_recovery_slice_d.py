@@ -31,10 +31,13 @@ class SchedulerQueueSplitTest(TestCase):
         # Corrective v4: batch provider-bound chậm (snapshot, price-board) rời fast lane.
         # Meta-audit fix: enrichment_eod thay manual_on_demand (manual depth > 20 kích
         # backpressure guard, skip tier recovery_backlog vĩnh viễn + fail test_soc_tasks live).
-        # Session-facts (nhanh) + warm chunk (bounded) ở lại fast lane.
+        # Session-facts (nhanh) ở lại fast lane.
+        # B8 r2 R2: warm chunk theo route thật của task -> realtime_catchup
+        # (trước đây periodic vẫn realtime_prefetch, lệch TASK_ROUTES).
+        self.assertEqual(
+            SCHEDULER_QUEUE_MAP.get('warm-intraday-realtime-5m'), 'realtime_catchup')
         for job_key in (
             'materialize-session-facts-5m',
-            'warm-intraday-realtime-5m',
         ):
             self.assertEqual(SCHEDULER_QUEUE_MAP.get(job_key), 'realtime_prefetch', job_key)
         for job_key in (

@@ -2,8 +2,6 @@ import logging
 
 from django.utils import timezone
 
-from data_ingest.tasks import backfill_daily_prices
-
 logger = logging.getLogger(__name__)
 
 
@@ -53,7 +51,10 @@ class BackfillService:
 
     @staticmethod
     def trigger_backfill(mode: str, symbols: list = None, days: int = 30) -> dict:
-        task_result = backfill_daily_prices.apply_async(
+        from service_ops.backpressure import guarded_enqueue
+
+        dispatch = guarded_enqueue(
+            'data_ingest.tasks.backfill_daily_prices',
             kwargs={
                 'symbols': symbols,
                 'days': days,
@@ -61,9 +62,21 @@ class BackfillService:
                 'trigger': 'operator_run_now',
             },
         )
+        if not dispatch.get('enqueued'):
+            return {
+                'status': 'deferred',
+                'deferred': True,
+                'task_id': None,
+                'queue': dispatch.get('queue'),
+                'depth': dispatch.get('depth'),
+                'mode': mode,
+                'symbols': symbols,
+                'days': days,
+                'queued_at': timezone.now().isoformat(),
+            }
         return {
             'status': 'queued',
-            'task_id': task_result.id,
+            'task_id': dispatch.get('task_id'),
             'mode': mode,
             'symbols': symbols,
             'days': days,

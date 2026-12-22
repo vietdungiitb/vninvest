@@ -84,11 +84,12 @@ def _credential_expiry(is_verified: bool, last_verified_at) -> tuple[bool, str]:
     return False, ''
 
 
-def _broker_queue_depths() -> dict[str, int]:
+def _broker_queue_depths() -> dict[str, int | None]:
     """Depth queue 'celery' (fail-open → 0). Deferred import tranh circular."""
     try:
         from ..tasks import _get_redis_queue_depth
-        return {BROKER_SHARED_QUEUE: int(_get_redis_queue_depth(BROKER_SHARED_QUEUE) or 0)}
+        depth = _get_redis_queue_depth(BROKER_SHARED_QUEUE)
+        return {BROKER_SHARED_QUEUE: depth}
     except Exception:
         logger.debug('broker health: queue depth unavailable, fail-open 0')
         return {BROKER_SHARED_QUEUE: 0}

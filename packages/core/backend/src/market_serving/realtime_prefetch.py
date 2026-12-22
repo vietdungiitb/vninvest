@@ -335,7 +335,6 @@ def _snapshot_is_stale(refresh_seconds: int) -> bool:
 @shared_task(
     bind=True,
     name='market_serving.realtime_prefetch.schedule_realtime_prefetch_shards',
-    queue=REALTIME_PREFETCH_QUEUE,
     soft_time_limit=_read_int_env('REALTIME_SCHEDULER_SOFT_LIMIT', DEFAULT_SCHEDULER_SOFT_TIME_LIMIT),
     time_limit=_read_int_env('REALTIME_SCHEDULER_HARD_LIMIT', DEFAULT_SCHEDULER_HARD_TIME_LIMIT),
 )
@@ -440,7 +439,6 @@ def schedule_realtime_prefetch_shards(self) -> dict:
                 # Enqueue prefetch task
                 prefetch_realtime_ticker_shard.apply_async(
                     kwargs={'tier': tier, 'shard_id': int(shard_id)},
-                    queue=REALTIME_PREFETCH_QUEUE,
                 )
                 cache.set(last_key, now_epoch, timeout=max(interval_seconds * 5, 30))
                 enqueued.append({'tier': tier, 'shard_id': int(shard_id), 'symbols': len(shard_symbols)})
@@ -485,7 +483,6 @@ def schedule_realtime_prefetch_shards(self) -> dict:
                 ]
                 warm_intraday_universe.apply_async(
                     kwargs={'plan_items': _plan},
-                    queue=REALTIME_PREFETCH_QUEUE,
                 )
                 cache.set(_hydrate_key, now_epoch, timeout=max(_hinterval * 5, 120))
                 hydrate_enqueued.append({'tier': _htier, 'symbols': len(_tier_symbols)})
@@ -519,7 +516,6 @@ def schedule_realtime_prefetch_shards(self) -> dict:
 @shared_task(
     bind=True,
     name='market_serving.realtime_prefetch.prefetch_realtime_ticker_shard',
-    queue=REALTIME_PREFETCH_QUEUE,
 )
 def prefetch_realtime_ticker_shard(self, tier: str, shard_id: int) -> dict:
     """
