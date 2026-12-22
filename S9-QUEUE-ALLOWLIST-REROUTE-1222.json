@@ -19,7 +19,7 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-22T12:12:44.036Z",
-  "heartbeat": "2026-12-22T12:12:44.037Z",
+  "heartbeat": "2026-12-22T12:15:10.301Z",
   "ttlMinutes": 480,
   "status": "in-progress",
   "note": "Slice3 theo HANDOFF audit 22/12 DEC-01: chuyen 25 task khoi allowlist default-celery sang backfill_bulk(3)/enrichment_eod(1)/enrichment_offhours(11)/manual_on_demand(6)/analytics_heavy(4), giu 24 task nhe; cap nhat QUEUE_DOMAIN_MATRIX + periodic_tasks + beat options; allowlist con 24 OWNER_APPROVED"
