@@ -14,7 +14,6 @@
     "packages/core/backend/src/vninvest_core/celery.py",
     "packages/core/backend/src/vninvest_core/settings.py",
     "packages/core/backend/src/data_ingest/**",
-    "docker-compose.prod.yml",
     "docs/PLAN_DNSE_WS_LIVE_FIX_1221.md",
     "docs/evidence/dnse-ws-live-fix-1221/**",
     "docs/CLAIMS.md",
@@ -22,10 +21,9 @@
     "docs/handoffs/**"
   ],
   "denyExemptions": [],
-  "startedAt": "2026-12-22T04:44:57.181Z",
-  "heartbeat": "2026-12-22T08:54:46.356Z",
-  "ttlMinutes": 480,
-  "status": "done",
-  "note": "Reopen lan 2 sau S9 closeout da len dev: tiep tuc compose passthrough + merge/deploy live-fix",
-  "closedAt": "2026-12-22T08:54:46.355Z"
+  "startedAt": "2026-12-22T08:55:01.826Z",
+  "heartbeat": "2026-12-22T08:55:01.827Z",
+  "ttlMinutes": 120,
+  "status": "in-progress",
+  "note": "Tam mo de merge origin/dev va push closeout Entry 780; dong ngay sau"
 }
