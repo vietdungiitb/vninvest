@@ -3,7 +3,7 @@
   "agent": "dnse-ws-provenance-fix-1222",
   "branch": "feat/dnse-ws-provenance-fix-1222",
   "worktrees": {
-    "repo": "D:\\Mujoco Projects\\wt\\dnse-ws-provenance-fix-1222"
+    "repo": "D:/Mujoco Projects/wt/dnse-ws-provenance-fix-1222"
   },
   "files": [
     "packages/core/backend/src/market_data/vnbroker_adapter.py",
@@ -11,7 +11,6 @@
     "packages/core/backend/src/market_data/tests/**",
     "packages/core/backend/src/market_data/tick_dedup.py",
     "packages/core/backend/src/vninvest_core/settings.py",
-    "docker-compose.prod.yml",
     "docs/PLAN_DNSE_WS_PROVENANCE_FIX_1222.md",
     "docs/evidence/dnse-ws-provenance-fix-1222/**",
     "docs/CLAIMS.md",
@@ -19,10 +18,9 @@
     "docs/handoffs/**"
   ],
   "denyExemptions": [],
-  "startedAt": "2026-12-22T09:27:37.812Z",
-  "heartbeat": "2026-12-22T12:09:42.781Z",
-  "ttlMinutes": 480,
-  "status": "done",
-  "note": "Slice1 P0 theo HANDOFF audit 22/12: go nhan gia source=dnse_ws o _publish_intraday_stream (CONTRA-1 CRITICAL), on dinh consumer name dnse_ws_bridge (CONTRA-6), compose passthrough DEPTH_CHART_*/QUEUE_ROUTING_SPLIT_ENABLED (CONTRA-2, coordinator commit); verify live sau deploy",
-  "closedAt": "2026-12-22T12:09:42.780Z"
+  "startedAt": "2026-12-22T12:09:59.745Z",
+  "heartbeat": "2026-12-22T12:09:59.747Z",
+  "ttlMinutes": 120,
+  "status": "in-progress",
+  "note": "Tam mo de gop origin/dev va push closeout Entry 781; dong ngay sau"
 }
