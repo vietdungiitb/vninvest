@@ -22,8 +22,9 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-22T08:55:01.826Z",
-  "heartbeat": "2026-12-22T08:55:01.827Z",
+  "heartbeat": "2026-12-22T08:55:23.854Z",
   "ttlMinutes": 120,
-  "status": "in-progress",
-  "note": "Tam mo de merge origin/dev va push closeout Entry 780; dong ngay sau"
+  "status": "done",
+  "note": "Tam mo de merge origin/dev va push closeout Entry 780; dong ngay sau",
+  "closedAt": "2026-12-22T08:55:23.853Z"
 }
