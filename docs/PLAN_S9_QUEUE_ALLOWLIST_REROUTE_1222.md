@@ -2,7 +2,7 @@
 
 > **Slice ID:** `S9-QUEUE-ALLOWLIST-REROUTE-1222` · **Branch:** `feat/s9-queue-allowlist-reroute-1222` (từ `origin/dev` `89bd632cf`) · **Claim:** `S9-QUEUE-ALLOWLIST-REROUTE-1222`
 > **Repo:** `vninvest` · **Worktree:** `D:\Mujoco Projects\wt\s9-queue-allowlist-reroute-1222` · **HEAD claim:** `2b6096f40`
-> **Nguồn đặc tả:** `docs/handoffs/HANDOFF_DNSE_MASTER_PLAN_AUDIT_DECISIONS_AND_EXECUTION_2026-12-22.md` §3.1/§3.2 (:67-128), DEC-01 (:53), Slice 3 (:212-229)
+> **Nguồn đặc tả (O8 - file KHÔNG có trong worktree này):** `D:\Mujoco Projects\vninvest\docs\handoffs\HANDOFF_DNSE_MASTER_PLAN_AUDIT_DECISIONS_AND_EXECUTION_2026-12-22.md` (checkout chính) §3.1/§3.2 (:67-128), DEC-01 (:53), Slice 3 (:212-229). Đọc từ checkout chính; không copy vào repo để tránh trùng nguồn.
 > **Ngày lập:** 2026-12-22
 > **Mục tiêu:** thực thi DEC-01 - allowlist `celery` từ 49 còn đúng 24 task; chuyển 25 task nặng/bulk/I-O/materialization/backup sang 5 queue chuyên biệt đã có consumer từ S9 passthrough.
 
@@ -15,13 +15,14 @@
 ## 1. Identity (bắt buộc)
 
 ```
+coordinator: opencode-go/muse-ember-1.1-free
 planner: opencode-go/subq-savant-1.4-free#max
-worker/coder: opencode/hy4-flash-free#high
+worker/coder: opencode/muse-ember-1.1-free#max
 auditor 1: opencode/subq-savant-1.4-free#max
-auditor 2: opencode/deepseek-v4.1-flash-free#max
+auditor 2: opencode-go/beam-contributor#max
 ```
 
-`iceman` là model dự trữ. Auditor 2 = deepseek thay beam (beam đã bị loại pool hôm nay). Độc lập auditor theo model+provider slot (Owner 2026-12-16): auditor 1 `opencode/subq` khác planner `opencode-go/subq`; auditor 2 `opencode/deepseek` khác family; hai auditor khác nhau và khác worker `opencode/hy4`. Coordinator re-check identity từ system-reported trước dispatch.
+`iceman` là model dự trữ. Độc lập auditor theo model+provider slot (Owner 2026-12-16): auditor 1 `opencode/subq` khác planner `opencode-go/subq`; auditor 2 `opencode-go/beam` khác family; hai auditor khác nhau và khác worker `opencode/muse-ember`. Coordinator re-check identity từ system-reported trước dispatch.
 
 ## 2. Lessons áp dụng (đúng file thật)
 
@@ -49,7 +50,7 @@ auditor 2: opencode/deepseek-v4.1-flash-free#max
 **Non-goals:**
 
 - Không đổi logic nghiệp vụ task; không đổi payload/signature.
-- Không sửa `docker-compose*.yml`: 5 queue đích đã có consumer từ S9 passthrough (audit :65).
+- Không sửa `docker-compose*.yml`. Consumer theo file compose (đo thật): `docker-compose.prod.yml:165` có đủ 5 queue đích; **`docker-compose.ghcr.yml:129` và `packages/core/docker-compose.core.yml:67` THIẾU `backfill_bulk`**. Vì vậy KHÔNG được suy consumer từ compose: B9 verify `CELERY_QUEUES` thật trong container + `LLEN` sau deploy (AC6); nếu thiếu `backfill_bulk`, coordinator thêm passthrough trước khi 3 task chạy.
 - Không thêm task mới vào allowlist; không tự tạo task observability ngoài 2 task S9 hiện có (`sample_queue_depths`, `check_queue_alert_health` - đã có route `realtime_scheduler`).
 - Không flip `QUEUE_ROUTING_SPLIT_ENABLED` mặc định; chỉ dùng làm rollback.
 
@@ -101,10 +102,22 @@ auditor 2: opencode/deepseek-v4.1-flash-free#max
 - **Domain mới `analytics_heavy_lane`** (`'queue': 'analytics_heavy'`) += 4 task (#22-#25); `periodic_tasks` += beat entry cho #22,#24,#25; **di chuyển** periodic `detect_and_store_global_whale_alerts`/`detect_order_flow` từ `market_serving_analytics` sang `analytics_heavy_lane` (cùng queue, tránh trùng name). Ghi nhận: `market_serving_analytics` đã dùng queue `analytics_heavy` (`:150`) - hai domain cùng queue là hợp lệ nhưng test no-duplicate periodic khóa.
 - `LEGACY_ROUTE_OVERRIDES` += 25 entry `task -> queue cu` (snapshot TRƯỚC thay đổi: mặc định `celery`; worker chạy script snapshot và commit vào evidence trước khi sửa).
 - **Mới `LEGACY_SCHEDULER_QUEUE_OVERRIDES: dict[str, str]`** cho các beat entry bị đổi queue; `build_scheduler_queue_map()` khi `QUEUE_ROUTING_SPLIT_ENABLED=false` áp dict này để rollback cả beat (cơ chế flag hiện tại chỉ áp TASK_ROUTES, xem `queue_policy.py:307-325`).
+- **Quy ước khóa (O3 - chốt theo code thật):** `SCHEDULER_QUEUE_MAP` key = đúng chuỗi `settings.py` truyền vào `.get(...)`; `build_scheduler_queue_map()` dùng nguyên chuỗi trong `periodic_tasks` làm key. Đo thật: đa số entry dùng **beat key** (`rebase-cafef-nightly-1900` :884, `ingest-daily-prices-1705` :954, `detect-market-anomaly-alerts-5m` :963, `broker-sync-positions-30m` :1025), nhưng `detect-whale-alerts-5m` (:972) và `detect-order-flow-5m` (:980) dùng **task name**, còn `daily-db-backup-2am` (:752) dùng literal `'celery'` (không qua map). `LEGACY_SCHEDULER_QUEUE_OVERRIDES` PHẢI dùng đúng khóa của entry đó. Không chuẩn hoá key hiện hữu trong slice (tránh đổi hành vi); follow-up chuẩn hoá về beat key.
+- **Bảng triple 5 entry đổi queue** (beat key ↔ map key ↔ legacy key ↔ queue cũ → đích):
+
+  | Beat key | Map key hiện tại | Legacy key | Queue cũ hiệu dụng | Queue đích |
+  |---|---|---|---|---|
+  | `rebase-cafef-nightly-1900` | `rebase-cafef-nightly-1900` | cùng | `enrichment_offhours` | `backfill_bulk` |
+  | `ingest-daily-prices-1705` | `ingest-daily-prices-1705` | cùng | `enrichment_offhours` | `enrichment_eod` |
+  | `daily-db-backup-2am` | literal `celery` (thêm map) | `daily-db-backup-2am` | `celery` | `enrichment_offhours` |
+  | `broker-sync-positions-30m` | `broker-sync-positions-30m` | cùng | `manual_on_demand` | `enrichment_offhours` |
+  | `detect-market-anomaly-alerts-5m` | `detect-market-anomaly-alerts-5m` | cùng | `manual_on_demand` | `analytics_heavy` |
+
+  6 entry không đổi queue (audit-price-integrity-2100, reconcile-cafef-drift-2000, sync-corporate-actions-nightly, reconcile-market-data-invariants-1515, detect-whale-alerts-5m, detect-order-flow-5m) KHÔNG đưa vào legacy overrides.
 
 ### 5.2 `vninvest_core/settings.py`
 
-- Mọi entry của 11 task IN_BEAT: `'options': {'queue': SCHEDULER_QUEUE_MAP.get('<beat-key>', '<queue_đích>')}` - không hardcode `'celery'`.
+- Mọi entry của 11 task IN_BEAT: `'options': {'queue': SCHEDULER_QUEUE_MAP.get('<map-key-theo-bang-triple-5.1>', '<queue_đích>')}` - không hardcode `'celery'`.
 
 ### 5.3 `vninvest_core/queue_allowlist.py`
 
@@ -118,6 +131,7 @@ auditor 2: opencode/deepseek-v4.1-flash-free#max
 
 - Giữ `0 UNCLASSIFIED` (test inventory S9).
 - `assert len(DEFAULT_QUEUE_ALLOWLIST) == 24`.
+- Giữ `test_no_duplicate_route_classification` (đã có từ S9): không route/periodic name trùng trong `QUEUE_DOMAIN_MATRIX`.
 - Với từng 25 task: `celery_app.amqp.router.route({}, task_name)['queue'] == queue đích`.
 - Với từng 11 beat IN_BEAT: `SCHEDULER_QUEUE_MAP[beat_key] == queue đích` và `settings.CELERY_BEAT_SCHEDULE[beat_key]['options']['queue'] == queue đích`.
 - Rollback: `QUEUE_ROUTING_SPLIT_ENABLED=false` => 25 task resolve queue snapshot cũ; beat map trả snapshot cũ.
@@ -126,6 +140,7 @@ auditor 2: opencode/deepseek-v4.1-flash-free#max
 ## 6. Rollback
 
 `QUEUE_ROUTING_SPLIT_ENABLED=false` (đã có, `queue_policy.py:287-297,307-316`; settings `:572`): `build_task_routes()` áp `LEGACY_ROUTE_OVERRIDES`; `build_scheduler_queue_map()` (sửa trong slice) áp `LEGACY_SCHEDULER_QUEUE_OVERRIDES`. Không cần revert code; allowlist đã xoá 25 task nhưng route legacy vẫn đưa về queue cũ.
+Thứ tự rollback (O5): (1) đặt `QUEUE_ROUTING_SPLIT_ENABLED=false` + recreate worker/beat; (2) reconcile DB `PeriodicTask.queue` bằng `python /app/src/manage.py repair_beat_schedule` hoặc chờ `reconcile-beat-schedule-5m` (~300s, `settings.py:810-815`) vì `beat_reconcile.py:209-223` ghi `options.queue` từ settings xuống DB; (3) verify queue beat entry trong DB: `docker exec vninvest-core-api python /app/src/manage.py shell -c "from django_celery_beat.models import PeriodicTask; [print(p.name, p.queue) for p in PeriodicTask.objects.filter(name__in=['rebase-cafef-nightly-1900','ingest-daily-prices-1705','daily-db-backup-2am','broker-sync-positions-30m','detect-market-anomaly-alerts-5m'])]"`. Beat dùng `DatabaseScheduler` (`entrypoint.sh:76`) nên rollback KHÔNG tức thời cho tới bước (2).
 ---
 
 ## 7. AC bắt buộc
@@ -135,7 +150,7 @@ auditor 2: opencode/deepseek-v4.1-flash-free#max
   Pass: `len(DEFAULT_QUEUE_ALLOWLIST)==24`; inventory test `0 UNCLASSIFIED`; evidence JSON `total=24, status=OWNER_APPROVED`.
 - **AC2 Từng nhóm 25 task resolve đúng queue đích qua router thật:**
   Trong cùng test: `celery_app.amqp.router.route({}, '<task>')['queue']` == queue đích cho cả 25 (5 nhóm: 3/1/11/6/4).
-  Pass: 25/25 đúng; control case task giả không route => default `celery`.
+  Pass: 25/25 đúng; control case: `celery_app.amqp.router.route({}, 'x.y.not.a.task').get('queue') is None` (router KHÔNG áp default; producer mới áp `task_default_queue='celery'`) VÀ test inventory với task giả gieo vào nguồn AST trả `UNCLASSIFIED` (ĐỎ) - không assert `== 'celery'`.
 - **AC3 Beat IN_BEAT options.queue khớp route:**
   Với **11** task IN_BEAT thật: `settings.CELERY_BEAT_SCHEDULE[beat_key]['options']['queue'] == SCHEDULER_QUEUE_MAP[beat_key] == queue đích`.
   Ghi chú lệch audit: #10 `market_serving.reconcile_market_data_invariants` audit đánh IN_BEAT nhưng code không có beat entry (chỉ `_daily` ở `settings.py:708-712`); AC3 không yêu cầu entry cho #10.
@@ -162,6 +177,18 @@ auditor 2: opencode/deepseek-v4.1-flash-free#max
 - **Planted-bug dự kiến (check phải ĐỎ):** (i) xoá 1 task khỏi allowlist mà không thêm route => AC1 đỏ; (ii) đổi queue đích sai 1 task => AC2 đỏ; (iii) bỏ 1 periodic name khỏi domain => AC3 đỏ.
 - **Verify-ledger:** `docs/evidence/s9-queue-allowlist-reroute-1222/gates.md` - row `holds` chỉ sau RED evidence.
 - **Refusal semantics:** task không route/không allowlist => UNCLASSIFIED (test đỏ), không im lặng về `celery`.
+- **Bảng disposition ask/AC (seed cho B9 - O1; chốt ở B9):**
+
+  | Ask/AC | Disposition dự kiến | Bằng chứng sẽ nộp ở B9 (lệnh + số + acceptance) |
+  |---|---|---|
+  | AC1 allowlist 24, 0 UNCLASSIFIED | fixed-in-slice | `manage.py test vninvest_core.tests.test_queue_classification`; `len(DEFAULT_QUEUE_ALLOWLIST)=24`; JSON `total=24, status=OWNER_APPROVED` |
+  | AC2 25 task resolve queue đích | fixed-in-slice (unit) | router test 25/25; control case `x.y.not.a.task` => `queue is None` + inventory gieo mẫu => UNCLASSIFIED |
+  | AC3 11 beat IN_BEAT options.queue | fixed-in-slice | `SCHEDULER_QUEUE_MAP[beat_key]` và `settings.CELERY_BEAT_SCHEDULE[beat_key].options.queue` == queue đích cho 11 entry |
+  | AC4 rollback flag | fixed-in-slice (unit) | flag false => 25 task + 5 beat entry về snapshot cũ; flag true => queue đích |
+  | AC5 regression | measured-with-evidence (B6) | exit code từng module; baseline count đo trước sửa tại `89bd632cf` |
+  | AC6 consumer/post-deploy | deferred-B9 | `docker exec <worker> env | grep CELERY_QUEUES` đủ 5 queue; `LLEN` 5 queue sau 1 chu kỳ beat; `celery` chỉ còn task nhẹ |
+  | Owner xác nhận 11 vs 12 IN_BEAT | deferred-Owner | B3-subq-oc §2; Owner chốt cách đếm (code: 11) |
+  | `backfill_bulk` consumer ở ghcr/core compose | deferred-B9 | `docker-compose.ghcr.yml:129`, `packages/core/docker-compose.core.yml:67`; nếu thiếu: coordinator passthrough trước khi chuyển 3 task |
 
 ## 10. Rủi ro & giảm thiểu
 
