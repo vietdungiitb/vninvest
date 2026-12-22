@@ -149,4 +149,6 @@ class BackfillRunNowView(SOCBaseView):
         except Exception as exc:
             return self.error_response(request, 'enqueue_failed', str(exc), http_status=500)
 
+        if isinstance(result, dict) and result.get('deferred'):
+            return envelope(result, status=429)
         return envelope(result, status=202)

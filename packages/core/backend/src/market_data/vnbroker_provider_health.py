@@ -1861,3 +1861,72 @@ def probe_provider(provider: str, symbol: str = 'VNM') -> dict[str, Any]:
         'latency_ms': latency_ms,
         'error': '',
     }
+
+
+def snapshot_circuits() -> list[dict]:
+    'S9: best-effort circuit snapshot for SOC observability.'
+    out: list[dict] = []
+    # try Redis v2 keys
+    try:
+        client = _get_redis_client()
+        if client is not None:
+            keys = []
+            for pat in ('core:1:circuit:*', 'circuit:*'):
+                try:
+                    for k in client.scan_iter(match=pat, count=200):
+                        ks = k.decode('utf-8', errors='replace') if isinstance(k, (bytes, bytearray)) else str(k)
+                        if ':probe:' in ks:
+                            continue
+                        keys.append(ks)
+                except Exception:
+                    continue
+            seen = set()
+            for key in keys:
+                if key in seen:
+                    continue
+                seen.add(key)
+                try:
+                    data = client.hgetall(key) or {}
+                    decoded = {}
+                    for k, v in data.items():
+                        ks = k.decode('utf-8', errors='replace') if isinstance(k, (bytes, bytearray)) else str(k)
+                        vs = v.decode('utf-8', errors='replace') if isinstance(v, (bytes, bytearray)) else v
+                        decoded[ks] = vs
+                    # parse provider/domain from key
+                    name = key
+                    for prefix in ('core:1:circuit:', 'circuit:'):
+                        if name.startswith(prefix):
+                            name = name[len(prefix):]
+                            break
+                    parts = name.split(':', 1)
+                    provider = parts[0] if parts else name
+                    domain = parts[1] if len(parts) > 1 else 'default'
+                    decoded.setdefault('provider', provider)
+                    decoded.setdefault('domain', domain)
+                    decoded['source'] = 'redis'
+                    out.append(decoded)
+                except Exception:
+                    continue
+            if out:
+                out.sort(key=lambda x: (str(x.get('provider')), str(x.get('domain'))))
+                return out
+    except Exception:
+        pass
+
+    # DB mirror fallback (model thật: VnbrokerProviderHealth — circuit_state/failures)
+    try:
+        from market_data.models import VnbrokerProviderHealth
+
+        for row in VnbrokerProviderHealth.objects.all().order_by('provider')[:200]:
+            out.append({
+                'provider': row.provider,
+                'domain': 'default',
+                'state': row.circuit_state,
+                'failures': row.consecutive_failures,
+                'opened_at': row.circuit_opened_at.isoformat() if row.circuit_opened_at else None,
+                'updated_at': row.updated_at.isoformat() if row.updated_at else None,
+                'source': 'db_mirror',
+            })
+    except Exception:
+        return out
+    return out

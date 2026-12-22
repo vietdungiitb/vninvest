@@ -1304,13 +1304,9 @@ def warm_intraday_universe(
         continuation_enqueued = False
         if remaining > 0:
             try:
-                same_queue = ((getattr(self.request, 'delivery_info', None) or {}).get('routing_key')
-                              or 'realtime_prefetch')
-            except Exception:
-                same_queue = 'realtime_prefetch'
-            try:
                 # Corrective live-measured: continuation DELAY (countdown) để chunk nhường slot
                 # cho shard/materialize xen kẽ — chuỗi 65 chunk back-to-back sẽ chiếm slot hàng giờ.
+                # S9: bỏ queue= pin — TASK_ROUTES (realtime_catchup) quyết định.
                 chunk_countdown = _read_int_env('WARM_CHUNK_COUNTDOWN_SECONDS', 30)
                 warm_intraday_universe.apply_async(
                     kwargs={
@@ -1321,7 +1317,6 @@ def warm_intraday_universe(
                         'service_run_log_id': None,
                         'hot_only': hot_only,
                     },
-                    queue=same_queue,
                     countdown=max(int(chunk_countdown), 0),
                 )
                 continuation_enqueued = True
@@ -2692,7 +2687,6 @@ def _resolve_system_backfill_provider() -> str:
 @shared_task(
     bind=True,
     name='data_ingest.tasks.backfill_intraday_tick_system',
-    queue='manual_on_demand',
     rate_limit=_DNSE_TASK_RATE_LIMIT,
     time_limit=600,
     soft_time_limit=540,
@@ -2881,7 +2875,7 @@ def backfill_intraday_tick_system(self, *, symbol: str, trade_date: str, force: 
 _USER_BACKFILL_MAX_DAYS = 180  # §14.8: clamp tại view layer
 
 
-@shared_task(bind=True, name='data_ingest.tasks.backfill_intraday_tick_user', queue='manual_on_demand')
+@shared_task(bind=True, name='data_ingest.tasks.backfill_intraday_tick_user')
 def backfill_intraday_tick_user(self, *, user_id: int, symbol: str, trade_date: str) -> dict:
     """
     User self-serve backfill: dùng credential của user để fetch DNSE tape.
@@ -3201,8 +3195,11 @@ def enqueue_dnse_quarterly_backfill(
         logger.warning('enqueue_dnse_quarterly_backfill: partial_tick lookup failed: %s', exc)
 
     # 4. Queue missing slots
+    from service_ops.backpressure import guarded_enqueue
+
     total_slots = len(symbols) * len(trade_dates)
     queued = 0
+    deferred = 0
     skipped = 0
     for sym in symbols:
         for dt in trade_dates:
@@ -3211,17 +3208,22 @@ def enqueue_dnse_quarterly_backfill(
                 continue
             # countdown = queued * N giây để stagger execution, tránh rate limit DNSE.
             # Kết hợp với rate_limit='20/m' trên task — belt-and-suspenders.
-            backfill_intraday_tick_system.apply_async(
+            # S9: qua guarded_enqueue (queue do TASK_ROUTES quyết — backfill_bulk),
+            # vượt ngưỡng depth thì deferred có đếm, không enqueue thầm.
+            dispatch = guarded_enqueue(
+                'data_ingest.tasks.backfill_intraday_tick_system',
                 kwargs={'symbol': sym, 'trade_date': dt},
-                queue='manual_on_demand',
                 countdown=queued * _DNSE_BACKFILL_COUNTDOWN_SECS,
             )
-            queued += 1
+            if dispatch.get('enqueued'):
+                queued += 1
+            else:
+                deferred += 1
 
     logger.info(
-        'enqueue_dnse_quarterly_backfill: symbols=%d dates=%d total_slots=%d queued=%d skipped=%d '
+        'enqueue_dnse_quarterly_backfill: symbols=%d dates=%d total_slots=%d queued=%d deferred=%d skipped=%d '
         'days_back=%d group=%s',
-        len(symbols), len(trade_dates), total_slots, queued, skipped, days_back, symbols_group,
+        len(symbols), len(trade_dates), total_slots, queued, deferred, skipped, days_back, symbols_group,
     )
     _result = {
         'status': 'ok',
@@ -3229,6 +3231,7 @@ def enqueue_dnse_quarterly_backfill(
         'trade_dates': len(trade_dates),
         'total_slots': total_slots,
         'queued': queued,
+        'deferred': deferred,
         'skipped_existing': skipped,
         'days_back': days_back,
         'symbols_group': symbols_group,
@@ -3390,7 +3393,6 @@ def _synthesize_bars_from_db_ticks(symbol: str, trade_date: str) -> dict:
 @shared_task(
     bind=True,
     name='data_ingest.tasks.synthesize_intraday_bars_from_ticks',
-    queue='manual_on_demand',
     max_retries=3,
     default_retry_delay=60,
 )

@@ -96,9 +96,10 @@ def enqueue_promotion_repair(
         return {'enqueued': False, 'reason': f'tier_not_eligible:{tier}', 'symbol': symbol}
 
     try:
-        from data_ingest.tasks import backfill_daily_prices
+        from service_ops.backpressure import guarded_enqueue
 
-        task_result = backfill_daily_prices.apply_async(
+        dispatch = guarded_enqueue(
+            'data_ingest.tasks.backfill_daily_prices',
             kwargs={
                 'symbols': [symbol],
                 'mode': 'targeted_symbol_repair',
@@ -107,13 +108,28 @@ def enqueue_promotion_repair(
             },
             countdown=countdown,
         )
+        if not dispatch.get('enqueued'):
+            logger.info(
+                'promotion_fast_path: deferred symbol=%s tier=%s queue=%s depth=%s reason=%s',
+                symbol, tier, dispatch.get('queue'), dispatch.get('depth'), trigger_reason,
+            )
+            return {
+                'enqueued': False,
+                'deferred': True,
+                'queue': dispatch.get('queue'),
+                'depth': dispatch.get('depth'),
+                'countdown_seconds': countdown,
+                'symbol': symbol,
+                'tier': tier,
+                'reason': trigger_reason,
+            }
         logger.info(
             'promotion_fast_path: enqueued symbol=%s tier=%s countdown=%ds task_id=%s reason=%s',
-            symbol, tier, countdown, task_result.id, trigger_reason,
+            symbol, tier, countdown, dispatch.get('task_id'), trigger_reason,
         )
         return {
             'enqueued': True,
-            'task_id': task_result.id,
+            'task_id': dispatch.get('task_id'),
             'countdown_seconds': countdown,
             'symbol': symbol,
             'tier': tier,

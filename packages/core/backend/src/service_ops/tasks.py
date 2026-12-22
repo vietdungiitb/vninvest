@@ -838,23 +838,35 @@ def _task_in_redis_queue(task_id: str, queue_names: tuple[str, ...]) -> bool:
         return False
 
 
-def _get_redis_queue_depth(queue_name: str) -> int:
-    """Return the current number of pending tasks in a Redis Celery queue list."""
+def _get_redis_queue_depth(queue_name: str) -> int | None:
+    """Return current pending tasks in a Redis Celery queue list.
+
+    Returns None on Redis/config errors (never fake 0) so callers can fail-open with metric.
+    """
     try:
         import redis as redis_module
         from django.conf import settings
 
         broker_url = getattr(settings, 'CELERY_BROKER_URL', None) or getattr(settings, 'REDIS_URL', None)
         if not broker_url:
-            return 0
-        # Slice G: timeout ngắn — helper này chạy trong loop scheduler 30s và request
-        # observability; Redis ốm không được treo caller hàng chục giây.
+            return None
+        # Slice G: timeout ngan - helper nay chay trong loop scheduler 30s va request
+        # observability; Redis do khong duoc treo caller hang chuc giay.
         client = redis_module.from_url(
             broker_url, socket_connect_timeout=2, socket_timeout=2)
         return int(client.llen(queue_name) or 0)
     except Exception as exc:
-        logger.debug('_get_redis_queue_depth failed for queue=%s: %s', queue_name, exc)
-        return 0
+        logger.warning('_get_redis_queue_depth failed for queue=%s: %s', queue_name, exc)
+        try:
+            import redis as _redis_mod
+            from django.conf import settings as _settings
+            _broker_url = getattr(_settings, 'CELERY_BROKER_URL', None) or getattr(_settings, 'REDIS_URL', None)
+            if _broker_url:
+                _c = _redis_mod.from_url(_broker_url, socket_connect_timeout=1, socket_timeout=1)
+                _c.incr('core:1:metrics:queue:depth_error')
+        except Exception:
+            pass
+        return None
 
 
 def _is_celery_task_live(task_id: str | None) -> bool | None:
@@ -1144,7 +1156,7 @@ def run_market_data_queue_tier_scheduler(self):
         # which triggers orphan-recovery and creates a vicious cycle of failed runs.
         planner_queue_name = get_market_data_queue_tier_execution_queue(tier_name)
         queue_depth = _get_redis_queue_depth(planner_queue_name)
-        if queue_depth > REALTIME_PREFETCH_MAX_QUEUE_DEPTH:
+        if queue_depth is not None and queue_depth > REALTIME_PREFETCH_MAX_QUEUE_DEPTH:
             logger.warning(
                 'queue_tier_scheduler: skipping dispatch for tier=%s — queue=%s depth=%d > max=%d',
                 tier_name,
@@ -1464,3 +1476,207 @@ def import_cafef_ohlc_task(self, run_id, exchange, year, dry_run=False):
             run_log.finished_at = timezone.now()
             run_log.save(update_fields=['status', 'error_detail', 'finished_at'])
         raise
+
+
+# -----------------
+# S9 BACKPRESSURE-OBS-0122
+# -----------------
+
+@shared_task(name='service_ops.sample_queue_depths')
+def sample_queue_depths():
+    'Sample queue depths with timestamp for lag/stall observability.'
+    from django.conf import settings as _obs_settings
+
+    if not bool(getattr(_obs_settings, 'QUEUE_OBS_ENABLED', True)):
+        return {'ok': False, 'disabled': True, 'sampled': 0}
+    import time as _time
+    from service_ops.queue_observability import (
+        SAMPLER_HEARTBEAT_KEY,
+        _redis_client,
+        _queue_names,
+        record_queue_depth_sample,
+    )
+    client = _redis_client()
+    now_ts = _time.time()
+    results = []
+    for q in _queue_names():
+        res = record_queue_depth_sample(q, now_ts=now_ts, client=client)
+        results.append(res)
+    # heartbeat (even if some queues failed, sampler itself ran)
+    if client is not None:
+        try:
+            client.set(SAMPLER_HEARTBEAT_KEY, str(int(now_ts)))
+        except Exception:
+            pass
+    return {'ok': True, 'sampled': len(results), 'ts': int(now_ts), 'results': results}
+
+
+@shared_task(name='service_ops.check_queue_alert_health')
+def check_queue_alert_health():
+    'Check sampler staleness + silent-stall + budget remaining <=20% and emit alerts.'
+    from django.conf import settings as _obs_settings
+
+    if not bool(getattr(_obs_settings, 'QUEUE_OBS_ENABLED', True)):
+        return {'disabled': True, 'sampler_stale': None, 'stalled_queues': [], 'stall_candidates': [], 'budget_alerts': []}
+    import time as _time
+    from service_ops.queue_observability import (
+        SAMPLER_HEARTBEAT_KEY,
+        _redis_client,
+        _queue_names,
+        _stall_window_min,
+        read_queue_samples,
+    )
+    client = _redis_client()
+    now_ts = _time.time()
+    out = {'sampler_stale': None, 'stalled_queues': [], 'stall_candidates': [], 'budget_alerts': []}
+
+    # sampler stale
+    sampler_age = None
+    if client is not None:
+        try:
+            raw = client.get(SAMPLER_HEARTBEAT_KEY)
+            if raw is not None:
+                s = raw.decode('utf-8', errors='replace') if isinstance(raw, (bytes, bytearray)) else str(raw)
+                sampler_age = max(0.0, now_ts - float(s))
+        except Exception:
+            sampler_age = None
+    out['sampler_stale'] = sampler_age is None or sampler_age > 300
+    out['sampler_age_seconds'] = sampler_age
+
+    if out['sampler_stale']:
+        _upsert_queue_alert(
+            source_ref='queue:sampler:stale',
+            title='Queue sampler stale',
+            body=f'Queue sampler stale (age={sampler_age}).',
+            severity=UnifiedAlert.SeverityChoices.HIGH,
+            metadata={'sampler_age_seconds': sampler_age},
+        )
+
+    # silent-stall (plan §6.6): depth không giảm qua window là tín hiệu CHÍNH, nhưng phải
+    # cross-check consumer/ping/WS-heartbeat trước khi kết luận stall:
+    # - consumer đang consume queue + ping ok (+ WS heartbeat tươi với lane WS) => KHÔNG alert
+    #   (queue đứng yên có thể là batch ổn định; limitation: consumer kẹt khi worker sống
+    #    chỉ phát hiện qua depth-không-giảm — ghi ở stall_candidates).
+    # - thiếu consumer, hoặc ping rỗng, hoặc WS heartbeat stale => alert.
+    # - inspect lỗi hẳn (None) => không đủ tín hiệu kết luận, chỉ ghi candidate.
+    window = _stall_window_min()
+    try:
+        stall_min_depth = max(0, int(getattr(_obs_settings, 'QUEUE_STALL_MIN_DEPTH', 10) or 0))
+    except Exception:
+        stall_min_depth = 10
+    stalled = []
+    stall_candidates = []
+    for q in _queue_names():
+        samples = read_queue_samples(q, limit=window, client=client)
+        if len(samples) < window:
+            continue
+        samples.sort(key=lambda x: x[0], reverse=True)
+        depths = [d for _, d in samples]
+        # not decreasing across the whole window and depth >= QUEUE_STALL_MIN_DEPTH
+        non_decreasing = all(depths[i] >= depths[i + 1] for i in range(len(depths) - 1))
+        if non_decreasing and depths[0] >= stall_min_depth and depths[-1] >= stall_min_depth and depths[0] > 0:
+            # cross-check: active_queues / ping (best-effort)
+            has_consumer = None
+            ping_ok = None
+            try:
+                from vninvest_core.celery import app as celery_app
+                insp = celery_app.control.inspect(timeout=1.0)
+                active_queues = insp.active_queues() or {}
+                has_consumer = any(
+                    any(str(x.get('name')) == q for x in (queues or []))
+                    for queues in active_queues.values()
+                ) if active_queues else False
+                ping = insp.ping(timeout=1.0) or {}
+                ping_ok = bool(ping)
+            except Exception:
+                has_consumer = None
+                ping_ok = None
+            # WS heartbeat cross-check cho lane realtime (plan §6.6 tín hiệu 4)
+            ws_stale = None
+            if q in ('realtime_stream', 'realtime_catchup'):
+                ws_stale = True
+                if client is not None:
+                    try:
+                        age_raw = client.get('core:1:metrics:dnse_ws:last_frame_age_seconds')
+                        hb_raw = client.get('core:1:metrics:dnse_ws:heartbeat')
+                        age_s = age_raw.decode('utf-8', errors='replace') if isinstance(age_raw, (bytes, bytearray)) else age_raw
+                        hb_s = hb_raw.decode('utf-8', errors='replace') if isinstance(hb_raw, (bytes, bytearray)) else hb_raw
+                        frame_age = float(age_s) if age_s is not None else None
+                        hb_age = (now_ts - float(hb_s)) if hb_s is not None else None
+                        ws_stale = bool(
+                            (frame_age is not None and frame_age > 300)
+                            or (hb_age is not None and hb_age > 300)
+                            or (frame_age is None and hb_age is None)
+                        )
+                    except Exception:
+                        ws_stale = None
+            candidate = {
+                'queue': q, 'depths': depths,
+                'has_consumer': has_consumer, 'ping_ok': ping_ok, 'ws_stale': ws_stale,
+            }
+            stall_candidates.append(candidate)
+            corroborated = (has_consumer is False) or (ping_ok is False) or (ws_stale is True)
+            if not corroborated:
+                continue
+            stalled.append(candidate)
+            _upsert_queue_alert(
+                source_ref=f'queue:stall:{q}',
+                title=f'Queue stalled: {q}',
+                body=f'Queue {q} depth not decreasing over {window} samples (depth={depths[0]}).',
+                severity=UnifiedAlert.SeverityChoices.HIGH,
+                metadata=candidate,
+            )
+    out['stalled_queues'] = stalled
+    out['stall_candidates'] = stall_candidates
+
+    # budget remaining <= 20%
+    try:
+        from market_data.provider_budget import snapshot_buckets
+        for b in snapshot_buckets():
+            remaining = b.get('remaining_pct')
+            if remaining is None:
+                continue
+            if float(remaining) <= float(getattr(settings, 'BUDGET_ALERT_REMAINING_PCT', 20) or 20):
+                bucket = b.get('bucket')
+                _upsert_queue_alert(
+                    source_ref=f'budget:low:{bucket}',
+                    title=f'Budget low: {bucket}',
+                    body=f'Budget remaining {remaining}% for {bucket}.',
+                    severity=UnifiedAlert.SeverityChoices.MEDIUM,
+                    metadata=b,
+                )
+                out['budget_alerts'].append(b)
+    except Exception as exc:
+        logger.warning('budget alert check failed: %s', exc)
+
+    return out
+
+
+def _upsert_queue_alert(*, source_ref: str, title: str, body: str, severity: str, metadata: dict | None = None) -> dict:
+    from django.conf import settings as _settings
+    now_value = timezone.now()
+    cooldown_hours = int(getattr(_settings, 'SOC_ALERT_COOLDOWN_HOURS', 4) or 4)
+    existing = UnifiedAlert.objects.filter(
+        source_ref=source_ref,
+        alert_type=UnifiedAlert.AlertTypeChoices.SYSTEM,
+        triggered_at__gte=now_value - timedelta(hours=cooldown_hours),
+    ).first()
+    if existing:
+        return {'alert_emitted': False, 'reason': 'cooldown', 'source_ref': source_ref}
+    alert = UnifiedAlert.objects.create(
+        alert_type=UnifiedAlert.AlertTypeChoices.SYSTEM,
+        symbol='system',
+        severity=severity,
+        confidence=0.9,
+        freshness_state='fresh',
+        title=title,
+        body=body,
+        value=None,
+        direction=UnifiedAlert.DirectionChoices.NEUTRAL,
+        session_date=now_value.date(),
+        triggered_at=now_value,
+        source_ref=source_ref,
+        metadata=metadata or {},
+        evidence=metadata or {},
+    )
+    return {'alert_emitted': True, 'alert_id': str(alert.alert_id), 'source_ref': source_ref}

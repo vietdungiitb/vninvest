@@ -122,26 +122,38 @@ class EnqueuePromotionRepairTest(TestCase):
         self.assertIn('tier_not_eligible', result['reason'])
 
     def test_hot_enqueues_with_mock(self):
-        mock_task = MagicMock()
-        mock_task.apply_async.return_value = MagicMock(id='mock-task-id')
+        def fake_guarded_enqueue(task_name, **kwargs):
+            self.assertEqual(task_name, 'data_ingest.tasks.backfill_daily_prices')
+            self.assertEqual(kwargs.get('countdown'), 0)
+            return {'enqueued': True, 'task_id': 'mock-task-id', 'queue': 'enrichment_eod', 'depth': 1}
 
-        with patch('data_ingest.tasks.backfill_daily_prices', mock_task):
+        with patch('service_ops.backpressure.guarded_enqueue', side_effect=fake_guarded_enqueue):
             result = enqueue_promotion_repair(symbol='VCB', tier='hot')
 
         self.assertTrue(result['enqueued'])
         self.assertEqual(result['countdown_seconds'], 0)
         self.assertEqual(result['symbol'], 'VCB')
-        mock_task.apply_async.assert_called_once()
 
     def test_warm_enqueues_with_countdown(self):
-        mock_task = MagicMock()
-        mock_task.apply_async.return_value = MagicMock(id='mock-warm-id')
+        def fake_guarded_enqueue(task_name, **kwargs):
+            return {'enqueued': True, 'task_id': 'mock-warm-id', 'queue': 'enrichment_eod', 'depth': 1}
 
-        with patch('data_ingest.tasks.backfill_daily_prices', mock_task):
+        with patch('service_ops.backpressure.guarded_enqueue', side_effect=fake_guarded_enqueue):
             result = enqueue_promotion_repair(symbol='FPT', tier='warm')
 
         self.assertTrue(result['enqueued'])
         self.assertEqual(result['countdown_seconds'], 300)
+
+    def test_deferred_when_queue_over_depth(self):
+        def fake_guarded_enqueue(task_name, **kwargs):
+            return {'enqueued': False, 'deferred': True, 'queue': 'enrichment_eod', 'depth': 9999}
+
+        with patch('service_ops.backpressure.guarded_enqueue', side_effect=fake_guarded_enqueue):
+            result = enqueue_promotion_repair(symbol='VCB', tier='hot')
+
+        self.assertFalse(result['enqueued'])
+        self.assertTrue(result['deferred'])
+        self.assertEqual(result['queue'], 'enrichment_eod')
 
 
 # ---------------------------------------------------------------------------
