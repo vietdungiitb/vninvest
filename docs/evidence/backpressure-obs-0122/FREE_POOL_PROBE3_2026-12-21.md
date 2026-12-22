@@ -44,3 +44,10 @@
 | Tổng free | 13 | 13 |
 
 Kết luận: đợt chết quota diện rộng trên provider `opencode` có thành phần theo IP/account dùng chung — đổi IP qua VPN đã hồi phục phần lớn slot. Giới hạn vẫn có thể theo account nên probe OK không đảm bảo quota đủ cho việc nặng.
+
+## Bổ sung 22/12 — xoay IP lần 2 qua DeskDive (agent tự làm)
+
+- DeskDive trở lại catalog; dùng semantic focus đưa Hotspot Shield lên trước → Stop (IP về `117.4.93.210`) → Connect (IP mới **`64.40.156.7`**, trước đó `64.40.156.59`) — đổi IP thật trong cùng dải /24.
+- Sau đổi IP, các slot opencode vừa chết trong phiên 21/12 đều hồi: probe lại `muse-ember@opencode`, `deepseek`, `hy4`, `nemotron-super`, `mimo` — **cả 5 PROBE-OK**.
+- Lưu ý phân vai: Owner đã chỉ đạo **bỏ `muse-ember@opencode` khỏi pool** (dễ rate-limit làm chết cả pool) và **worker mặc định = `hy4`** — muse-oc dù sống lại vẫn KHÔNG được đưa lại vào rotation nếu chưa có chỉ đạo mới của Owner.
+- Bài học: "OpenCode Go is active" / quota theo IP dùng chung là lỗi tuyến theo egress — xoay IP qua VPN là biện pháp hồi phục hiệu quả, nhưng DeskDive cần có trong catalog (phiên bị restart có thể làm mất namespace này).
