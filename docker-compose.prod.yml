@@ -84,6 +84,8 @@ services:
     environment:
       CORE_ENV: production
       CORE_API_PORT: "8100"
+      DEPTH_CHART_WS_ENABLED: ${DEPTH_CHART_WS_ENABLED:-false}
+      DEPTH_CHART_STALE_SECONDS: ${DEPTH_CHART_STALE_SECONDS:-60}
       WS_ALLOW_QUERY_TOKEN_COMPAT: ${WS_ALLOW_QUERY_TOKEN_COMPAT:-true}
       DJANGO_SECRET_KEY: ${CORE_DJANGO_SECRET_KEY:?CORE_DJANGO_SECRET_KEY must be set}
       DJANGO_ALLOWED_HOSTS: ${CORE_ALLOWED_HOSTS:?CORE_ALLOWED_HOSTS must be set}
@@ -93,6 +95,7 @@ services:
       # BL-05: via PgBouncer (transaction mode) — Django persistent conns OFF to avoid double-pooling.
       CORE_DB_CONN_MAX_AGE: "0"
       REDIS_URL: redis://core-redis:6379/3
+      QUEUE_ROUTING_SPLIT_ENABLED: ${QUEUE_ROUTING_SPLIT_ENABLED:-true}
       CORE_PAT_PEPPER: ${CORE_PAT_PEPPER:?CORE_PAT_PEPPER must be set}
       CORE_PAT_PEPPER_PREVIOUS: ${CORE_PAT_PEPPER_PREVIOUS:-}
       # D-15 / SEC-02: secret broker phai rieng `SECRET_KEY`. Thieu bien nay thi
@@ -148,6 +151,7 @@ services:
       DJANGO_ALLOWED_HOSTS: ${CORE_ALLOWED_HOSTS:?CORE_ALLOWED_HOSTS must be set}
       CORE_DATABASE_URL: postgresql://vninvest:${CORE_DB_PASSWORD:?CORE_DB_PASSWORD must be set}@pgbouncer:6432/vninvest_core
       REDIS_URL: redis://core-redis:6379/3
+      QUEUE_ROUTING_SPLIT_ENABLED: ${QUEUE_ROUTING_SPLIT_ENABLED:-true}
       CORE_PAT_PEPPER: ${CORE_PAT_PEPPER:?CORE_PAT_PEPPER must be set}
       CORE_PAT_PEPPER_PREVIOUS: ${CORE_PAT_PEPPER_PREVIOUS:-}
       # D-15 / SEC-02: secret broker phai rieng `SECRET_KEY`. Thieu bien nay thi
@@ -233,6 +237,7 @@ services:
       DJANGO_ALLOWED_HOSTS: ${CORE_ALLOWED_HOSTS:?CORE_ALLOWED_HOSTS must be set}
       CORE_DATABASE_URL: postgresql://vninvest:${CORE_DB_PASSWORD:?CORE_DB_PASSWORD must be set}@pgbouncer:6432/vninvest_core
       REDIS_URL: redis://core-redis:6379/3
+      QUEUE_ROUTING_SPLIT_ENABLED: ${QUEUE_ROUTING_SPLIT_ENABLED:-true}
       CORE_PAT_PEPPER: ${CORE_PAT_PEPPER:?CORE_PAT_PEPPER must be set}
       CORE_PAT_PEPPER_PREVIOUS: ${CORE_PAT_PEPPER_PREVIOUS:-}
       # D-15 / SEC-02: secret broker phai rieng `SECRET_KEY`. Thieu bien nay thi
@@ -273,6 +278,7 @@ services:
       DJANGO_ALLOWED_HOSTS: ${CORE_ALLOWED_HOSTS:?CORE_ALLOWED_HOSTS must be set}
       CORE_DATABASE_URL: postgresql://vninvest:${CORE_DB_PASSWORD:?CORE_DB_PASSWORD must be set}@pgbouncer:6432/vninvest_core
       REDIS_URL: redis://core-redis:6379/3
+      QUEUE_ROUTING_SPLIT_ENABLED: ${QUEUE_ROUTING_SPLIT_ENABLED:-true}
       CORE_PAT_PEPPER: ${CORE_PAT_PEPPER:?CORE_PAT_PEPPER must be set}
       CORE_PAT_PEPPER_PREVIOUS: ${CORE_PAT_PEPPER_PREVIOUS:-}
       # D-15 / SEC-02: secret broker phai rieng `SECRET_KEY`. Thieu bien nay thi
@@ -312,6 +318,7 @@ services:
       DJANGO_ALLOWED_HOSTS: ${CORE_ALLOWED_HOSTS:?CORE_ALLOWED_HOSTS must be set}
       CORE_DATABASE_URL: postgresql://vninvest:${CORE_DB_PASSWORD:?CORE_DB_PASSWORD must be set}@pgbouncer:6432/vninvest_core
       REDIS_URL: redis://core-redis:6379/3
+      QUEUE_ROUTING_SPLIT_ENABLED: ${QUEUE_ROUTING_SPLIT_ENABLED:-true}
       CORE_PAT_PEPPER: ${CORE_PAT_PEPPER:?CORE_PAT_PEPPER must be set}
       CORE_PAT_PEPPER_PREVIOUS: ${CORE_PAT_PEPPER_PREVIOUS:-}
       # D-15 / SEC-02: secret broker phai rieng `SECRET_KEY`. Thieu bien nay thi
