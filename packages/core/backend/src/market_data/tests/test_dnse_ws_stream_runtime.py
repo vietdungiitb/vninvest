@@ -1,4 +1,4 @@
-﻿"""Runtime tests: leader lock, bridge group, watchdog/reconnect/cap/gap/kill-switch."""
+"""Runtime tests: leader lock, bridge group, watchdog/reconnect/cap/gap/kill-switch."""
 import json
 import time
 from types import SimpleNamespace
@@ -516,7 +516,7 @@ class ServiceRuntimeTests(SimpleTestCase):
         for b in batches:
             self.assertIsInstance(b, dict)
             self.assertLessEqual(len(b['symbols']), 2)
-            self.assertEqual(b['channels'], ['trade', 'quote'])
+            self.assertEqual(b['channels'], ['trade_extra', 'quote'])  # te frame co side (live-fix 23/12)
         all_symbols = [s for b in batches for s in b['symbols']]
         self.assertEqual(all_symbols, ['A', 'B', 'C', 'D', 'E'])
 

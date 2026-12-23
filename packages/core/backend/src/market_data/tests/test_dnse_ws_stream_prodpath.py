@@ -1,4 +1,4 @@
-﻿"""Production-path tests (B8 X1/X2, R2-B1): dùng vnbroker thật trong container, không connect mạng."""
+"""Production-path tests (B8 X1/X2, R2-B1): dùng vnbroker thật trong container, không connect mạng."""
 import asyncio
 from unittest.mock import patch
 
@@ -42,7 +42,7 @@ class RealVnbrokerClientPathTests(SimpleTestCase):
             symbols = b['symbols']
             board_id = b.get('board_id', 'G1')
             wire = wire_names(channels, encoding='json', board_id=board_id, resolution=None, market_index=None, product_group_id=None)
-            self.assertEqual(wire, ['tick.G1.json', 'top_price.G1.json'])
+            self.assertEqual(wire, ['tick_extra.G1.json', 'top_price.G1.json'])  # trade_extra co side (live-fix 23/12)
             self.assertEqual(symbols, ['VNM', 'VCB'])
 
 

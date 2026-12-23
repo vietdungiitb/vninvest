@@ -738,7 +738,7 @@ CELERY_BEAT_SCHEDULE = {
     'bridge-dnse-ws-ticks-5s': {
         'task': 'market_data.tasks.bridge_dnse_ws_ticks',
         'schedule': 5.0,
-        'options': {'queue': SCHEDULER_QUEUE_MAP.get('bridge-dnse-ws-ticks-5s', 'realtime_prefetch')},
+        'options': {'queue': SCHEDULER_QUEUE_MAP.get('bridge-dnse-ws-ticks-5s', 'realtime_stream')},
         # KHONG dat expire_seconds: Celery discard message het han voi log "Discarding
         # revoked task" khi backlog > expiry (live 2026-12-21). Bridge idempotent qua
         # consumer group + dedup entry ID nen chay tre van an toan hon la mat viec.
