@@ -1,9 +1,9 @@
 {
   "slice": "MOBILE-WS-TICKET-1222",
   "agent": "mobile-ws-ticket-1222",
-  "branch": "feat/dnse-ws-live-fix-1221",
+  "branch": "feat/mobile-ws-ticket-1222",
   "worktrees": {
-    "repo": "D:/Mujoco Projects/wt/dnse-ws-live-fix-1221"
+    "repo": "D:/Mujoco Projects/wt/mobile-ws-ticket-1222"
   },
   "files": [
     "packages/mobile/src/services/realtime.ts",
@@ -16,10 +16,9 @@
     "docs/handoffs/**"
   ],
   "denyExemptions": [],
-  "startedAt": "2026-12-23T07:20:08.607Z",
-  "heartbeat": "2026-12-23T07:21:15.924Z",
+  "startedAt": "2026-12-23T07:22:05.371Z",
+  "heartbeat": "2026-12-23T07:22:05.372Z",
   "ttlMinutes": 480,
-  "status": "done",
-  "note": "Mo lai sau closeout DNSE-WS-LIVE-FIX-1221; worktree feat/mobile-ws-ticket-1222 giu nguyen, B3 verdicts da co trong branch",
-  "closedAt": "2026-12-23T07:21:15.923Z"
+  "status": "in-progress",
+  "note": "Mo lai dung tu worktree mobile sau closeout DNSE-WS-LIVE-FIX-1221; tep tuc Slice 4A (B3 da xong, cho B4/B6)"
 }
