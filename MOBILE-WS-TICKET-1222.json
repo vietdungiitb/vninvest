@@ -1,0 +1,24 @@
+{
+  "slice": "MOBILE-WS-TICKET-1222",
+  "agent": "mobile-ws-ticket-1222",
+  "branch": "feat/mobile-ws-ticket-1222",
+  "worktrees": {
+    "repo": "D:\\Mujoco Projects\\wt\\mobile-ws-ticket-1222"
+  },
+  "files": [
+    "packages/mobile/src/services/realtime.ts",
+    "packages/mobile/src/screens/WhaleScreen.tsx",
+    "packages/mobile/**",
+    "docs/PLAN_MOBILE_WS_TICKET_1222.md",
+    "docs/evidence/mobile-ws-ticket-1222/**",
+    "docs/CLAIMS.md",
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md",
+    "docs/handoffs/**"
+  ],
+  "denyExemptions": [],
+  "startedAt": "2026-12-23T01:45:56.368Z",
+  "heartbeat": "2026-12-23T01:45:56.369Z",
+  "ttlMinutes": 480,
+  "status": "in-progress",
+  "note": "Slice4A theo HANDOFF audit 22/12: mobile realtime.ts + WhaleScreen dung ws-ticket (POST /core/v1/auth/ws-ticket/ Bearer) thay ?token=; fail-closed khi khong lay duoc ticket; unit test URL khong chua token= va khong mo WS khi ticket null; chi packages/mobile"
+}
