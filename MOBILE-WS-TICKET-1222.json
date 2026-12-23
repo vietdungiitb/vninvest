@@ -1,9 +1,9 @@
 {
   "slice": "MOBILE-WS-TICKET-1222",
   "agent": "mobile-ws-ticket-1222",
-  "branch": "feat/mobile-ws-ticket-1222",
+  "branch": "feat/dnse-ws-live-fix-1221",
   "worktrees": {
-    "repo": "D:/Mujoco Projects/wt/mobile-ws-ticket-1222"
+    "repo": "D:/Mujoco Projects/wt/dnse-ws-live-fix-1221"
   },
   "files": [
     "packages/mobile/src/services/realtime.ts",
@@ -16,10 +16,9 @@
     "docs/handoffs/**"
   ],
   "denyExemptions": [],
-  "startedAt": "2026-12-23T07:14:03.852Z",
-  "heartbeat": "2026-12-23T07:19:28.494Z",
+  "startedAt": "2026-12-23T07:20:08.607Z",
+  "heartbeat": "2026-12-23T07:20:08.608Z",
   "ttlMinutes": 480,
-  "status": "done",
-  "note": "Mo lai dung branch tu worktree mobile sau khi PR751 merge; giu nguyen worktree feat/mobile-ws-ticket-1222",
-  "closedAt": "2026-12-23T07:19:28.492Z"
+  "status": "in-progress",
+  "note": "Mo lai sau closeout DNSE-WS-LIVE-FIX-1221; worktree feat/mobile-ws-ticket-1222 giu nguyen, B3 verdicts da co trong branch"
 }
