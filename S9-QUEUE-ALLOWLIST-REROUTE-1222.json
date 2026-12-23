@@ -19,8 +19,9 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-23T01:45:15.323Z",
-  "heartbeat": "2026-12-23T01:45:15.324Z",
+  "heartbeat": "2026-12-23T01:45:32.771Z",
   "ttlMinutes": 120,
-  "status": "in-progress",
-  "note": "Tam mo de gop origin/dev va push closeout Entry 782; dong ngay sau"
+  "status": "done",
+  "note": "Tam mo de gop origin/dev va push closeout Entry 782; dong ngay sau",
+  "closedAt": "2026-12-23T01:45:32.771Z"
 }
