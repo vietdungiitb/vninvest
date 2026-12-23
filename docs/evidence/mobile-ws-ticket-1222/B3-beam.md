@@ -1,0 +1,48 @@
+﻿# B3 verdict - MOBILE-WS-TICKET-1222 (Slice 4A)
+> Slice: MOBILE-WS-TICKET-1222
+> Plan: docs/PLAN_MOBILE_WS_TICKET_1222.md @ 08c05b59c
+> Auditor: opencode-go/beam-contributor#max (Tier-E)
+## Verdict
+
+AGREE (with reservations R1-R4). Plan fail-closed ro, EVIDENCE-START + Evidence plan day du, caller duy nhat WhaleScreen, khong lot socket khi ticket null. Cac diem con lai la feasibility test/type-check va nuance trien khai, khong chan plan vao B5.
+## 4. Test kha thi
+
+- Mobile chua co test runner/config: plan them packages/mobile/vitest.config.ts + script "test": "vitest run" trong packages/mobile/package.json, dung vitest root devDep. Feasible neu npm install root chay duoc. Plan §10 #2 ghi ro.
+- Type-check: npx tsc -p packages/mobile/tsconfig.json --noEmit neu typescript kha dung; nhung packages/mobile khong co tsconfig hien tai. Plan AC5 ghi CHUA XAC MINH. Khong phai blocker, nhung can coder dinh nghia cong type-check (hoac ghi ro khong co typescript cho mobile). Reservation R1.
+- Baseline sha f537468f0 cho AC5: lenh npx vitest run --config packages/mobile/vitest.config.ts chay duoc nguyen van sau khi tao config. OK.
+
+## 5. Tuong thich nguoc
+
+- BE van chap nhan ?token= khi flag bat (S5b da ship, default true). Mobile moi dung ?ticket=. App cu van chay trong cua so chuyen doi. Plan §11 ghi ro. OK.
+- Thu tu deploy an toan: mobile release theo pipeline mobile (CHUA XAC MINH trong slice nay); BE compat flag giu true (DEC-02). Plan ghi ro. OK.
+
+## 6. Baseline & hien trang
+
+- Baseline sha f537468f0 (origin/dev); HEAD claim 122927344. Plan ghi ro. OK.
+- BE ticket contract: doc truc tiep identity_access/views_ws_ticket.py (flat {ticket, expiresIn}). OK.
+- Caller khac trong mobile: grep buildRealtimeWebSocketUrl|new WebSocket|token= toan packages/mobile chi realtime.ts + WhaleScreen.tsx. Plan §6.4 ghi ro. OK.
+
+## 7. Findings (reservations)
+
+- R1 (moderate) — AC5 type-check command tham chieu packages/mobile/tsconfig.json khong ton tai. Plan AC5 dong 127 dung npx tsc -p packages/mobile/tsconfig.json --noEmit "neu typescript kha dung (CHUA XAC MINH)". Nhung packages/mobile khong co tsconfig hien tai (root khong khai typescript). Coder can either them tsconfig toi thieu hoac ghi ro type-check = CHUA XAC MINH va dung cong khac (lint/check-mobile-config.mjs). Khong chan plan, nhung AC5 phai dinh nghia ro cong nao la "xanh" de khong tuyen bo xanh gia.
+- R2 (moderate) — Test runner phu thuoc root node_modules. Plan §10 #2 ghi "neu npm install khong chay duoc offline thi ghi CHUA CHAY + lenh". Feasible neu mang OK. Khong chan plan, nhung gates phai ghi ro moi truong.
+- R3 (minor) — fetchWsTicket timeout 15s la hang so moi khong co precedent mobile. Plan §6.1 ghi "mobile chua co precedent fetch-timeout". 15s theo pattern widget ticket fetch. OK, nhung nen ghi ro trong code comment vi sao 15s.
+- R4 (minor) — BE contract regression AC8 cua S5b neu chay. Plan §8 ghi "BE contract (khong sua): test ticket endpoint hien huu neu regression AC8 cua S5b chay." Nen ghi ro lenh BE regression neu worker chay duoc (Postgres). Khong chan plan.
+
+## 8. Diem dung can giu
+
+1. EVIDENCE-START + Evidence plan day du theo checklist workflow moi.
+2. Fail-closed that: ticket null ⇒ khong mo socket, fallback polling.
+3. Token khong trong URL/log (sau sua).
+4. Caller duy nhat WhaleScreen; grep caller toan mobile.
+5. BE contract khong doi; app cu van chay trong cua so chuyen doi.
+6. Retry/backoff giu pattern hien huu, khong phat minh moi.
+7. Planted-bug du kien ro (tra lai ?token=, bo null-check, bo encodeURIComponent).
+8. Refusal semantics: fail-closed null (khong throw).
+
+## 9. Ket luan cho coordinator
+
+Plan MOBILE-WS-TICKET-1222 du dieu kien vao B5. Reservations R1-R4 la feasibility test/type-check va nuance trien khai, co the dong trong coder step/evidence ma khong chan plan. Khong co NEED_REVISION ky thuat; khong co citation sai material; khong co blocker/major.
+
+---
+*Auditor: opencode-go/beam-contributor#max · B3 independent · khong doc verdict slot kia truoc khi chot.*
