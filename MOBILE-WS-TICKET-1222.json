@@ -17,8 +17,9 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-23T07:14:03.852Z",
-  "heartbeat": "2026-12-23T07:14:03.853Z",
+  "heartbeat": "2026-12-23T07:19:28.494Z",
   "ttlMinutes": 480,
-  "status": "in-progress",
-  "note": "Mo lai dung branch tu worktree mobile sau khi PR751 merge; giu nguyen worktree feat/mobile-ws-ticket-1222"
+  "status": "done",
+  "note": "Mo lai dung branch tu worktree mobile sau khi PR751 merge; giu nguyen worktree feat/mobile-ws-ticket-1222",
+  "closedAt": "2026-12-23T07:19:28.492Z"
 }
