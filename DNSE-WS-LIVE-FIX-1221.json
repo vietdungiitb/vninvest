@@ -23,10 +23,9 @@
     "docs/handoffs/**"
   ],
   "denyExemptions": [],
-  "startedAt": "2026-12-23T07:20:30.990Z",
-  "heartbeat": "2026-12-23T07:20:59.780Z",
-  "ttlMinutes": 480,
-  "status": "done",
-  "note": "Mo lai de gop origin/dev va push closeout Entry 783; dong ngay sau",
-  "closedAt": "2026-12-23T07:20:59.779Z"
+  "startedAt": "2026-12-23T07:21:26.475Z",
+  "heartbeat": "2026-12-23T07:21:26.476Z",
+  "ttlMinutes": 240,
+  "status": "in-progress",
+  "note": "Tam mo de push closeout Entry 783 (mobile da dong tam); dong ngay sau push"
 }
