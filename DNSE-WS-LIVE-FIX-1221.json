@@ -24,8 +24,9 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-23T07:21:26.475Z",
-  "heartbeat": "2026-12-23T07:21:26.476Z",
+  "heartbeat": "2026-12-23T07:21:48.425Z",
   "ttlMinutes": 240,
-  "status": "in-progress",
-  "note": "Tam mo de push closeout Entry 783 (mobile da dong tam); dong ngay sau push"
+  "status": "done",
+  "note": "Tam mo de push closeout Entry 783 (mobile da dong tam); dong ngay sau push",
+  "closedAt": "2026-12-23T07:21:48.424Z"
 }
