@@ -749,7 +749,7 @@ CELERY_BEAT_SCHEDULE = {
     'daily-db-backup-2am': {
         'task': 'ops_audit.tasks.daily_db_backup',
         'schedule': crontab(hour=2, minute=0),
-        'options': {'queue': 'celery'},
+        'options': {'queue': SCHEDULER_QUEUE_MAP.get('daily-db-backup-2am', 'enrichment_offhours')},
     },
 
     # === S9 BACKPRESSURE-OBS-0122 queue observability ===
@@ -881,7 +881,7 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'data_ingest.tasks.rebase_cafef_all_symbols',
         'schedule': crontab(hour=19, minute=0),
         'kwargs': {'_scheduler_job_key': 'rebase-cafef-nightly-1900'},
-        'options': {'queue': SCHEDULER_QUEUE_MAP.get('rebase-cafef-nightly-1900', 'enrichment_offhours')},
+        'options': {'queue': SCHEDULER_QUEUE_MAP.get('rebase-cafef-nightly-1900', 'backfill_bulk')},
     },
 
     # === S5: drift sentinel 20:00 ICT (sau rebase 19:00) ===
@@ -951,7 +951,7 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'data_ingest.tasks.ingest_daily_prices',
         'schedule': crontab(hour=17, minute=10),  # 17:10 ICT
         'kwargs': {'days': 1},
-        'options': {'queue': SCHEDULER_QUEUE_MAP.get('ingest-daily-prices-1705', 'enrichment_offhours')},
+        'options': {'queue': SCHEDULER_QUEUE_MAP.get('ingest-daily-prices-1705', 'enrichment_eod')},
         'enabled': False,  # Disabled by default for P3-T03 (enable during shadow run)
     },
 
@@ -960,7 +960,7 @@ CELERY_BEAT_SCHEDULE = {
     'detect-market-anomaly-alerts-5m': {
         'task': 'signal_intelligence.materializers.materialize_market_anomaly_alerts',
         'schedule': 300.0,  # every 5 minutes
-        'options': {'queue': SCHEDULER_QUEUE_MAP.get('detect-market-anomaly-alerts-5m', 'manual_on_demand')},
+        'options': {'queue': SCHEDULER_QUEUE_MAP.get('detect-market-anomaly-alerts-5m', 'analytics_heavy')},
     },
 
     # === Signal intelligence: whale / dark flow detection from IntradayTick — every 5 minutes ===
@@ -1022,7 +1022,7 @@ CELERY_BEAT_SCHEDULE = {
     'broker-sync-positions-30m': {
         'task': 'user_workspace.sync_all_broker_positions_task',
         'schedule': 1800.0,
-        'options': {'queue': SCHEDULER_QUEUE_MAP.get('broker-sync-positions-30m', 'manual_on_demand')},
+        'options': {'queue': SCHEDULER_QUEUE_MAP.get('broker-sync-positions-30m', 'enrichment_offhours')},
     },
 }
 

@@ -156,9 +156,24 @@ QUEUE_DOMAIN_MATRIX = {
         ),
         'periodic_tasks': (
             'materialize-unified-alerts-signal-2m',
+            'materialize-ai-signal-alerts-5m',
+        ),
+    },
+    # DEC-01 Slice 3: analytics nang (anomaly/whale/order-flow/stale-quote) tach
+    # domain rieng cung queue analytics_heavy; 2 periodic detect_* chuyen tu
+    # market_serving_analytics sang day de moi periodic name chi o 1 domain.
+    'analytics_heavy_lane': {
+        'queue': 'analytics_heavy',
+        'task_routes': (
+            'signal_intelligence.materializers.materialize_market_anomaly_alerts',
+            'signal_intelligence.materializers.materialize_stale_quote_alerts',
+            'signal_intelligence.tasks.detect_and_store_global_whale_alerts',
+            'signal_intelligence.tasks.detect_order_flow',
+        ),
+        'periodic_tasks': (
+            'detect-market-anomaly-alerts-5m',
             'detect_and_store_global_whale_alerts',
             'detect_order_flow',
-            'materialize-ai-signal-alerts-5m',
         ),
     },
     'realtime_stream_ingest': {
@@ -184,11 +199,14 @@ QUEUE_DOMAIN_MATRIX = {
             # Slow-batch lane: provider-bound cham, cach ly khoi fast lane len manual lane.
             'market_serving.materializers.materialize_symbol_snapshot',
             'data_ingest.tasks.fetch_and_upsert_price_board',
+            # DEC-01: ingest gia ngay EOD (truoc o allowlist default celery).
+            'data_ingest.tasks.ingest_daily_prices',
         ),
         'periodic_tasks': (
             'daily-backfill-prices-1700',
             'materialize-symbol-snapshot-60s',
             'ingest-price-board-60s',
+            'ingest-daily-prices-1705',
         ),
     },
     'offhours_enrichment': {
@@ -201,6 +219,18 @@ QUEUE_DOMAIN_MATRIX = {
             # Offhours DNSE quarterly reconcile (explicit queue decorator kept historically)
             'data_ingest.tasks.enqueue_dnse_quarterly_backfill',
             'data_ingest.tasks.reconcile_eod_full_tape_daily',
+            # DEC-01: 11 task nang dem/IO/materialization/backup (truoc default celery).
+            'data_ingest.tasks.audit_price_integrity_nightly',
+            'data_ingest.tasks.rebase_symbol_from_cafef',
+            'data_ingest.tasks.reconcile_cafef_drift',
+            'data_ingest.tasks.sync_all_corporate_actions',
+            'data_ingest.tasks.sync_corporate_actions',
+            'market_serving.reconcile_market_data_invariants',
+            'market_serving.reconcile_market_data_invariants_daily',
+            'ops_audit.tasks.daily_db_backup',
+            'signal_intelligence.tasks_parity.shadow_run_daily_parity_report',
+            'signal_intelligence.tasks_parity.shadow_run_parity_check_task',
+            'user_workspace.sync_all_broker_positions_task',
         ),
         'periodic_tasks': (
             'materialize-pre-open-snapshots-20m',
@@ -214,6 +244,13 @@ QUEUE_DOMAIN_MATRIX = {
             'dnse-quarterly-backfill-intraday',
             # BE-02: EOD full-tape reconcile at 15:20 ICT weekdays
             'reconcile-eod-full-tape-1520',
+            # DEC-01 beat cua 6 task IN_BEAT trong nhom (daily-db-backup truoc day literal celery).
+            'audit-price-integrity-2100',
+            'reconcile-cafef-drift-2000',
+            'sync-corporate-actions-nightly',
+            'reconcile-market-data-invariants-1515',
+            'daily-db-backup-2am',
+            'broker-sync-positions-30m',
         ),
     },
     # S9: backfill bulk lane (B9 them consumer; truoc B9 task nam cho, khong mat).
@@ -222,8 +259,14 @@ QUEUE_DOMAIN_MATRIX = {
         'task_routes': (
             'data_ingest.tasks.backfill_intraday_tick_system',
             'data_ingest.tasks.backfill_intraday_tick_user',
+            # DEC-01: bulk import/rebase CafeF (chiu BULK_GUARD_QUEUES).
+            'data_ingest.tasks.import_cafef_year_paced',
+            'data_ingest.tasks.rebase_cafef_all_symbols',
+            'service_ops.tasks.import_cafef_ohlc_task',
         ),
-        'periodic_tasks': (),
+        'periodic_tasks': (
+            'rebase-cafef-nightly-1900',
+        ),
     },
     # Webhook delivery lane (S9) — consumer them o B9.
     'webhooks': {
@@ -249,6 +292,13 @@ QUEUE_DOMAIN_MATRIX = {
             'service_ops.reconcile_beat_schedule_ssot',
             'data_ingest.tasks.run_vnbroker_price_board_benchmark',
             'data_ingest.tasks.synthesize_intraday_bars_from_ticks',
+            # DEC-01: planner/sync/materialization trigger thu cong/ops.
+            'data_ingest.tasks.run_global_market_data_planner',
+            'data_ingest.tasks.sync_market_groups',
+            'service_ops.run_signal_session_facts_materialization',
+            'service_ops.run_signal_unified_alert_materialization',
+            'service_ops.run_signal_whale_materialization',
+            'service_ops.run_signals_detection_workflow',
             # Meta-audit fix: batch cham da chuyen sang offhours_eod — cam de lai o day
             # (manual depth > 20 kich backpressure guard, skip tier recovery_backlog vinh vien).
         ),
@@ -281,6 +331,44 @@ LEGACY_ROUTE_OVERRIDES: dict[str, str] = {
     'market_data.tasks.dnse_ws_gap_catchup': 'realtime_stream',
     'data_ingest.tasks.backfill_intraday_tick_system': 'manual_on_demand',
     'data_ingest.tasks.backfill_intraday_tick_user': 'manual_on_demand',
+    # DEC-01 Slice 3 rollback: 25 task truoc day o allowlist default `celery`
+    # (snapshot truoc thay doi: chua co route nao, hieu dung = celery).
+    'data_ingest.tasks.import_cafef_year_paced': 'celery',
+    'data_ingest.tasks.rebase_cafef_all_symbols': 'celery',
+    'service_ops.tasks.import_cafef_ohlc_task': 'celery',
+    'data_ingest.tasks.ingest_daily_prices': 'celery',
+    'data_ingest.tasks.audit_price_integrity_nightly': 'celery',
+    'data_ingest.tasks.rebase_symbol_from_cafef': 'celery',
+    'data_ingest.tasks.reconcile_cafef_drift': 'celery',
+    'data_ingest.tasks.sync_all_corporate_actions': 'celery',
+    'data_ingest.tasks.sync_corporate_actions': 'celery',
+    'market_serving.reconcile_market_data_invariants': 'celery',
+    'market_serving.reconcile_market_data_invariants_daily': 'celery',
+    'ops_audit.tasks.daily_db_backup': 'celery',
+    'signal_intelligence.tasks_parity.shadow_run_daily_parity_report': 'celery',
+    'signal_intelligence.tasks_parity.shadow_run_parity_check_task': 'celery',
+    'user_workspace.sync_all_broker_positions_task': 'celery',
+    'data_ingest.tasks.run_global_market_data_planner': 'celery',
+    'data_ingest.tasks.sync_market_groups': 'celery',
+    'service_ops.run_signal_session_facts_materialization': 'celery',
+    'service_ops.run_signal_unified_alert_materialization': 'celery',
+    'service_ops.run_signal_whale_materialization': 'celery',
+    'service_ops.run_signals_detection_workflow': 'celery',
+    'signal_intelligence.materializers.materialize_market_anomaly_alerts': 'celery',
+    'signal_intelligence.materializers.materialize_stale_quote_alerts': 'celery',
+    'signal_intelligence.tasks.detect_and_store_global_whale_alerts': 'celery',
+    'signal_intelligence.tasks.detect_order_flow': 'celery',
+}
+
+# DEC-01 rollback ca beat: chi 5 beat entry doi queue that (bang triple plan §5.1);
+# key = dung chuoi settings.py truyen vao SCHEDULER_QUEUE_MAP.get(...) cua entry do.
+# 6 entry IN_BEAT khong doi queue khong nam o day.
+LEGACY_SCHEDULER_QUEUE_OVERRIDES: dict[str, str] = {
+    'rebase-cafef-nightly-1900': 'enrichment_offhours',
+    'ingest-daily-prices-1705': 'enrichment_offhours',
+    'daily-db-backup-2am': 'celery',
+    'broker-sync-positions-30m': 'manual_on_demand',
+    'detect-market-anomaly-alerts-5m': 'manual_on_demand',
 }
 
 
@@ -322,6 +410,9 @@ def build_scheduler_queue_map() -> dict[str, str]:
         queue_name = str(domain['queue'])
         for periodic_task_name in domain['periodic_tasks']:
             scheduler_queue_map[str(periodic_task_name)] = queue_name
+    if not queue_routing_split_enabled():
+        for map_key, queue_name in LEGACY_SCHEDULER_QUEUE_OVERRIDES.items():
+            scheduler_queue_map[str(map_key)] = queue_name
     return scheduler_queue_map
 
 
