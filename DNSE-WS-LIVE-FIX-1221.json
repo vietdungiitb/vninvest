@@ -3,7 +3,7 @@
   "agent": "dnse-ws-live-fix-1221",
   "branch": "feat/dnse-ws-live-fix-1221",
   "worktrees": {
-    "repo": "D:/Mujoco Projects/wt/dnse-ws-live-fix-1221"
+    "repo": "D:\\Mujoco Projects\\wt\\dnse-ws-live-fix-1221"
   },
   "files": [
     "packages/core/backend/src/market_data/dnse_ws_stream.py",
@@ -13,6 +13,7 @@
     "packages/core/backend/src/market_data/tests/**",
     "packages/core/backend/src/vninvest_core/celery.py",
     "packages/core/backend/src/vninvest_core/settings.py",
+    "packages/core/backend/src/vninvest_core/queue_policy.py",
     "packages/core/backend/src/data_ingest/**",
     "docs/PLAN_DNSE_WS_LIVE_FIX_1221.md",
     "docs/evidence/dnse-ws-live-fix-1221/**",
@@ -21,10 +22,9 @@
     "docs/handoffs/**"
   ],
   "denyExemptions": [],
-  "startedAt": "2026-12-22T08:55:01.826Z",
-  "heartbeat": "2026-12-22T08:55:23.854Z",
-  "ttlMinutes": 120,
-  "status": "done",
-  "note": "Tam mo de merge origin/dev va push closeout Entry 780; dong ngay sau",
-  "closedAt": "2026-12-22T08:55:23.853Z"
+  "startedAt": "2026-12-23T02:41:57.455Z",
+  "heartbeat": "2026-12-23T02:41:57.456Z",
+  "ttlMinutes": 480,
+  "status": "in-progress",
+  "note": "Mo lai sau closeout 22/12: fix bridge starvation (chuyen realtime_stream) + subscribe trade_extra co side/match_type dung theo tradingSessionId; chan doan deepseek 23/12 09:41 ICT"
 }
