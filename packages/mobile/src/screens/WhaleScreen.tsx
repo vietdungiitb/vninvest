@@ -12,7 +12,14 @@ import {
   View,
 } from 'react-native';
 import { formatNumber, formatTime as formatLocaleTime } from '../i18n';
-import { buildRealtimeWebSocketUrl } from '../services/realtime';
+import {
+  RealtimeGenerationGuard,
+  attemptRealtimeConnection,
+  fetchWsTicket,
+  nextReconnectDelayMs,
+  shouldRetryRealtime,
+} from '../services/realtime';
+import { API_BASE_URL } from '../runtimeConfig.js';
 import { getAccessToken } from '../services/tokenStorage';
 import {
   getAggregateWhaleFeed,
@@ -90,6 +97,9 @@ export function WhaleScreen() {
 
   const wsRef = useRef<WebSocket | null>(null);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const retryAttemptRef = useRef(0);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const generationGuardRef = useRef(new RealtimeGenerationGuard());
   const isAppActive = appState === 'active';
 
   const trackedSymbolCodes = useMemo(
@@ -211,22 +221,68 @@ export function WhaleScreen() {
     }
 
     let cancelled = false;
+    const guard = generationGuardRef.current;
+    const isCurrent = (generation: number) => !cancelled && guard.isCurrent(generation);
+
+    const scheduleReconnect = (accessToken: string | null) => {
+      if (cancelled || retryTimerRef.current) {
+        return;
+      }
+      if (!shouldRetryRealtime({ accessToken, unmounted: cancelled })) {
+        startPolling(trackedSymbolCodes, sortMode);
+        return;
+      }
+      retryAttemptRef.current += 1;
+      const delay = nextReconnectDelayMs(retryAttemptRef.current);
+      // Polling only covers the backoff window until the next attempt connects.
+      startPolling(trackedSymbolCodes, sortMode);
+      retryTimerRef.current = setTimeout(() => {
+        retryTimerRef.current = null;
+        if (!cancelled) {
+          initSocket();
+        }
+      }, delay);
+    };
 
     const initSocket = async () => {
+      const generation = guard.next();
+      let accessToken: string | null = null;
       try {
-        const accessToken = await getAccessToken();
-        if (!accessToken || cancelled) {
+        const token = await getAccessToken();
+        if (!isCurrent(generation)) {
+          return;
+        }
+        if (!token) {
           startPolling(trackedSymbolCodes, sortMode);
           return;
         }
+        accessToken = token;
 
-        const ws = new WebSocket(buildRealtimeWebSocketUrl(accessToken));
+        // Every attempt fetches a fresh one-use ticket; never cached or reused.
+        const ws = await attemptRealtimeConnection({
+          guard,
+          generation,
+          fetchTicket: () => fetchWsTicket(token, API_BASE_URL),
+        });
+        if (!ws) {
+          if (isCurrent(generation)) {
+            scheduleReconnect(accessToken);
+          }
+          return;
+        }
+        if (!isCurrent(generation)) {
+          ws.close();
+          return;
+        }
         wsRef.current = ws;
 
         ws.onopen = () => {
-          if (cancelled) {
+          if (!isCurrent(generation)) {
+            ws.close();
             return;
           }
+          retryAttemptRef.current = 0;
+          clearPolling();
           setConnectionStatus('connected');
           ws.send(JSON.stringify({ action: 'subscribe', symbols: trackedSymbolCodes }));
         };
@@ -271,18 +327,21 @@ export function WhaleScreen() {
         };
 
         ws.onerror = () => {
-          if (!cancelled) {
+          if (isCurrent(generation)) {
             setConnectionStatus('polling');
+            scheduleReconnect(accessToken);
           }
         };
 
         ws.onclose = () => {
-          if (!cancelled) {
-            startPolling(trackedSymbolCodes, sortMode);
+          if (isCurrent(generation)) {
+            scheduleReconnect(accessToken);
           }
         };
       } catch {
-        startPolling(trackedSymbolCodes, sortMode);
+        if (isCurrent(generation)) {
+          scheduleReconnect(accessToken);
+        }
       }
     };
 
@@ -290,6 +349,11 @@ export function WhaleScreen() {
 
     return () => {
       cancelled = true;
+      guard.invalidate();
+      if (retryTimerRef.current) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
       clearPolling();
       closeSocket();
     };
