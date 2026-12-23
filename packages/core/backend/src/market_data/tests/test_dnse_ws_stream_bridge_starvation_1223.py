@@ -94,3 +94,46 @@ class BridgeSideNormalizationTests(SimpleTestCase):
 
     def test_time_fallback_ato_window_unknown(self):
         self.assertEqual(self._row(timestamp='2026-12-21T09:05:00+07:00')['side'], 'UNKNOWN')
+class ProbeFrameTests(SimpleTestCase):
+    """Frame that tu probe 23/12 (VNM 120s, vnbroker 3.12.0): te co side day du, t khong side, session id chuoi."""
+
+    _TE = {
+        'T': 'te', 'symbol': 'VNM', 'boardId': 'G1', 'marketId': 'STO', 'isin': 'VN000000VNM8',
+        'matchPrice': 52.8, 'matchQtty': 100, 'avgPrice': 52.8, 'openPrice': 52.0,
+        'highestPrice': 53.0, 'lowestPrice': 52.0, 'grossTradeAmount': 5280000,
+        'side': 'BUY', 'tradingSessionId': '40',
+        'multicastReceiveTime': {'Seconds': 1797914617, 'Nanos': 0},
+    }
+
+    def _tick(self, frame):
+        svc, writer = _service()
+        svc._on_message({'T': frame['T'], 'data': frame})
+        self.assertEqual(len(writer.ticks), 1)
+        return writer.ticks[0][1]
+
+    def _row(self, fields, *, timestamp):
+        from market_data.dnse_ws_stream import _build_tick_row_from_stream
+
+        merged = dict(fields)
+        merged['timestamp'] = timestamp
+        return _build_tick_row_from_stream('VNM', '1-0', merged)
+
+    def test_te_buy_side_kept_in_continuous(self):
+        fields = self._tick(dict(self._TE))
+        self.assertEqual(fields['side'], 'buy')
+        self.assertEqual(fields['match_type'], 'NormalMatch')
+        row = self._row(fields, timestamp='2026-12-21T10:00:00+07:00')
+        self.assertEqual(row['side'], 'BUY')
+
+    def test_t_frame_without_side_is_unknown(self):
+        frame = {
+            'T': 't', 'symbol': 'VNM', 'boardId': 'G1', 'matchPrice': 52.8, 'matchQtty': 100,
+            'multicastReceiveTime': {'Seconds': 1797914617, 'Nanos': 0},
+        }
+        fields = self._tick(frame)
+        self.assertEqual(fields['side'], '')
+        row = self._row(fields, timestamp='2026-12-21T10:00:00+07:00')
+        self.assertEqual(row['side'], 'UNKNOWN')
+
+    def test_string_session_id_maps_normal_match(self):
+        self.assertEqual(self._tick(dict(self._TE))['match_type'], 'NormalMatch')

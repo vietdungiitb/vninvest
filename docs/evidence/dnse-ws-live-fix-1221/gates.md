@@ -79,3 +79,14 @@ docker exec vninvest-core-worker-realtime-prefetch celery -A vninvest_core inspe
 
 ### CHUA CHAY
 - Deploy + beat reconcile (`PeriodicTask.queue` phai sync: `repair_beat_schedule` hoac `reconcile-beat-schedule-5m`) + live verify trong phien: `LLEN realtime_stream`, bridge consumer, `frames_trade`, `IntradayTick source=dnse_ws` tang. Ly do: worker khong deploy.
+### Probe that (coordinator, 23/12/2026, trong phien lien tuc) - dong O1-O3 cua B8 subq-oc
+
+- Thoi diem: 23/12/2026, trong phien lien tuc. Cach do: ket noi RIENG VNM 120s, client vnbroker 3.12.0. Credential: lay qua resolver he thong (khong ghi gia tri).
+- COUNTS `{'t': 19, 'te': 19, 'q': 29}` => `trade_extra` bao phu 1:1 `trade`; bo subscribe `trade` khong mat tick thuong.
+- SIDES `{'BUY': 14, 'SELL': 5}` => `side` la tu day du (khong phai `B`/`S`).
+- SESSIONS `{'tradingSessionId=40': 38}` => `tradingSessionId` dang CHUOI.
+- SAMPLE_KEYS:
+  - `te`: `[T, avgPrice, boardId, grossTradeAmount, highestPrice, isin, lowestPrice, marketId, matchPrice, matchQtty, multicastReceiveTime, openPrice, side, symbol]` (+ `tradingSessionId`)
+  - `t`: khong co `side`
+  - `q`: `[T, bid, boardId, isin, marketId, multicastReceiveTime, offer, symbol, time]`
+- Test khoa cac ket luan tren: `ProbeFrameTests` trong `test_dnse_ws_stream_bridge_starvation_1223.py`.- VPS targeted sau probe (23/12): `bridge_starvation_1223 + live_frames + runtime` => `Ran 44 tests` - `OK (skipped=1)` - RC 0.
