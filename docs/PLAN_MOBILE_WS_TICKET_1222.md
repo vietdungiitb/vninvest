@@ -40,7 +40,7 @@ auditor 2: opencode-go/beam-contributor#max
 
 **SCOPE (theo claim CAS `MOBILE-WS-TICKET-1222`: `packages/mobile/**` + docs):**
 
-- `packages/mobile/src/services/realtime.ts` - `fetchWsTicket`, `buildRealtimeWebSocketUrl(ticket)`, helper `shouldOpenRealtimeSocket`.
+- `packages/mobile/src/services/realtime.ts` - `fetchWsTicket`, `buildRealtimeWebSocketUrl(ticket)`, `openRealtimeSocket(ticket, ctor?)`, `nextReconnectDelayMs(attempt)`, `shouldRetryRealtime(...)`.
 - `packages/mobile/src/screens/WhaleScreen.tsx` - lấy ticket trước khi mở socket, fail-closed fallback polling.
 - `packages/mobile/vitest.config.ts` (MỚI) + `packages/mobile/package.json` (script test) - dùng vitest root devDep.
 - `packages/mobile/src/services/__tests__/realtime.test.ts` (MỚI).
@@ -84,7 +84,7 @@ auditor 2: opencode-go/beam-contributor#max
 ### 6.1 `fetchWsTicket(accessToken, apiBase): Promise<string | null>`
 
 - `POST ${apiBase.replace(/\/+$/,'')}/core/v1/auth/ws-ticket/`, header `Authorization: Bearer ${accessToken}`, `Content-Type: application/json`, body `{}` (giống widget `VNInvestClient.fetchWsTicket`).
-- Timeout: `AbortController` + `setTimeout` 15000ms (mobile chưa có precedent fetch-timeout - đã grep `http.ts`/`coreApiClient.ts` không thấy; 15s theo pattern ticket fetch của widget), `clearTimeout` trong `finally`.
+- Timeout: `AbortController` + `setTimeout` 15000ms (mobile chưa có precedent fetch-timeout - đã grep `http.ts`/`coreApiClient.ts` không thấy; 15s theo pattern ticket fetch của widget - ghi comment trong code vì mobile chưa có precedent), `clearTimeout` trong `finally`.
 - Fail-closed trả `null` khi: `!accessToken`, `!apiBase`, `!res.ok` (401/403/5xx), fetch reject/abort, JSON parse lỗi, `typeof ticket !== 'string'` hoặc `ticket.trim()===''`.
 - KHÔNG log accessToken/ticket; lỗi log tối đa status code.
 - Export để test; WhaleScreen gọi với `API_BASE_URL` từ `runtimeConfig.js`.
@@ -94,13 +94,19 @@ auditor 2: opencode-go/beam-contributor#max
 - Giữ `normalizeWsBase`; trả `${wsBase}/ws/realtime/?ticket=${encodeURIComponent(ticket)}`.
 - Bỏ hẳn nhánh `?token=`; grep sau sửa: `rg -n "token=" packages/mobile/src/services/realtime.ts` => 0.
 
-### 6.3 WhaleScreen fail-closed
+### 6.3 WhaleScreen: fail-closed + backoff retry bắt buộc (HANDOFF Slice 4A:237)
 
-- Trong `initSocket` (`WhaleScreen.tsx:215-286`): `const accessToken = await getAccessToken(); if (!accessToken || cancelled) { startPolling(...); return; }`
-  `const ticket = await fetchWsTicket(accessToken, API_BASE_URL); if (!shouldOpenRealtimeSocket(ticket) || cancelled) { startPolling(trackedSymbolCodes, sortMode); return; }`
-  `const ws = new WebSocket(buildRealtimeWebSocketUrl(ticket as string));`
-- `shouldOpenRealtimeSocket(ticket: string | null): boolean` (export từ realtime.ts) = `!!ticket && ticket.trim().length > 0` - testable mà không cần react-native test lib.
-- Retry: giữ pattern hiện hữu (không phát minh backoff mới): `useEffect` re-run theo dependencies và fallback `startPolling`; ghi rõ nếu ticket null thì chỉ polling, lần mount/effect sau mới thử socket lại.
+- Pure helpers trong `realtime.ts` (testable không cần react-native test lib):
+  - `buildRealtimeWebSocketUrl(ticket)` (§6.2).
+  - `openRealtimeSocket(ticket, ctor = globalThis.WebSocket): WebSocket | null` - `null`/rỗng/whitespace ⇒ `null` (KHÔNG gọi ctor); có ticket ⇒ `new ctor(buildRealtimeWebSocketUrl(ticket))`. **`new WebSocket` CHỈ nằm trong helper này.**
+  - `nextReconnectDelayMs(attempt, baseMs = 1000, capMs = 30000): number` = `min(cap, base * 2^max(0, attempt-1))` (trần 30s).
+  - `shouldRetryRealtime({accessToken, unmounted}): boolean` - false khi unmounted hoặc accessToken null (đăng xuất/mất phiên).
+- WhaleScreen (`WhaleScreen.tsx:199-296`):
+  - Thêm `retryAttemptRef`, `retryTimerRef`; `scheduleReconnect()`: `if (!shouldRetryRealtime(...)) return;` `const delay = nextReconnectDelayMs(retryAttemptRef.current++)`; `retryTimerRef.current = setTimeout(initSocket, delay)`; `startPolling(...)` chỉ trong lúc chờ backoff.
+  - `initSocket`: `getAccessToken()` null ⇒ polling, KHÔNG retry; `fetchWsTicket(accessToken, API_BASE_URL)` null ⇒ `scheduleReconnect()`; ticket có ⇒ `const ws = openRealtimeSocket(ticket)`; `ws` null ⇒ `scheduleReconnect()`, ngược lại gán `wsRef.current = ws`, `ws.onopen` ⇒ `retryAttemptRef.current = 0; clearPolling()`.
+  - `ws.onclose` (MỌI code, kể cả 4401), `ws.onerror`, `catch` ⇒ `scheduleReconnect()`; mỗi lần reconnect `initSocket` gọi `fetchWsTicket` MỚI - không cache/tái dùng ticket cũ.
+  - Cleanup `useEffect`: `cancelled = true`, `clearTimeout(retryTimerRef.current)`, `closeSocket()`, `clearPolling()`.
+- Polling fallback giữ `startPolling` hiện hữu (10s), chỉ chạy trong cửa sổ backoff.
 
 ### 6.4 Caller khác trong mobile
 
@@ -108,23 +114,27 @@ auditor 2: opencode-go/beam-contributor#max
 
 ### 6.5 Test (vitest)
 
-- Config mới `packages/mobile/vitest.config.ts` (environment `node`, include `src/**/*.test.ts`), script `"test": "vitest run"` trong `packages/mobile/package.json`.
+- Config mới `packages/mobile/vitest.config.ts`: `root: __dirname` (quan trọng - nếu không, vitest lấy root = process.cwd() = repo root và `include: ['src/**/*.test.ts']` khớp 0 file), `environment: 'node'`, `include: ['src/**/*.test.ts']`; script `"test": "vitest run"` trong `packages/mobile/package.json`.
 - `packages/mobile/src/services/__tests__/realtime.test.ts`:
-  - `test_url_is_ticket_only`: URL chứa `?ticket=`, KHÔNG chứa `token=`.
-  - `test_url_encodes_special_chars`: ticket `a b+/=&?` => `encodeURIComponent` đúng, round-trip decode = gốc.
-  - `test_should_open_socket_false_for_null_empty_whitespace`.
-  - `test_fetch_ws_ticket_happy_path`: mock fetch 200 `{ticket:'T',expiresIn:60}` => 'T', gọi đúng endpoint + Bearer header.
-  - `test_fetch_ws_ticket_fail_closed`: 401, network reject, 200 thiếu `ticket`, `ticket:''` => null.
-  - `test_no_ws_open_when_ticket_null`: với helper `shouldOpenRealtimeSocket`, assert false (không cần render RN).
-- Control case (L-V01): mock fetch trả 200 `{ticket:'ok'}` => dương tính; 401 => âm tính.
+  - `test_url_is_ticket_only`, `test_url_encodes_special_chars` (round-trip decode = gốc).
+  - `test_open_socket_null_never_calls_ctor` (fake ctor: null/''/'   ' => 0 lần gọi, trả null).
+  - `test_open_socket_ticket_uses_url` (fake ctor bắt URL; ticket có ký tự đặc biệt => URL `?ticket=` đã encode).
+  - `test_fetch_ws_ticket_happy_path` (mock fetch 200 `{ticket:'T',expiresIn:60}` => 'T', đúng endpoint + Bearer header).
+  - `test_fetch_ws_ticket_fail_closed` (401, network reject, 200 thiếu `ticket`, `ticket:''` => null).
+  - `test_backoff_grows_and_caps`: `nextReconnectDelayMs(1..8)` = 1000,2000,4000,8000,16000,30000,30000,30000.
+  - `test_backoff_reset_semantics`: sau success attempt=0 => 1000; `shouldRetryRealtime` false khi accessToken null.
+- `packages/mobile/src/screens/__tests__/WhaleScreen.ws.static.test.ts` (đọc source, KHÔNG render RN):
+  - `new WebSocket` KHÔNG xuất hiện trong `WhaleScreen.tsx` (chỉ trong `openRealtimeSocket`).
+  - `initSocket` gọi `fetchWsTicket`; `onclose`/`onerror`/`catch` gọi `scheduleReconnect`; cleanup có `clearTimeout`.
+- Control case (L-V01): mock fetch 200 `{ticket:'ok'}` => dương tính; 401 => âm tính; `openRealtimeSocket('T')` => ctor gọi 1 lần.
 
 ## 7. AC bắt buộc
 
 - **AC1 URL ticket-only (grep + unit):** `rg -n "token=" packages/mobile/src` => 0 hit (trừ comment giải thích nếu có); unit `test_url_is_ticket_only` + `test_url_encodes_special_chars` PASS.
-- **AC2 Fail-closed null:** `test_fetch_ws_ticket_fail_closed` (401/network/thiếu field/rỗng) + `test_should_open_socket_false_for_null_empty_whitespace` + `test_no_ws_open_when_ticket_null` PASS.
+- **AC2 Fail-closed + backoff retry khóa được:** `test_fetch_ws_ticket_fail_closed` (401/network/thiếu field/rỗng) + `test_open_socket_null_never_calls_ctor` + `test_backoff_grows_and_caps` + `test_backoff_reset_semantics` + static test `WhaleScreen.ws.static` (không `new WebSocket` trong screen; onclose/onerror/catch gọi `scheduleReconnect`; mỗi reconnect qua `initSocket` gọi `fetchWsTicket` mới; cleanup `clearTimeout`) PASS.
 - **AC3 Happy path + encode:** `test_fetch_ws_ticket_happy_path` (Bearer, endpoint đúng) + `test_url_encodes_special_chars` PASS.
 - **AC4 Mọi caller trong mobile đã chuyển:** grep `?token=` / `buildRealtimeWebSocketUrl(` toàn `packages/mobile/src` => chỉ còn caller đã dùng ticket; bảng caller §5 cập nhật.
-- **AC5 Type-check/test mobile xanh không đỏ mới:** `npx vitest run --config packages/mobile/vitest.config.ts` (sau `npm install` root nếu thiếu node_modules) PASS; type-check `npx tsc -p packages/mobile/tsconfig.json --noEmit` nếu typescript khả dụng (CHƯA XÁC MINH) - ghi exit code. Baseline sha `f537468f0`.
+- **AC5 Test mobile xanh (lệnh chạy nguyên văn):** điều kiện tiên quyết `npm install` tại repo root (cần mạng registry; worktree chưa có `node_modules`) -> `npx vitest run --config packages/mobile/vitest.config.ts` (config có `root: __dirname`) PASS + `npm run check:mobile`. Type-check: `packages/mobile/tsconfig.json` TỒN TẠI (đã tự kiểm) nhưng `typescript` không có ở root/mobile => `npx --no-install tsc -p packages/mobile/tsconfig.json --noEmit` = **CHƯA XÁC MINH**, không tuyên bố xanh. Baseline sha `f537468f0`.
 - **AC6 (B9) Build mobile thật:** `CHƯA CHẠY` - môi trường worker không có thiết bị/emulator; lệnh đề xuất khi có môi trường: build Expo/Android theo pipeline mobile hiện hữu (nếu repo có), hoặc kiểm thủ công trên staging sau release. Ghi rõ lý do.
 
 ## 8. Test matrix (B6)
@@ -137,7 +147,7 @@ auditor 2: opencode-go/beam-contributor#max
 ## 9. Evidence plan (evidence-verify)
 
 - **Invariants:** (1) không mở socket khi chưa có ticket; (2) token dài hạn không bao giờ nằm trong URL/log; (3) ticket trong URL luôn encode.
-- **Planted-bug dự kiến (check phải ĐỎ):** (i) trả lại `?token=` trong `buildRealtimeWebSocketUrl` => AC1 đỏ; (ii) bỏ null-check trong WhaleScreen/`shouldOpenRealtimeSocket` => AC2 đỏ; (iii) bỏ `encodeURIComponent` => AC3 đỏ.
+- **Planted-bug dự kiến (check phải ĐỎ):** (i) trả lại `?token=` trong `buildRealtimeWebSocketUrl` => AC1 đỏ; (ii) bỏ null-check trong `openRealtimeSocket` hoặc để WhaleScreen tự `new WebSocket` => AC2 đỏ; (iii) bỏ `encodeURIComponent` => AC3 đỏ; (iv) bỏ reset `retryAttemptRef` sau onopen => test backoff reset đỏ; (v) tái dùng ticket cũ khi reconnect => static/unit test đỏ.
 - **Mẫu biên:** ticket chứa ký tự cần encode, ticket rỗng/chuỗi trắng, HTTP 200 thiếu field `ticket`, 401, network reject, accessToken null.
 - **Refusal semantics:** `fetchWsTicket` fail-closed null (không throw), WhaleScreen không mở socket khi null.
 - **Verify-ledger:** `docs/evidence/mobile-ws-ticket-1222/gates.md`.
@@ -160,6 +170,7 @@ auditor 2: opencode-go/beam-contributor#max
 3. **Type-check không có typescript ở root** -> ghi `CHƯA XÁC MINH` + exit code nếu chạy được, không tuyên bố xanh.
 4. **Đổi hành vi polling** -> giữ nguyên fallback hiện hữu, chỉ thay credential trước khi mở socket.
 5. **Machine ticket 30s** -> mobile dùng human session (accessToken từ login), không machine; không đổi.
+6. **Retry storm / timer leak** -> backoff có trần 30s, reset sau success, `clearTimeout` trong cleanup, dừng khi accessToken null/unmounted; test timers giả lập.
 
 ## 11. Deploy & rollback
 
@@ -180,9 +191,9 @@ Chỉ file `docs/PLAN_MOBILE_WS_TICKET_1222.md`. Không push.
 
 ## 14. CHƯA XÁC MINH
 
-1. Type-check mobile: `typescript` không thấy ở root (chỉ `packages/web`), chưa chạy `tsc` cho `packages/mobile`.
+1. Type-check mobile: `packages/mobile/tsconfig.json` TỒN TẠI (đã tự kiểm) nhưng `typescript` không thấy ở root/mobile => `npx --no-install tsc` CHƯA XÁC MINH.
 2. Baseline test mobile: CHƯA ĐO (chưa có test runner trước slice).
-3. `npm install`/vitest chạy được trong môi trường worker: CHƯA CHẠY.
+3. `npm install` tại root (cần mạng registry; `node_modules` chưa có) và vitest 4.1.9 chạy được: CHƯA CHẠY.`n3b. Hành vi timer/backoff trên thiết bị thật (setTimeout, onclose 4401) - chỉ test bằng timers giả lập ở unit; CHƯA CHẠY device.
 4. AC6 build mobile thật/thiết bị: CHƯA CHẠY (worker không có emulator).
 5. Ticket TTL 60s có đủ cho handshake mobile trên mạng thật: CHƯA ĐO.
 6. Widget host ngoài repo: ngoài slice này.
