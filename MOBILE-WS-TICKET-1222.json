@@ -17,8 +17,9 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-23T07:20:08.607Z",
-  "heartbeat": "2026-12-23T07:20:08.608Z",
+  "heartbeat": "2026-12-23T07:21:15.924Z",
   "ttlMinutes": 480,
-  "status": "in-progress",
-  "note": "Mo lai sau closeout DNSE-WS-LIVE-FIX-1221; worktree feat/mobile-ws-ticket-1222 giu nguyen, B3 verdicts da co trong branch"
+  "status": "done",
+  "note": "Mo lai sau closeout DNSE-WS-LIVE-FIX-1221; worktree feat/mobile-ws-ticket-1222 giu nguyen, B3 verdicts da co trong branch",
+  "closedAt": "2026-12-23T07:21:15.923Z"
 }
