@@ -17,7 +17,7 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-23T01:45:56.368Z",
-  "heartbeat": "2026-12-23T01:45:56.369Z",
+  "heartbeat": "2026-12-23T01:47:02.917Z",
   "ttlMinutes": 480,
   "status": "in-progress",
   "note": "Slice4A theo HANDOFF audit 22/12: mobile realtime.ts + WhaleScreen dung ws-ticket (POST /core/v1/auth/ws-ticket/ Bearer) thay ?token=; fail-closed khi khong lay duoc ticket; unit test URL khong chua token= va khong mo WS khi ticket null; chi packages/mobile"
