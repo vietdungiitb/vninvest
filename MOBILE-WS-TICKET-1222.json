@@ -1,9 +1,9 @@
 {
   "slice": "MOBILE-WS-TICKET-1222",
   "agent": "mobile-ws-ticket-1222",
-  "branch": "feat/mobile-ws-ticket-1222",
+  "branch": "feat/dnse-ws-live-fix-1221",
   "worktrees": {
-    "repo": "D:\\Mujoco Projects\\wt\\mobile-ws-ticket-1222"
+    "repo": "D:/Mujoco Projects/wt/dnse-ws-live-fix-1221"
   },
   "files": [
     "packages/mobile/src/services/realtime.ts",
@@ -16,10 +16,9 @@
     "docs/handoffs/**"
   ],
   "denyExemptions": [],
-  "startedAt": "2026-12-23T01:45:56.368Z",
-  "heartbeat": "2026-12-23T07:12:59.708Z",
+  "startedAt": "2026-12-23T07:13:18.393Z",
+  "heartbeat": "2026-12-23T07:13:18.394Z",
   "ttlMinutes": 480,
-  "status": "done",
-  "note": "Slice4A theo HANDOFF audit 22/12: mobile realtime.ts + WhaleScreen dung ws-ticket (POST /core/v1/auth/ws-ticket/ Bearer) thay ?token=; fail-closed khi khong lay duoc ticket; unit test URL khong chua token= va khong mo WS khi ticket null; chi packages/mobile",
-  "closedAt": "2026-12-23T07:12:59.707Z"
+  "status": "in-progress",
+  "note": "Mo lai sau khi push DNSE-WS-LIVE-FIX-1221 (tam dong de tranh overlap CLAIMS.md); worktree feat/mobile-ws-ticket-1222 giu nguyen"
 }
