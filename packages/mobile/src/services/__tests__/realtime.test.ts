@@ -77,6 +77,34 @@ describe('fetchWsTicket', () => {
     expect(init.body).toBe('{}');
   });
 
+  it('test_fetch_ws_ticket_without_abort_controller', async () => {
+    const originalAbortController = (globalThis as { AbortController?: unknown }).AbortController;
+    (globalThis as { AbortController?: unknown }).AbortController = undefined;
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ ticket: 'T-NO-ABORT', expiresIn: 60 }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      await expect(fetchWsTicket('ACCESS', 'https://api.test/')).resolves.toBe('T-NO-ABORT');
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+      expect((init as { signal?: unknown }).signal).toBeUndefined();
+    } finally {
+      (globalThis as { AbortController?: unknown }).AbortController = originalAbortController;
+    }
+
+    // fetch lỗi vẫn fail-closed null khi không có AbortController
+    (globalThis as { AbortController?: unknown }).AbortController = undefined;
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down'); }));
+    try {
+      await expect(fetchWsTicket('ACCESS', 'https://api.test/')).resolves.toBeNull();
+    } finally {
+      (globalThis as { AbortController?: unknown }).AbortController = originalAbortController;
+    }
+  });
+
   it('test_fetch_ws_ticket_fail_closed', async () => {
     const noTokenFetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ticket: 'T' }) }));
     vi.stubGlobal('fetch', noTokenFetch);

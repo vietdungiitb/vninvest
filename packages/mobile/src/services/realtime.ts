@@ -30,9 +30,19 @@ export const fetchWsTicket = async (
   }
   // 15s timeout follows the widget VNInvestClient.fetchWsTicket precedent
   // (mobile had no fetch-timeout precedent of its own).
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
+    let signal: AbortSignal | undefined;
+    if (typeof globalThis.AbortController === 'function') {
+      try {
+        const controller = new globalThis.AbortController();
+        signal = controller.signal;
+        timer = setTimeout(() => controller.abort(), 15000);
+      } catch {
+        // AbortController unavailable/misbehaving: continue without timeout (never throw).
+        signal = undefined;
+      }
+    }
     const response = await globalThis.fetch(`${apiBase.replace(/\/+$/, '')}/core/v1/auth/ws-ticket/`, {
       method: 'POST',
       headers: {
@@ -40,7 +50,7 @@ export const fetchWsTicket = async (
         Authorization: `Bearer ${accessToken}`,
       },
       body: '{}',
-      signal: controller.signal,
+      ...(signal ? { signal } : {}),
     });
     if (!response.ok) {
       return null;
@@ -51,7 +61,9 @@ export const fetchWsTicket = async (
   } catch {
     return null;
   } finally {
-    clearTimeout(timer);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
   }
 };
 

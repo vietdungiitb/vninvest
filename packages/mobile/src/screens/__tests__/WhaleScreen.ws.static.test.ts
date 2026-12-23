@@ -30,6 +30,15 @@ describe('WhaleScreen WS wiring (static)', () => {
     expect(whaleScreen).toContain('clearTimeout(');
   });
 
+  it('effect_resets_retry_attempt_on_setup', () => {
+    // reset happens at effect setup (before token/socket work) so a new stream
+    // does not inherit a long backoff from the previous dependency window.
+    expect(whaleScreen).toContain('retryAttemptRef.current = 0;');
+    expect(whaleScreen.indexOf('retryAttemptRef.current = 0;')).toBeLessThan(
+      whaleScreen.indexOf('const initSocket = async () => {'),
+    );
+  });
+
   it('ticket_is_never_cached_across_reconnects', () => {
     expect(whaleScreen).not.toMatch(/ticketRef|cachedTicket|lastTicket/i);
     expect(realtime).not.toMatch(/ticketCache|cachedTicket/i);

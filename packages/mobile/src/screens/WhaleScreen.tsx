@@ -209,6 +209,7 @@ export function WhaleScreen() {
   useEffect(() => {
     clearPolling();
     closeSocket();
+    retryAttemptRef.current = 0;
 
     if (!isAppActive) {
       setConnectionStatus('disconnected');
