@@ -526,6 +526,17 @@ def _frame_time_fields(value: Any) -> tuple[str, str]:
     return local.isoformat(), local.strftime('%H:%M:%S')
 
 
+# tradingSessionId (DNSE): 10=ATO, 30=ATC, 40=continuous, 80=halt, 99=closed
+_SESSION_ID_MATCH_TYPE = {'10': 'ATO', '30': 'ATC', '40': 'NormalMatch', '80': 'HALT', '99': 'CLOSED'}
+
+
+def _match_type_from_payload(payload: dict[str, Any]) -> str:
+    raw = payload.get('matchType') or payload.get('match_type')
+    if raw:
+        return str(raw)
+    return _SESSION_ID_MATCH_TYPE.get(str(payload.get('tradingSessionId') or '').strip(), '')
+
+
 def _normalize_side(side: Any) -> str:
     s = str(side or '').strip().lower()
     if s in {'buy', 'b', 'up', 'mua'}:
@@ -576,8 +587,14 @@ def _build_tick_row_from_stream(symbol: str, entry_id: str, fields: dict[str, st
         return None
     price = fields.get('price')
     volume = _safe_int(fields.get('volume'), 0)
-    side = _normalize_side(fields.get('side'))
     match_type = str(fields.get('match_type') or '')
+    try:
+        from market_data.session_phase import normalize_tick_side
+
+        _norm_side, _phase = normalize_tick_side(fields.get('side'), ts, match_type)
+        side = _norm_side if _norm_side in {'BUY', 'SELL'} else 'UNKNOWN'
+    except Exception:
+        side = _normalize_side(fields.get('side'))
     if source == 'dnse_ws':
         dedup_key = f"ws:{symbol}:{entry_id}"
     else:
@@ -875,15 +892,19 @@ class DNSEWSService:
             volume_int = int(float(volume or 0))
         except Exception:
             volume_int = 0
+        match_type = _match_type_from_payload(payload)
+        side = str(payload.get('side') or '').lower()
+        if match_type in {'HALT', 'CLOSED'}:
+            side = ''
         return {
             'symbol': symbol,
             'timestamp': ts_iso,
             'time': time_str,
             'price': str(price),
             'volume': str(volume_int),
-            'side': str(payload.get('side') or '').lower(),
-            # boardId KHONG phai match type - chi dung matchType that neu co
-            'match_type': str(payload.get('matchType') or payload.get('match_type') or ''),
+            'side': side,
+            # boardId KHONG phai match type; tradingSessionId da map ATO/ATC/NormalMatch/HALT/CLOSED
+            'match_type': match_type,
             'source': 'dnse_ws',
             'leader_fence': str(self.leader.fence if self.leader else 0),
         }
@@ -959,7 +980,7 @@ class DNSEWSService:
         channels_per_symbol = max(1, int(self.cfg.get('channels_per_symbol') or 2))
         max_symbols = max(1, int(self.cfg.get('max_symbols_per_conn') or 50))
         # aliases per vnbroker 3.12.0 CHANNEL_ALIASES: trade->tick, quote->top_price
-        channel_aliases = ['trade']
+        channel_aliases = ['trade_extra']  # te frame co side; trade tran khong co side
         if channels_per_symbol >= 2:
             channel_aliases.append('quote')
 

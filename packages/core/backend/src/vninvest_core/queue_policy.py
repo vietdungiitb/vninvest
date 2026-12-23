@@ -120,8 +120,6 @@ QUEUE_DOMAIN_MATRIX = {
         'queue': 'realtime_prefetch',
         'task_routes': (
             'market_serving.materializers.materialize_session_facts',
-            # S3 DNSE WS: bridge stream->DB (queue realtime_prefetch)
-            'market_data.tasks.bridge_dnse_ws_ticks',
             # Realtime shard prefetch (had explicit queue= decorator before S9)
             'market_serving.realtime_prefetch.prefetch_realtime_ticker_shard',
         ),
@@ -129,7 +127,6 @@ QUEUE_DOMAIN_MATRIX = {
             'materialize-session-facts-5m',
             'materialize-symbol-snapshot-30s',
             'materialize-bucket-facts-5m',
-            'bridge-dnse-ws-ticks-5s',
         ),
     },
     # S9: catch-up realtime tach rieng (gap WS / recovery nhe), khong chia voi bulk.
@@ -180,10 +177,15 @@ QUEUE_DOMAIN_MATRIX = {
         'queue': 'realtime_stream',
         'task_routes': (
             'market_data.tasks.run_dnse_ws_stream_task',
+            # Live-fix 23/12: bridge chay tren realtime_stream (worker concurrency 4,
+            # leader WS chi chiem 1 slot) thay vi realtime_prefetch (bi shard HTTP
+            # cham chiem het slot, bridge lag 27s+). TASK_ROUTES la SSOT.
+            'market_data.tasks.bridge_dnse_ws_ticks',
         ),
         'periodic_tasks': (
             # run_stream_consumer_batch: dangling (no task) — removed S9
             'ensure-dnse-ws-stream-60s',
+            'bridge-dnse-ws-ticks-5s',
         ),
     },
     # Slice E (QueueRecovery, PA1): daily-backfill EOD tach khoi marathon cuoi tuan.
