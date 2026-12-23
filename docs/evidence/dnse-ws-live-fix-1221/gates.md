@@ -48,3 +48,34 @@ Lenh dung chung (script tam `/tmp/livefix2/run.sh`, da xoa sau teardown de khong
 
 - Deploy + live verify sau 13:00 ICT do coordinator (khong push/merge/deploy tu worker). Lenh: `XRANGE vninvest:ticks:VNM - + COUNT 5` phai co `source=dnse_ws`, `leader_fence`; `python /app/src/manage.py shell -c "from market_data.models import IntradayTick; print(IntradayTick.objects.filter(source='dnse_ws', timestamp__date='2026-12-22').count())"`; `HGETALL vninvest:depth:VNM` (can co quote frame moi trong 60s — S7 stale).
 - Soak/gap catchup live, probe unit subscriptions_max: ngoai scope live-fix-2.
+## live-fix-3 (2026-12-23) - bridge starvation + trade_extra
+
+### Chan doan do (deepseek, 09:41 ICT 23/12; worker vong nay khong do lai)
+- Beat `bridge-dnse-ws-ticks-5s` -> `realtime_prefetch` (domain `market_serving_realtime`); worker realtime-prefetch concurrency=4 bi `prefetch_realtime_ticker_shard` HTTP cham (timeout 5s) chiem het slot.
+- `LLEN realtime_prefetch` 741 -> 827, trong do 494 task bridge trung lap; 1 bridge task received 09:03:51 xong 09:20:19 (~27s).
+- Worker realtime-stream gan ranh: `LLEN=0`, leader WS 1/4 slot, heartbeat tuoi.
+- `IntradayTick source=dnse_ws` ngay 23/12 van 0 du bridge thinh thoang upsert vai tram (lag tich luy).
+- Frame: `T='t'` khong co side; `T='te'` (trade_extra) co side/avgPrice/tradingSessionId (10=ATO, 30=ATC, 40=lien tuc, 80=PCA halt, 99=dong bang).
+
+Lenh tai hien:
+```bash
+docker exec vninvest-core-redis redis-cli -n 3 LLEN realtime_prefetch
+docker exec vninvest-core-redis redis-cli -n 3 LLEN realtime_stream
+docker exec vninvest-core-worker-realtime-prefetch celery -A vninvest_core inspect active stats
+docker exec vninvest-core-worker-realtime-prefetch celery -A vninvest_core inspect ping
+```
+
+### Fix (commit nay)
+- `queue_policy.py`: bridge task + periodic `bridge-dnse-ws-ticks-5s` chuyen `market_serving_realtime` -> `realtime_stream_ingest` (queue `realtime_stream`); `settings.py` fallback `realtime_prefetch` -> `realtime_stream`.
+- `dnse_ws_stream.py`: subscribe `trade_extra` thay `trade`; `tradingSessionId` -> match_type `ATO/ATC/NormalMatch/HALT/CLOSED`; side tu frame te, rong khi HALT/CLOSED; bridge ap `normalize_tick_side` -> ATO/ATC => UNKNOWN.
+- Test moi `test_dnse_ws_stream_bridge_starvation_1223` (7 test) + cap nhat 2 assertion cu (`['trade_extra','quote']`, `tick_extra.G1.json`).
+
+### Gates (VPS §12.3, DB tam rieng, teardown WITH (FORCE))
+- RED baseline `3858434d4` + test moi: `Ran 7 tests` - `FAILED (failures=10)`.
+- GREEN fixed: `Ran 7 tests` - `OK`.
+- Regression S3 4 module + S7 depth + test moi: `Ran 95 tests` - `OK (skipped=1)`.
+- `manage.py check`: no issues (RC 0).
+- Teardown: DB tam drop WITH (FORCE), 0 con lai.
+
+### CHUA CHAY
+- Deploy + beat reconcile (`PeriodicTask.queue` phai sync: `repair_beat_schedule` hoac `reconcile-beat-schedule-5m`) + live verify trong phien: `LLEN realtime_stream`, bridge consumer, `frames_trade`, `IntradayTick source=dnse_ws` tang. Ly do: worker khong deploy.
