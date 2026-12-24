@@ -2,7 +2,7 @@
 
 - Ngày chạy thật: 2026-12-24 (phiên giao dịch, ICT), staging VPS `14.225.255.47` (`/opt/vninvest`, image `vninvest-core-api:cutover`)
 - Đặc tả: `docs/handoffs/HANDOFF_DNSE_MASTER_PLAN_AUDIT_DECISIONS_AND_EXECUTION_2026-12-22.md` §Slice 2 (dòng 188-208)
-- Trạng thái tại lúc ghi: **trung gian** — AC9/AC2/AC10/CONTRA-5 đã chốt bằng số đo trong phiên; AC12 soak đang chạy tới 15:00 ICT (recorder trên VPS); enrichment 14–18/12 đang chạy nền. Mục nào chưa xong ghi rõ `CHƯA CHẠY` kèm lệnh kiểm lại, không suy diễn PASS.
+- Trạng thái: **bản cuối sau đóng phiên 15:00 ICT** — AC9 (kể cả fail-closed), AC2, AC12, AC10, CONTRA-5/DEC-08 đều đã chốt bằng số đo thật trong phiên 2026-12-24; không còn mục `CHƯA CHẠY`.
 
 ## 1. Baseline trước phiên (08:50–08:55 ICT)
 
@@ -21,7 +21,7 @@
 - Đối chiếu trực tiếp hash ↔ `market_serving.depth_source.get_depth_snapshot` (đường đọc thật của view `RealtimeDepthChartView`, `native_views.py:980`; lớp auth/PAT giữ nguyên của S7, không gọi HTTP có PAT trong lần đo này):
   - VNM: `data_quality='realtime'`, spread 0.1 (= 54.5−54.4 đúng hash), bids/asks 3/3 level, mọi level đủ `{price, volume, size}` và `size == volume`.
   - VCB spread 0.45, HPG spread 0.05 — đều `realtime`, khớp cấu trúc hash.
-- Fail-closed ngoài phiên: `CHƯA CHẠY` — kiểm lại sau 15:30 khi TTL/stale hết hạn phải trả `data_quality='unavailable'`, `bids=[]`, `asks=[]` (lệnh: `get_depth_snapshot('VNM')` + `HGETALL vninvest:depth:VNM`). Cờ giữ `true` trên staging theo DEC-06.
+- Fail-closed ngoài phiên: **PASS** — kiểm lúc 14:51 ICT (sau khi khớp liên tục kết thúc 14:45, hash depth hết TTL 300s): `get_depth_snapshot` cho VNM/VCB/HPG đều trả `data_quality='unavailable'`, `spread=null`, `bids=[]`, `asks=[]`; `HGETALL vninvest:depth:VNM` rỗng. Cờ giữ `true` trên staging theo DEC-06.
 
 ## 3. S3 AC2 — `subscriptions_max` & mở rộng VN30 (DEC-06)
 
@@ -50,8 +50,13 @@
 ## 5. S3 AC12 — Soak một phiên trọn 09:00–15:00
 
 - Recorder trên VPS: `/opt/vninvest/soak-recorder-1224.sh` (pid 3795811 lúc khởi động 08:55:39), snapshot mỗi 15 phút vào `/opt/vninvest/dnse-live-soak-20261224.log` gồm frames_trade/quote, last_frame_age, connections, reconnects, subscriptions, redis memory, số key `vninvest:ticks:*`, XLEN VNM, bridge pending/lag, depth updated_at.
-- Đã có: 08:55:39 (trước phiên), 09:10:41 (ATO, quote 59053, depth cập nhật 09:10:29, bridge pending/lag 0).
-- **`CHƯA CHẠY` (đang chạy):** verdict cuối sau 15:00 ICT. Lệnh chốt: `tail /opt/vninvest/dnse-live-soak-20261224.log` + đếm `DNSE_WS_CONNECTED`/`task end reason=` trong log worker + đối chiếu reconnect storm. Lưu ý (auditor 1): các field `connections`/`reconnects` trong snapshot đang rỗng/0 không dùng làm bằng chứng được — tiêu chí đóng AC12 dựa trên đếm reason trong log worker.
+- Đã có **25 snapshot** từ 08:55:39 đến 14:56:49 bao phủ cả phiên sáng, giờ nghỉ trưa 11:30–13:00 (frames đứng yên đúng nhịp thị trường, leader không đứt) và phiên chiều.
+- **Verdict cuối (chốt 15:03 ICT sau đóng phiên 15:00): PASS.**
+  - Delta trong ngày: frames_trade 27498 → 175490 (**+147992**), frames_quote 56428 → 323404 (**+266976**).
+  - Log worker từ lúc recreate 09:17: đúng **1 lần** `DNSE_WS_LEADER_ACQUIRED`, đúng **1 lần** `DNSE_WS_CONNECTED`, 341 lần `task end reason=not_leader` (beat kiểm tra leader, đúng thiết kế), **0** dòng disconnect/reconnect — một kết nối giữ trọn phiên, không reconnect storm. (Field `connections`/`reconnects` trong snapshot rỗng/0 không dùng làm bằng chứng — đóng theo đếm reason như auditor 1 góp ý.)
+  - DB cuối phiên: **146439 tick** `source='dnse_ws'` trong ngày trên đủ **30/30 mã VN30** (lớn nhất SSI 17437, HPG 13522, VHM 11930; nhỏ nhất DGC 662), nhóm trùng theo `dedup_key` = **0**, khoảng thời gian 09:15:01–14:45:07.
+  - Bridge: pending 0 ở hầu hết snapshot (thoáng qua tối đa 4), lag 0–3; Redis memory 73–81MB suốt phiên (ngưỡng guard 512MB).
+- Recorder đã dừng sau chốt (script `soak-final-check-1224.sh` hẹn 15:35 cũng đã dừng vì đã capture thủ công thay thế lúc 15:03 — cùng bộ số liệu: reason-count, snapshot depth ngoài phiên, frames).
 
 ## 6. S1 AC10 — Overhead budget
 
@@ -119,7 +124,7 @@ Kết luận CONTRA-5: con số của báo cáo nháp (304827 / 294875 / 323096)
 1. AC2: không probe kết nối thứ hai tăng dần — lý do ở §3 (kết luận không đổi, tránh rủi ro leader).
 2. DEC-08: chạy bù trực tiếp song song với chuỗi đã enqueue — lý do ở §7.3 (backlog queue).
 3. AC9: đối chiếu qua `get_depth_snapshot` thay vì HTTP có PAT — lớp auth giữ nguyên từ S7; gọi HTTP thật ghi `CHƯA CHẠY`.
-4. AC12 + fail-closed ngoài phiên: `CHƯA CHẠY` tại thời điểm ghi, lệnh kiểm lại đã nêu ở từng mục. (Đếm enrichment cuối đã xong ở §7.3.)
+4. (Đã đóng sau phiên: AC12 §5 PASS, fail-closed §2 PASS, đếm enrichment cuối §7.3 xong — không còn mục `CHƯA CHẠY` nào trong slice này.)
 5. AC10 ghi tại file của slice này thay vì `docs/evidence/provider-budget-0120/gates.md` như chữ spec; đã bổ sung đo OFF (§6).
 
 Phê duyệt waiver (coordinator của slice này, ghi rõ theo reservation của auditor 2): mục 1 và 3 được **chấp nhận** — kết luận AC2 bất biến trong mọi cách hiểu đơn vị và subscribe thật 30 mã đã thành công; `get_depth_snapshot` là đúng đường đọc của view, tầng auth/PAT không đổi so với S7. Mục 2 chấp nhận vì backlog queue làm chuỗi enqueue không thể hoàn thành trong ngày. Cả ba waiver giữ nguyên khai báo `CHƯA CHẠY` ở phần chưa làm, không suy diễn PASS cho phần đó.
@@ -135,6 +140,5 @@ Reservation chung còn mở tới bản chốt: AC12 trọn phiên, fail-closed 
 
 ## 10. Bước tiếp theo (owner: coordinator phiên kế)
 
-1. Sau 15:35 ICT: đọc `/opt/vninvest/dnse-live-soak-final-1224.log` trên VPS (script `soak-final-check-1224.sh` tự chạy lúc 15:35: tail recorder, frames, đếm `task end reason=` từ 09:17, số lần `DNSE_WS_CONNECTED`, và `get_depth_snapshot` ngoài phiên để chốt AC12 + fail-closed AC9); sau đó dừng recorder (`soak-recorder-1224.sh`).
-2. Enrichment 14–18/12 đã xong ở §7.3 (phần dư 163 cặp có lý do). Queue backlog `analytics_heavy` (~2800 task beat hết hạn) là việc riêng ngoài slice này.
-3. Thêm ledger entry, đóng claim `DNSE-LIVE-SOAK-1224`, merge PR này.
+1. B8 cuối trên revision này bởi 2 auditor độc lập (xác nhận các reservation interim đã đóng), rồi thêm ledger entry, đóng claim `DNSE-LIVE-SOAK-1224`, merge PR này.
+2. Queue backlog `analytics_heavy` (~2800 task beat hết hạn) là việc riêng ngoài slice này; chuỗi enqueue DEC-08 còn lại sẽ tự chạy khi backlog thông (idempotent).
