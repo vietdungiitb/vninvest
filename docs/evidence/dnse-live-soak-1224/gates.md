@@ -135,6 +135,6 @@ Reservation chung còn mở tới bản chốt: AC12 trọn phiên, fail-closed 
 
 ## 10. Bước tiếp theo (owner: coordinator phiên kế)
 
-1. Sau 15:00 ICT: đọc log recorder + log worker, chốt AC12; kiểm fail-closed depth ngoài phiên.
+1. Sau 15:35 ICT: đọc `/opt/vninvest/dnse-live-soak-final-1224.log` trên VPS (script `soak-final-check-1224.sh` tự chạy lúc 15:35: tail recorder, frames, đếm `task end reason=` từ 09:17, số lần `DNSE_WS_CONNECTED`, và `get_depth_snapshot` ngoài phiên để chốt AC12 + fail-closed AC9); sau đó dừng recorder (`soak-recorder-1224.sh`).
 2. Enrichment 14–18/12 đã xong ở §7.3 (phần dư 163 cặp có lý do). Queue backlog `analytics_heavy` (~2800 task beat hết hạn) là việc riêng ngoài slice này.
 3. Thêm ledger entry, đóng claim `DNSE-LIVE-SOAK-1224`, merge PR này.
