@@ -38,7 +38,7 @@ Hệ thống đã vận hành đúng thiết kế rev2 ở mức code/deploy: **
 ### S3 — DNSE-WS-REALTIME-0121 ✅ code (PR #741, Entry 775) + live verify tiếp diễn
 - WS qua celery task trên queue `realtime_stream`, leader lock Redis có fencing + self-stop, trần subscriptions cấu hình được, proactive reconnect 7.5h, fanout Redis Streams đúng schema hiện hữu, bridge consumer-group ghi `IntradayTick` dedupe theo entry ID, gap catch-up qua REST trong budget/circuit/routing.
 - **Live 21/12 phát hiện sự cố thật** — đã có slice fix riêng bên dưới và **đã verify lại live 22/12**: bridge pending 200→0, DB có tick nguồn dnse_ws (bị ô nhiễm theo CONTRA-1, không dùng làm bằng chứng AC3).
-- AC2 đã chốt `subscriptions_max=100` ở Slice 2 (Entry 785, PR #755); AC12 soak theo DEC-02 (7 ngày hợp lệ).
+- AC2 đã chốt `subscriptions_max=100` và AC12 soak trọn phiên PASS ở Slice 2 (Entry 785, PR #755: 146439 tick `dnse_ws`, dedup=0); cổng DEC-02 tắt `?token=` còn chờ 7 ngày hợp lệ `token=0` theo DEC-03.
 
 ### S7 — DEPTH-CHART-0122 ✅ code (PR #742, Entry 776)
 - `RealtimeDepthChartView` đọc hash `vninvest:depth:{symbol}` do S3 ghi, decode repr fail-closed, level `{price, volume, size}` khớp cả hai consumer (web + enterprise tarball 0.4.7-ent đòi `size`), `data_quality` realtime/partial/unavailable, stale 60s, taxonomy unavailable 4 loại — không bao giờ trả dữ liệu giả.
