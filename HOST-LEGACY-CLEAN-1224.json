@@ -8,14 +8,11 @@
   "files": [
     "packages/web/src/components/VNStockChartPanel.js",
     "packages/web/src/components/portfolio/PortfolioChart.tsx",
-    "packages/web/src/components/__tests__/vnstock-chart-panel-error.component.test.tsx",
-    "docs/CODE_CHANGE_AUDIT_LEDGER.md"
+    "packages/web/src/components/__tests__/vnstock-chart-panel-error.component.test.tsx"
   ],
-  "denyExemptions": [
-    "docs/CODE_CHANGE_AUDIT_LEDGER.md"
-  ],
+  "denyExemptions": [],
   "startedAt": "2026-12-24T08:17:46.347Z",
-  "heartbeat": "2026-12-24T09:40:32.612Z",
+  "heartbeat": "2026-12-24T09:49:42.791Z",
   "ttlMinutes": 120,
   "status": "in-progress",
   "expiresAt": "2026-12-24T13:38:52.846Z",
