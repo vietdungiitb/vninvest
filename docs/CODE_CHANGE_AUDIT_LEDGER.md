@@ -1,3 +1,24 @@
+## Entry 788: S5B-OPS-CLOSEOUT-1222 (Slice 5 closeout) — ledger cleanup + DEC-03 runbook + gates + FINAL_REPORT + handoff (2026-12-24)
+
+- **Slice/Branch**: `S5B-OPS-CLOSEOUT-1222` / `feat/s5b-ops-closeout-1222` từ `origin/dev @ de9de7329` (merge origin/dev e8f69c833 cho PR #756). Coordinator `opencode-go/muse-ember-1.1#max`; planner `opencode/hy4-flash-free#high`; coder `opencode-go/beam-contributor#max`; auditors B3 `opencode/deepseek-v4.1-flash-free#max` (AGREE) + `opencode/mimo-v2.6-flash-free` (PASS). B8 hai auditor độc lập.
+- **Loại slice**: DOC-ONLY (0 dòng source). Mục tiêu: đóng Master Plan chính thức ở mức tài liệu — sửa ledger vùng `Entry >= 766` (gộp `776`/`782`, tách `live-fix-2 → 787`, chuyển `766`, thêm `788`; giữ `786 HOST-LEGACY-CLEAN-1224` của PR #756), cập nhật runbook pepper DEC-03, tạo `gates.md`, cập nhật `MASTER_PLAN_FINAL_REPORT_2026-12-22.md`, handoff 6 mục.
+- **SCAN docs**: runbook `docs/evidence/credential-hardening-0122/pepper-rotation-runbook.md` (DEC-03 ngưỡng staging 5 / prod 20; AC4 snippet TZ `Asia/Ho_Chi_Minh`); gates `docs/evidence/s5b-ops-closeout-1222/gates.md` (telemetry 20–24/12, 7 điều kiện); FINAL_REPORT + văn bản audit `docs/handoffs/HANDOFF_DNSE_MASTER_PLAN_AUDIT_DECISIONS_AND_EXECUTION_2026-12-22.md`.
+- **Trạng thái vận hành (2026-12-24)**: DEC-02 **CHƯA ĐẠT** (0 ngày hợp lệ liên tiếp theo DEC-03 staging: `token==0 ∧ ws_ticket>=3 ∧ sse_ticket>=2`); pepper rotation **ĐÃ BẮT ĐẦU** `2026-12-24T16:20:39+07:00`, chờ soak ≥ `2026-12-31` hoặc `dormant==0`; `WS_ALLOW_QUERY_TOKEN_COMPAT` giữ `true`; `CORE_PAT_PEPPER_PREVIOUS` giữ nguyên.
+- **7 điều kiện đóng (audit §5)**: 1–5 PASS, 6 CHƯA ĐỦ (auth hardening thiếu soak/compat), 7 ĐANG THỰC THI (PR này). **Master Plan CHƯA `CLOSED`**.
+- **CHƯA CHẠY / KHÔNG LÀM**: không sửa source; không gỡ `CORE_PAT_PEPPER_PREVIOUS`; không đặt `WS_ALLOW_QUERY_TOKEN_COMPAT=false`; không revoke PAT; không thao tác VPS; không in giá trị pepper/token. Entry 386 duplicate là pre-existing ngoài scope (vùng `Entry >= 766`).
+- **Entry 386 duplicate**: pre-existing ngoài vùng head ≥766; ghi nhận trong `gates.md`, không sửa trong slice này.
+
+## Entry 787: DNSE-WS-LIVE-FIX-1221 live-fix-2 — XADD tick mang source/leader_fence (2026-12-22)
+
+> Ánh xạ: Entry 780 (live-fix-2, 2026-12-22) → Entry 787 (đổi số lần 2 do va chạm với Entry 786 HOST-LEGACY-CLEAN-1224 từ PR #756 trên origin/dev; giữ 780 cho live-fix-1 để bảo toàn trích dẫn PR #747).
+
+
+- **Slice/Branch**: `DNSE-WS-LIVE-FIX-1221` / `feat/dnse-ws-live-fix-1221` (da ff `origin/dev` `1d8f96ba2`, khong xung dot). Worker `opencode/hy4-flash-free#high`; coordinator `opencode-go/muse-ember-1.1-free`.
+- **Root cause co file:line**: entry `vninvest:ticks:VNM` 11:28 co `match_type=NormalMatch`, timestamp ISO khong offset — dau van tay cua `_publish_intraday_stream` (`market_data/vnbroker_adapter.py:263-281` truoc fix, goi tu cache-miss `:1514-1525`) XADD khong co `source`/`leader_fence`; bridge `dnse_ws_stream.py:569` gan `rest`, dedup di `rest:` thay vi `ws:{symbol}:{entry}` (`:580-582`). WS writer `_build_stream_fields` (`dnse_ws_stream.py:876-887`) DA co source tu 19/12 — khong phai diem lech. Depth: subscribe dung `['trade','quote']` + 3 symbols (log live 11:49), `subscriptions=2` dem so channel khong phai symbol×channel; writer HSET dung schema S7 voi TTL 300s, hash mat do nghi trua (TTL=-2 luc 11:56), khong sua code.
+- **Thay doi**: them `source='dnse_ws'` + `leader_fence` (doc `dnse:ws:fence`, fail-open 0) vao XADD trong `vnbroker_adapter.py:273-288`; test moi `market_data/tests/test_dnse_ws_publish_source_1222.py`. Khong hoi to backlog (bridge giu `rest` cho entry cu), khong sua compose/WS writer/depth writer.
+- **Gate that**: VPS image `:cutover`, DB tam, Redis db15, teardown WITH (FORCE): RED `KeyError: 'source'` exit 1; GREEN targeted 92/92 exit 0; E2E writer→Redis→bridge→DB 1/1 exit 0 (lan dau fail do test doc bytes, da sua); regression 125/125 exit 0; `manage.py check` exit 0. Chi tiet lenh + output: `docs/evidence/dnse-ws-live-fix-1221/gates.md` muc live-fix-2.
+- **CHUA CHAY**: deploy + live verify buoi chieu 22/12 do coordinator; worker khong push/merge/deploy.
+
 ## Entry 786: HOST-LEGACY-CLEAN-1224 — xoá legacy PaperTradePanel refs ở host (2026-12-24)
 
 - **Slice/Branch**: `HOST-LEGACY-CLEAN-1224` / `feat/host-legacy-clean-1224` từ `origin/dev @ c8c91a9f7`; worktree `wt/host-legacy-clean-1224`; agent `muse-oc-host` (claim CAS `HOST-LEGACY-CLEAN-1224`).
@@ -14,35 +35,6 @@
 - **CHƯA CHẠY (waiver đã phê duyệt ở gates §8)**: AC9 gọi HTTP thật có PAT `market:read` — chỉ đối chiếu qua `get_depth_snapshot` (đường đọc thật của view). Backlog `analytics_heavy` (~2800 task beat hết hạn) là việc riêng ngoài slice; chuỗi enqueue DEC-08 còn lại tự chạy khi backlog thông. Evidence: `docs/evidence/dnse-live-soak-1224/gates.md`.
 
 
-## Entry 782: S9-QUEUE-ALLOWLIST-REROUTE-1222 (Slice 3, DEC-01) — allowlist default-celery 49→24, 25 task chuyen 5 queue chuyen biet (2026-12-23)
-
-- **Slice/Branch**: `S9-QUEUE-ALLOWLIST-REROUTE-1222` / `feat/s9-queue-allowlist-reroute-1222` tu `origin/dev @ 89bd632cf`. Plan `docs/PLAN_S9_QUEUE_ALLOWLIST_REROUTE_1222.md` @9f78241ed; B4 `docs/evidence/s9-queue-allowlist-reroute-1222/B4-consensus.md`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/subq-savant-1.4-free#max`; worker `opencode/muse-ember-1.1-free#max`; B3 r2 `opencode/subq-savant-1.4-free#max` + `opencode-go/beam-contributor#max` (AGREE, 0 blocker/0 major).
-- **Thay doi**: `queue_policy.py` them 25 task DEC-01 vao dung domain dich (`backfill_bulk_lane` 3, `offhours_eod` 1, `offhours_enrichment` 11, `manual_operations` 6) + domain moi `analytics_heavy_lane` queue `analytics_heavy` (4 task; 2 periodic `detect_*` chuyen tu `market_serving_analytics`, moi periodic name chi o 1 domain); `LEGACY_ROUTE_OVERRIDES` += 25 (`-> celery`) + moi `LEGACY_SCHEDULER_QUEUE_OVERRIDES` 5 entry doi queue that theo bang triple §5.1, `build_scheduler_queue_map()` flag-aware. `settings.py`: 11 beat IN_BEAT that dung `SCHEDULER_QUEUE_MAP.get(map_key, queue_dich)` (key theo tung entry, gom `daily-db-backup-2am` bo literal `celery`). `queue_allowlist.py`: xoa dung 25, con 24 task §3.1. Evidence JSON: `total:24`, `status:OWNER_APPROVED`, decision DEC-01. Khong doi logic task/payload, khong sua compose.
-- **Tests & Gates (VPS 14.225.255.47, image `:cutover`, src mount, DB tam rieng tung lan, Redis db15, teardown DROP WITH (FORCE))**: baseline AC5 tai `89bd632cf` do truoc khi sua = `Ran 46 tests OK` exit 0; RED baseline+test moi = `Ran 20, FAILED (failures=4, errors=2)` exit 1; GREEN classification `Ran 20 OK` exit 0; AC5 regression 4 module `Ran 52 OK` exit 0 (46+6 moi, 0 do moi); `manage.py check` exit 0; mutation xoa route `ingest_daily_prices` tren ban copy VPS → dung 2 test do (UNCLASSIFIED + router), exit 1; `normalize-eol` exit 0. Chi tiet: `docs/evidence/s9-queue-allowlist-reroute-1222/gates.md`.
-- **CHUA CHAY**: AC6 post-deploy (consumer that + LLEN du 5 queue, compose ghcr/core thieu `backfill_bulk`) thuoc B9/coordinator; rollout/rollback DB `PeriodicTask.queue` chi co co che, chua chay that. Worker khong push/merge/deploy.
-
-## Entry 780: DNSE-WS-LIVE-FIX-1221 live-fix-2 — XADD tick mang source/leader_fence (2026-12-22)
-
-- **Slice/Branch**: `DNSE-WS-LIVE-FIX-1221` / `feat/dnse-ws-live-fix-1221` (da ff `origin/dev` `1d8f96ba2`, khong xung dot). Worker `opencode/hy4-flash-free#high`; coordinator `opencode-go/muse-ember-1.1-free`.
-- **Root cause co file:line**: entry `vninvest:ticks:VNM` 11:28 co `match_type=NormalMatch`, timestamp ISO khong offset — dau van tay cua `_publish_intraday_stream` (`market_data/vnbroker_adapter.py:263-281` truoc fix, goi tu cache-miss `:1514-1525`) XADD khong co `source`/`leader_fence`; bridge `dnse_ws_stream.py:569` gan `rest`, dedup di `rest:` thay vi `ws:{symbol}:{entry}` (`:580-582`). WS writer `_build_stream_fields` (`dnse_ws_stream.py:876-887`) DA co source tu 19/12 — khong phai diem lech. Depth: subscribe dung `['trade','quote']` + 3 symbols (log live 11:49), `subscriptions=2` dem so channel khong phai symbol×channel; writer HSET dung schema S7 voi TTL 300s, hash mat do nghi trua (TTL=-2 luc 11:56), khong sua code.
-- **Thay doi**: them `source='dnse_ws'` + `leader_fence` (doc `dnse:ws:fence`, fail-open 0) vao XADD trong `vnbroker_adapter.py:273-288`; test moi `market_data/tests/test_dnse_ws_publish_source_1222.py`. Khong hoi to backlog (bridge giu `rest` cho entry cu), khong sua compose/WS writer/depth writer.
-- **Gate that**: VPS image `:cutover`, DB tam, Redis db15, teardown WITH (FORCE): RED `KeyError: 'source'` exit 1; GREEN targeted 92/92 exit 0; E2E writer→Redis→bridge→DB 1/1 exit 0 (lan dau fail do test doc bytes, da sua); regression 125/125 exit 0; `manage.py check` exit 0. Chi tiet lenh + output: `docs/evidence/dnse-ws-live-fix-1221/gates.md` muc live-fix-2.
-- **CHUA CHAY**: deploy + live verify buoi chieu 22/12 do coordinator; worker khong push/merge/deploy.
-
-## Entry 776: DEPTH-CHART-0122 (S7) — RealtimeDepthChartView đọc Redis depth từ DNSE WS top_price của S3 (2026-12-19)
-
-- **Slice/Branch**: `DEPTH-CHART-0122` (S7) / `feat/depth-chart-0122` từ `origin/dev @ e4b23a932`. Plan `docs/PLAN_DEPTH_CHART_0122.md` @ `999ce507e`; B4 `docs/evidence/depth-chart-0122/B4-consensus.md`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode/subq-savant-1.4-free#max`; coder `opencode-go/subq-savant-1.4-free#max`; B3 r2 `opencode/hy4-flash-free#high` + `opencode-go/beam-contributor#max` (AGREE + reservation, 0 blocker/0 major).
-- **Thay đổi**: `vninvest_core/settings.py` +2 flag `DEPTH_CHART_WS_ENABLED` (default false) / `DEPTH_CHART_STALE_SECONDS` (default 60); mới `market_serving/depth_source.py` đọc hash `vninvest:depth:{SYM}` do S3 ghi (hash, TTL 300s), decode `json.loads → ast.literal_eval → raw`, map side/level qua `_map_level` (`_QTY_KEYS` qtty→quantity→q→volume→matchQtty, `_PRICE_KEYS` price→matchPrice→p), validate số hữu hạn >0 (bool bị loại), level `{price, volume, size}` với `size==volume`, `data_quality` realtime/partial/unavailable 1 giá trị/ca, Redis client timeout 1s + `reset_redis_client()`; `market_serving/native_views.py` `RealtimeDepthChartView.get` flag-aware, flag off giữ nguyên payload cũ 7 khóa.
-- **Tests & Gates (VPS staging 14.225.255.47, image `vninvest-core-api:cutover`, DB tạm `depth0122`, Redis db3, teardown DROP WITH (FORCE))**: RED stage 1 trên baseline `e4b23a932` + test mới = `ImportError: depth_source` (`Ran 1 test`, errors=1); RED stage 2 (có `depth_source`, view chưa wire) = `Ran 34 tests`, `FAILED (failures=27, skipped=1)` assert-level; GREEN = `Ran 68 tests`, `OK`, exit 0, gồm `test_redis_integration_roundtrip ... ok` (không skipped, Redis db3 thật, seed ZZTEST + EXPIRE 60 + DEL, `EXISTS 0`). AC8 baseline `e4b23a932`: 4 module legacy `Ran 34 tests`, `OK` ⇒ 0 đỏ mới. `manage.py check` exit 0; `makemigrations --check --dry-run` "No changes detected" exit 0; `normalize-eol` exit 0; `check-multi-agent`/`check-lessons`/`check-experiment-env` exit 0. `ruff` CHƯA CHẠY (repo không có ruff config).
-- **Chưa làm**: AC9 live post-deploy CHƯA CHẠY — chờ phiên thứ Hai 2026-12-21 09:00 ICT (`docker exec vninvest-core-redis redis-cli -n 3 HGETALL vninvest:depth:VNM` + `curl -H "Authorization: Bearer <PAT market:read>" https://docker.edusuccess.vn/core/v1/realtime/depth-chart/VNM/`). R-A (schema/nhịp live `top_price`) vẫn mở về mặt sự thật; KHÔNG tuyên bố production correctness trước AC9.
-- **Evidence**: `docs/evidence/depth-chart-0122/gates.md`.
-## Entry 782: S9-QUEUE-ALLOWLIST-REROUTE-1222 (Slice 3 theo DEC-01) — allowlist 49→24, 25 task nặng chuyển queue chuyên biệt (2026-12-22)
-
-- **Slice/Branch**: `S9-QUEUE-ALLOWLIST-REROUTE-1222` / `feat/s9-queue-allowlist-reroute-1222` từ `origin/dev @ 89bd632cf`. Thực thi văn bản thẩm định `HANDOFF_DNSE_MASTER_PLAN_AUDIT_DECISIONS_AND_EXECUTION_2026-12-22.md` Slice 3 (DEC-01). Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/subq-savant-1.4-free#max`; worker `opencode/muse-ember-1.1-free#max`; B3+B8 auditors `subq@opencode` + `beam@opencode-go` (qua 2 vòng mỗi cổng).
-- **Thay đổi**: `queue_policy.py` thêm domain `analytics_heavy_lane` (queue `analytics_heavy`) + route cho 25 task theo DEC-01 (`backfill_bulk` 3, `enrichment_eod` 1, `enrichment_offhours` 11, `manual_on_demand` 6, `analytics_heavy` 4) kèm `periodic_tasks` cho 11 task IN_BEAT thật; `LEGACY_SCHEDULER_QUEUE_OVERRIDES` + `build_scheduler_queue_map()` flag-aware cho rollback cả beat; `queue_allowlist.py` còn đúng **24 task**; evidence JSON cập nhật `total: 24`, `OWNER_APPROVED` (ghi chú phê chuẩn qua DEC-01 của văn bản thẩm định thay mặt Owner).
-- **Kiểm chứng**: inventory trong container = explicit SRC_ROOT = 106 task, 0 UNCLASSIFIED; classification 20/20, AC5 regression 52/52 so baseline 46/46 (0 đỏ mới); mutation xóa route / gieo trùng periodic / đổi queue sampler đều đỏ đúng. B8 PASS x2 ở vòng cuối.
-- **Merge + deploy**: PR #750 merged `810db78ce`; deploy staging PASS cùng đợt compose passthrough (đã có từ live-fix). Verify sau deploy: core-worker consume đủ `backfill_bulk`/`screener`, realtime-prefetch consume `realtime_catchup`; LLEN queue mới = 0 lúc mới lên (chưa có task đến), `celery` còn 6.578 tồn đọng cũ đang rút dần.
-- **Còn treo**: AC6 theo dõi LLEN/throughput các queue mới qua sampler S9 ở các phiên tới (lag chỉ kết luận sau đủ mẫu); dọn DB test sót của các lượt chạy trước đã thực hiện ở B9 này.
 ## Entry 784: MOBILE-WS-TICKET-1222 (Slice 4A) — mobile WS ticket-only, bỏ ?token= (2026-12-23)
 
 - **Slice/Branch**: `MOBILE-WS-TICKET-1222` / `feat/mobile-ws-ticket-1222` từ `origin/dev @ f537468f0`. Theo văn bản thẩm định Slice 4 mục 1. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/subq-savant-1.4-free#max`; worker `opencode-go/iceman-contributor-free` (dự trữ lên thay muse-ember-oc lỗi tuyến); B3+B8 auditors `subq@opencode` + `beam@opencode-go`.
@@ -50,6 +42,7 @@
 - **Kiểm chứng**: RED trên code cũ (16 failed/1 passed) → GREEN vitest 19/19 + `check:mobile` PASS; mutation cache-ticket-cũ và bỏ generation-check đều đỏ đúng. B8 PASS x2 (beam + subq-oc) trước hardening AbortController sau-audit (coordinator spot-check diff). Type-check mobile CHƯA XÁC MINH (thiếu typescript trong môi trường — ghi trung thực trong gates).
 - **Merge**: PR #752 merged `90ee2c764` (gồm hardening AbortController trước merge). Mobile app build thật/đưa lên store nằm ngoài slice này (AC6 B9 khi phát hành app).
 - **Còn lại**: Slice 4B widget SSE ticket-only ở repo `vninvestcharts-widget`; tắt flag `?token=` toàn hệ thống chờ đủ 3 cổng DEC-02 (cả hai slice ship + telemetry 7 ngày token=0 theo ngưỡng DEC-03).
+
 ## Entry 783: DNSE-WS-LIVE-FIX-1221 (vòng 3) — bridge hết đói slot + subscribe trade_extra (2026-12-23)
 
 - **Phát hiện live 23/12 (Slice 2 của văn bản audit)**: WS nối thật, frames_trade tăng, depth hash cập nhật liên tục — nhưng DB vẫn 0 tick `dnse_ws` vì bridge bị đói slot trên queue `realtime_prefetch` (LLEN 741→827, 494 task bridge xếp hàng sau shard HTTP chậm, task chạy 27s mới xong).
@@ -58,6 +51,27 @@
 - **Kiểm chứng**: RED baseline → GREEN targeted + regression trên VPS; B8 hai vòng (beam PASS, subq-oc AGREE sau khi đóng O1-O3 bằng probe; nemotron AGREE ở vòng live-fix-2 trước đó).
 - **Merge + deploy**: PR #751 merged `11a86503b`; deploy staging PASS. Verify live ngay sau deploy (23/12 ~14:17 ICT): bridge pending 200→0, lag→0, 0 discard; DB hôm nay 6.737 tick `dnse_ws` (backlog entry cũ phần lớn UNKNOWN do side rỗng thời điểm đó; entry mới sau deploy có BUY/SELL + NormalMatch đúng, VNM mới nhất 14:17 giá 53.80→54.60); depth hash VNM tồn tại cập nhật 14:17:48; frames_trade +297/phút.
 - **Còn treo**: AC2 đơn vị/trần subscriptions_max thật (probe tăng dần) + AC12 soak trọn phiên — đo ở các phiên tới; side UNKNOWN của backlog 21-22/12 giữ nguyên lịch sử (không hồi tố).
+
+## Entry 782: S9-QUEUE-ALLOWLIST-REROUTE-1222 (Slice 3, DEC-01) — allowlist default-celery 49→24, 25 task chuyen 5 queue chuyen biet (2026-12-23)
+
+> Gộp 2 bản Entry 782 trùng (cùng Slice 3 / S9-QUEUE-ALLOWLIST-REROUTE-1222); giữ số 782.
+
+
+- **Slice/Branch**: `S9-QUEUE-ALLOWLIST-REROUTE-1222` / `feat/s9-queue-allowlist-reroute-1222` tu `origin/dev @ 89bd632cf`. Plan `docs/PLAN_S9_QUEUE_ALLOWLIST_REROUTE_1222.md` @9f78241ed; B4 `docs/evidence/s9-queue-allowlist-reroute-1222/B4-consensus.md`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/subq-savant-1.4-free#max`; worker `opencode/muse-ember-1.1-free#max`; B3 r2 `opencode/subq-savant-1.4-free#max` + `opencode-go/beam-contributor#max` (AGREE, 0 blocker/0 major).
+- **Thay doi**: `queue_policy.py` them 25 task DEC-01 vao dung domain dich (`backfill_bulk_lane` 3, `offhours_eod` 1, `offhours_enrichment` 11, `manual_operations` 6) + domain moi `analytics_heavy_lane` queue `analytics_heavy` (4 task; 2 periodic `detect_*` chuyen tu `market_serving_analytics`, moi periodic name chi o 1 domain); `LEGACY_ROUTE_OVERRIDES` += 25 (`-> celery`) + moi `LEGACY_SCHEDULER_QUEUE_OVERRIDES` 5 entry doi queue that theo bang triple §5.1, `build_scheduler_queue_map()` flag-aware. `settings.py`: 11 beat IN_BEAT that dung `SCHEDULER_QUEUE_MAP.get(map_key, queue_dich)` (key theo tung entry, gom `daily-db-backup-2am` bo literal `celery`). `queue_allowlist.py`: xoa dung 25, con 24 task §3.1. Evidence JSON: `total:24`, `status:OWNER_APPROVED`, decision DEC-01. Khong doi logic task/payload, khong sua compose.
+- **Tests & Gates (VPS 14.225.255.47, image `:cutover`, src mount, DB tam rieng tung lan, Redis db15, teardown DROP WITH (FORCE))**: baseline AC5 tai `89bd632cf` do truoc khi sua = `Ran 46 tests OK` exit 0; RED baseline+test moi = `Ran 20, FAILED (failures=4, errors=2)` exit 1; GREEN classification `Ran 20 OK` exit 0; AC5 regression 4 module `Ran 52 OK` exit 0 (46+6 moi, 0 do moi); `manage.py check` exit 0; mutation xoa route `ingest_daily_prices` tren ban copy VPS → dung 2 test do (UNCLASSIFIED + router), exit 1; `normalize-eol` exit 0. Chi tiet: `docs/evidence/s9-queue-allowlist-reroute-1222/gates.md`.
+- **CHUA CHAY**: AC6 post-deploy (consumer that + LLEN du 5 queue, compose ghcr/core thieu `backfill_bulk`) thuoc B9/coordinator; rollout/rollback DB `PeriodicTask.queue` chi co co che, chua chay that. Worker khong push/merge/deploy.
+
+
+---
+
+
+- **Slice/Branch**: `S9-QUEUE-ALLOWLIST-REROUTE-1222` / `feat/s9-queue-allowlist-reroute-1222` từ `origin/dev @ 89bd632cf`. Thực thi văn bản thẩm định `HANDOFF_DNSE_MASTER_PLAN_AUDIT_DECISIONS_AND_EXECUTION_2026-12-22.md` Slice 3 (DEC-01). Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/subq-savant-1.4-free#max`; worker `opencode/muse-ember-1.1-free#max`; B3+B8 auditors `subq@opencode` + `beam@opencode-go` (qua 2 vòng mỗi cổng).
+- **Thay đổi**: `queue_policy.py` thêm domain `analytics_heavy_lane` (queue `analytics_heavy`) + route cho 25 task theo DEC-01 (`backfill_bulk` 3, `enrichment_eod` 1, `enrichment_offhours` 11, `manual_on_demand` 6, `analytics_heavy` 4) kèm `periodic_tasks` cho 11 task IN_BEAT thật; `LEGACY_SCHEDULER_QUEUE_OVERRIDES` + `build_scheduler_queue_map()` flag-aware cho rollback cả beat; `queue_allowlist.py` còn đúng **24 task**; evidence JSON cập nhật `total: 24`, `OWNER_APPROVED` (ghi chú phê chuẩn qua DEC-01 của văn bản thẩm định thay mặt Owner).
+- **Kiểm chứng**: inventory trong container = explicit SRC_ROOT = 106 task, 0 UNCLASSIFIED; classification 20/20, AC5 regression 52/52 so baseline 46/46 (0 đỏ mới); mutation xóa route / gieo trùng periodic / đổi queue sampler đều đỏ đúng. B8 PASS x2 ở vòng cuối.
+- **Merge + deploy**: PR #750 merged `810db78ce`; deploy staging PASS cùng đợt compose passthrough (đã có từ live-fix). Verify sau deploy: core-worker consume đủ `backfill_bulk`/`screener`, realtime-prefetch consume `realtime_catchup`; LLEN queue mới = 0 lúc mới lên (chưa có task đến), `celery` còn 6.578 tồn đọng cũ đang rút dần.
+- **Còn treo**: AC6 theo dõi LLEN/throughput các queue mới qua sampler S9 ở các phiên tới (lag chỉ kết luận sau đủ mẫu); dọn DB test sót của các lượt chạy trước đã thực hiện ở B9 này.
+
 ## Entry 781: DNSE-WS-PROVENANCE-FIX-1222 (Slice 1 P0 theo audit) — gỡ nhãn giả dnse_ws khỏi REST publish (2026-12-22)
 
 - **Slice/Branch**: `DNSE-WS-PROVENANCE-FIX-1222` / `feat/dnse-ws-provenance-fix-1222` từ `origin/dev @ 57cd89f64`. Thực thi văn bản thẩm định `HANDOFF_DNSE_MASTER_PLAN_AUDIT_DECISIONS_AND_EXECUTION_2026-12-22.md` Slice 1 (CONTRA-1 CRITICAL / CONTRA-2 / một phần CONTRA-6). Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/subq-savant-1.4-free#max`; worker `opencode/hy4-flash-free#high`; B3+B8 auditors `subq@opencode` + `nemotron-super@opencode` (beam bị Owner loại khỏi pool hôm nay vì rate-limit).
@@ -66,6 +80,7 @@
 - **Dọn dữ liệu B9**: audit 22/12 khớp mẫu của worker (2.585 row nhãn giả / 215 nhóm trùng / 287 row dư) → `--apply` xóa 287 row trùng giữ min(id); dọn 25.131 consumer chết (tên cũ chứa pid, idle>3600000ms, pending=0) trên 149 stream group. Row `dnse_ws` lịch sử 22/12 còn lại 2.298 dòng (đã dedup) vẫn mang nhãn ô nhiễm theo CONTRA-1 — không dùng làm bằng chứng AC3.
 - **Merge**: PR #748 merged `15ab612f0` (gồm compose passthrough `4c429e5a2`); deploy staging PASS cùng đợt.
 - **Còn lại**: verify live `frames_trade > 0` bằng tick WS thật ở phiên kế tiếp (22/12 đã đóng cửa lúc deploy); AC6 phần script hoá dọn consumer cho các lần sau nằm trong gates của slice này.
+
 ## Entry 780: DNSE-WS-LIVE-FIX-1221 — sửa bridge bị discard (expire 10s) + mapping frame thật + source field (2026-12-22)
 
 - **Slice/Branch**: `DNSE-WS-LIVE-FIX-1221` / `feat/dnse-ws-live-fix-1221` từ `origin/dev @ c9c704e96`. Bugfix khẩn phát hiện qua live verification S3 ngày 21/12 (không qua B3 riêng — waiver ghi trong plan slice: sửa trong phiên để kịp verify live). Coordinator `opencode-go/muse-ember-1.1-free`; coder vòng 1 `subq@opencode-go`, vòng 2 `hy4@opencode#high`; B8: beam PASS + iceman PASS (vòng 1), beam PASS + iceman PASS (vòng 2, nemotron chốt thay bị hủy khi đã đủ 2 ghế).
@@ -73,6 +88,7 @@
 - **Thay đổi**: bỏ `expire_seconds` cho bridge (idempotent qua consumer group + dedup entry ID); `_frame_datetime` chuyển Go/epoch/ISO/dict-repr → ISO ICT; trade map đúng `matchPrice/matchQtty`, quote chỉ ghi depth (không tick 0) với metric frames; depth `bid/offer` + `updated_at` đúng schema S7; `_publish_intraday_stream` (adapter) thêm `source='dnse_ws'` + `leader_fence`; bridge per-entry dead-letter + ack sau ghi. Kèm compose passthrough queue S9 (coordinator, commit riêng dùng đường đặc biệt của pre-commit cho file deny-list).
 - **Kiểm chứng**: RED baseline → GREEN live_frames + S3/S7 (88 tests) + E2E Redis thật writer→stream→bridge→DB; B8 mutation expire/mapping/source đều đỏ đúng. Sau deploy (PR #747 `dd706d35e` + compose): bridge pending 200→0, lag→0, 0 discard; DB 22/12 có **2.585 tick `dnse_ws`** (VNM mới nhất 14:29 ICT).
 - **Còn treo**: AC2 đơn vị/trần subscriptions thật + AC12 soak (S3) đo ở các phiên kế; depth hash chỉ sống trong phiên (TTL 300s) — kiểm chứng buổi sáng mai cùng lúc mở phiên; các entry lịch sử 21/12 ghi nhãn `rest` giữ nguyên (không hồi tố).
+
 ## Entry 779: BACKPRESSURE-OBS-0122 (S9) — tách queue realtime_catchup/backfill_bulk + SOC observability (2026-12-22)
 
 - **Slice/Branch**: `BACKPRESSURE-OBS-0122` (S9) / `feat/backpressure-obs-0122` từ `origin/dev @ c9c704e96`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/subq-savant-1.4-free#max`; coder `opencode-go/iceman-contributor-free` (worker chính muse-ember-oc chết quota/lỗi tuyến); B3/B8 auditors `subq@opencode` + `beam@opencode-go` (qua 3 vòng B3, 3 vòng B8).
@@ -80,6 +96,7 @@
 - **Kiểm chứng**: targeted 35→68 tests GREEN trên VPS qua các vòng fix; AC7 118/118 đối chiếu baseline 83/83 (0 đỏ mới); mutation các điểm cốt lõi (bỏ Ignore, thêm lại queue=, phá route) đều đỏ đúng. B8 cuối: beam PASS + subq-oc PASS (hẹp ở diff N1).
 - **Merge**: PR #745 merged `2dbcee8f6`. Compose passthrough cho queue mới (`realtime_catchup` vào realtime-prefetch worker; `backfill_bulk`/`screener`/`webhooks_queue` vào core-worker) do coordinator thêm kèm slice DNSE-WS-LIVE-FIX-1221 và deploy chung đợt đó — AC8 (consumer thật trên staging) xác minh ở đợt deploy đó.
 - **Còn treo**: Owner phê chuẩn allowlist 49 task default; beat ERROR log count=1 mỗi lần defer là hành vi đã đo (không phải lỗi); throughput/lag thật chỉ có sau sampler chạy trên staging.
+
 ## Entry 778: CREDENTIAL-HARDENING-0122 (S5b) — telemetry auth, dual-pepper PAT, GETDEL ticket (2026-12-20)
 
 - **Slice/Branch**: `CREDENTIAL-HARDENING-0122` (S5b) / `feat/credential-hardening-0122` từ `origin/dev @ 1db7c4787`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/subq-savant-1.4-free#max`; worker `opencode-go/iceman-contributor-free` (dự trữ lên thay `muse-ember@opencode` chết quota ngay khi dispatch); B3/B8 auditors `subq@opencode` + `beam@opencode-go`.
@@ -88,6 +105,7 @@
 - **Kiểm chứng**: RED trên baseline (25 tests fail-before) → GREEN 25/25 hardening + AC8 153/153 trên VPS; B8 tự chạy lại + Redis thật cross-process GETDEL (2 subprocess chỉ 1 thắng; bản non-atomic cho cả hai thắng — test bắt được lỗi), mutation rehash/watchdog đều đỏ. Dọn 4 DB test sót của coder (`test_test_credhard0122_*` → 0).
 - **Merge + deploy**: PR #744 merged `a1d867f96`; compose passthrough `a4ad396b7`; deploy staging PASS.
 - **CHƯA CHẠY / cổng tiếp theo**: AC4 đo rolling 7 ngày `token=0` (telemetry mới deploy, cần chờ đủ cửa sổ + `WS_AUTH_DAILY_MIN_SUCCESS` do Owner chốt sau số đo đầu) — **chỉ khi đạt mới được tắt `?token=`**; widget/mobile ticket-only là workstream riêng ở repo widget; rotate pepper thật + gỡ PREVIOUS theo runbook khi dormant count = 0 đúng mẫu đã kiểm.
+
 ## Entry 777: VN-BROKER-312-UPGRADE-1219 — nâng pin vnbroker 3.12.0, bỏ shim private WS (2026-12-19)
 
 - **Slice/Branch**: `VN-BROKER-312-UPGRADE-1219` / `feat/vn-broker-312-upgrade-1219` từ `origin/dev @ 1a7fde7d4`. Đây là slice tiêu thụ bản vnbroker 3.12.0 đã publish từ slice VNBROKER-HARDEN-0120 ở repo vnbroker (PR #11 + Release v3.12.0 trên PyPI). Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/subq-savant-1.4-free#max`; worker `opencode-go/iceman-contributor-free` (dự trữ lên thay `muse-ember@opencode` chết quota — đúng cơ chế phân vai Owner 19/12); B8 auditors `subq@opencode` AGREE + `beam@opencode-go` PASS.
@@ -95,13 +113,27 @@
 - **Kiểm chứng**: RED trên image 3.11.0 (AST gate 6 vi phạm) → GREEN 59/59 S3 tests trên image mới báo `vnbroker 3.12.0`; AC4 full 290 tests đúng baseline mở rộng (6F+1E cũ) 0 đỏ mới; B8 tự chạy lại + mutation (thêm lại private access / ép watchdog luôn bắn đều đỏ). `pip show` trong image trả "not found" dù import thấy 3.12.0 — lệnh verify đúng là `vnbroker.__version__`.
 - **Merge + deploy**: PR #743 merged `7c64f1cf1`; deploy staging PASS, container xác minh `vnbroker.__version__ == 3.12.0`.
 - **Backfill 14–16/12 đi kèm**: phát hiện chỉ 63 mã có tick `dnse_system` (backfill chọn lọc trước đó) trong khi DailyPrice đủ 3 ngày — đã chạy backfill toàn universe từ DailyPrice (973 mã × 3 ngày = 2.919 cặp) qua DNSE tape trong budget S1/circuit S2, nhịp thận trọng (nghỉ 65s khi hết budget, tự dừng khi circuit mở/lỗi dồn): đạt 2.900/2.919 cặp trước khi deploy cắt container, phát hành lại phần còn thiếu ngay sau deploy (skip các cặp đã đủ). Chuỗi enrichment (bars/facts) không queue được từ shell trực tiếp (broker localhost) — cần lượt synthesize riêng nếu bars thiếu.
-## Entry 776: DEPTH-CHART-0122 (S7) — depth chart đọc Redis top_price từ WS, fail-closed (2026-12-19)
+
+## Entry 776: DEPTH-CHART-0122 (S7) — RealtimeDepthChartView đọc Redis depth từ DNSE WS top_price của S3 (2026-12-19)
+
+> Gộp 2 bản Entry 776 trùng (cùng S7 / DEPTH-CHART-0122); giữ số 776 (PR #742).
+
+
+- **Slice/Branch**: `DEPTH-CHART-0122` (S7) / `feat/depth-chart-0122` từ `origin/dev @ e4b23a932`. Plan `docs/PLAN_DEPTH_CHART_0122.md` @ `999ce507e`; B4 `docs/evidence/depth-chart-0122/B4-consensus.md`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode/subq-savant-1.4-free#max`; coder `opencode-go/subq-savant-1.4-free#max`; B3 r2 `opencode/hy4-flash-free#high` + `opencode-go/beam-contributor#max` (AGREE + reservation, 0 blocker/0 major).
+- **Thay đổi**: `vninvest_core/settings.py` +2 flag `DEPTH_CHART_WS_ENABLED` (default false) / `DEPTH_CHART_STALE_SECONDS` (default 60); mới `market_serving/depth_source.py` đọc hash `vninvest:depth:{SYM}` do S3 ghi (hash, TTL 300s), decode `json.loads → ast.literal_eval → raw`, map side/level qua `_map_level` (`_QTY_KEYS` qtty→quantity→q→volume→matchQtty, `_PRICE_KEYS` price→matchPrice→p), validate số hữu hạn >0 (bool bị loại), level `{price, volume, size}` với `size==volume`, `data_quality` realtime/partial/unavailable 1 giá trị/ca, Redis client timeout 1s + `reset_redis_client()`; `market_serving/native_views.py` `RealtimeDepthChartView.get` flag-aware, flag off giữ nguyên payload cũ 7 khóa.
+- **Tests & Gates (VPS staging 14.225.255.47, image `vninvest-core-api:cutover`, DB tạm `depth0122`, Redis db3, teardown DROP WITH (FORCE))**: RED stage 1 trên baseline `e4b23a932` + test mới = `ImportError: depth_source` (`Ran 1 test`, errors=1); RED stage 2 (có `depth_source`, view chưa wire) = `Ran 34 tests`, `FAILED (failures=27, skipped=1)` assert-level; GREEN = `Ran 68 tests`, `OK`, exit 0, gồm `test_redis_integration_roundtrip ... ok` (không skipped, Redis db3 thật, seed ZZTEST + EXPIRE 60 + DEL, `EXISTS 0`). AC8 baseline `e4b23a932`: 4 module legacy `Ran 34 tests`, `OK` ⇒ 0 đỏ mới. `manage.py check` exit 0; `makemigrations --check --dry-run` "No changes detected" exit 0; `normalize-eol` exit 0; `check-multi-agent`/`check-lessons`/`check-experiment-env` exit 0. `ruff` CHƯA CHẠY (repo không có ruff config).
+- **Chưa làm**: AC9 live post-deploy CHƯA CHẠY — chờ phiên thứ Hai 2026-12-21 09:00 ICT (`docker exec vninvest-core-redis redis-cli -n 3 HGETALL vninvest:depth:VNM` + `curl -H "Authorization: Bearer <PAT market:read>" https://docker.edusuccess.vn/core/v1/realtime/depth-chart/VNM/`). R-A (schema/nhịp live `top_price`) vẫn mở về mặt sự thật; KHÔNG tuyên bố production correctness trước AC9.
+- **Evidence**: `docs/evidence/depth-chart-0122/gates.md`.
+
+---
+
 
 - **Slice/Branch**: `DEPTH-CHART-0122` (S7) / `feat/depth-chart-0122` từ `origin/dev @ e4b23a932`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode/subq-savant-1.4-free#max`; coder `opencode-go/subq-savant-1.4-free#max` (phân vai Owner 19/12: 1 subq planner, 1 subq coder); B3 auditors hy4 + beam (thay deepseek/mimo chết quota); B8 auditors `hy4` + `beam` PASS x2.
 - **Thay đổi**: `market_serving/depth_source.py` mới (223 dòng) + wiring view (+5): đọc Redis hash `vninvest:depth:{symbol}` do S3 ghi, decode repr an toàn (json→ast.literal_eval→raw fail-closed), level `{price, volume, size}` (size==volume khớp cả web widget lẫn enterprise tarball 0.4.7-ent đòi `size`), chuỗi qty qtty→quantity→q→volume→matchQtty qua `_map_level` duy nhất, validate số (loại bool/âm/NaN), `data_quality` realtime/partial/unavailable một giá trị/ca, stale 60s cấu hình được, taxonomy unavailable 4 loại HTTP 200, flag `DEPTH_CHART_WS_ENABLED` default tắt giữ nguyên đường cũ. 68 test mới gồm integration Redis db3 thật (không skipped).
 - **B8 bắt được**: consumer enterprise đòi `size` (plan đầu chỉ có `volume`) — đã sửa thành additive cả hai field từ B3.
 - **Merge + deploy**: PR #742 merged `1d57e8fb6`; deploy staging PASS (sha + _QTY_KEYS present + health ok). Flag vẫn tắt mặc định cho tới khi AC9 live đạt.
 - **CHƯA CHẠY**: AC9 live top_price thứ Hai 21/12 (schema/nhịp/qtty thật, triage nhánh S3-gap vs parser-gap theo plan D10); limitation enterprise binding (unavailable-200 thành bảng rỗng phía FE) là follow-up slice FE. Cấm tuyên bố production correctness trước AC9.
+
 ## Entry 775: DNSE-WS-REALTIME-0121 (S3) — DNSE WebSocket realtime → Redis Streams → IntradayTick (2026-12-19)
 
 - **Slice/Branch**: `DNSE-WS-REALTIME-0121` (S3) / `feat/dnse-ws-realtime-0121` từ `origin/dev @ c6010a51b`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/beam-contributor#max`; coder cuối `opencode-go/subq-savant-1.4-free#max` (theo chỉ đạo Owner 19/12: 1 subq làm coder — iceman-go bị dừng giữa lượt fix B8 vòng 1, partial giữ nguyên được tiếp quản); B3 auditors subq-go + deepseek/hy4 (thay quota); B8 requiries qua 3 vòng: subq-go NEED_REVISION → nemotron PASS (local) vs deepseek NEED_REVISION → fix handler → deepseek AGREE + hy4 PASS (client thật).
@@ -109,6 +141,7 @@
 - **Bắt được bằng B8 (test xanh giả)**: constructor sai chữ ký, tên kênh sai định dạng, BLOCK 0 treo loop, handler không gắn (0 tick), cycle không bọc lỗi, dedup thiếu symbol, env-file không tới container — tất cả đã fix + mutation đỏ đúng.
 - **Merge + deploy**: PR #741 merged `f815fa1e2`; deploy staging PASS; ops bật `extra['dnse_ws'].enabled=true` (hot VNM/VCB/HPG, tối đa 50 mã/conn) — ngoài phiên service fail-closed không kết nối. Lưu ý: `settings.py` từng bị hỏng UTF-16LE do PowerShell redirect giữa chừng, đã restore + tái áp đúng +29 dòng và kiểm chứng chạy thật.
 - **CHƯA CHẠY (live thứ Hai 21/12)**: AC2 đơn vị/trần subscriptions_max thật, AC3 tick thật vào stream+DB, AC9 runtime, AC11 post-deploy quan sát, AC12 soak 8h/retention; lệnh copy-paste ở `gates.md` mục B9. Rủi ro: `_message_handler` là API private của vnbroker — nâng cấp package phải kiểm tra lại điểm này; dedupe REST theo batch vẫn có thể trùng giữa 2 batch khác nhau.
+
 ## Entry 774: ROUTING-BY-STRENGTH-0121 (S4) B9 addendum — B8 PASS/AGREE, merge #740, deploy + ops purpose listing (2026-12-19)
 
 - **B8**: vòng 1 iceman-go PASS + subq-oc NEED_REVISION (F1 company/financials thiếu vòng fallback) → fix `60960ce11` → vòng 2 iceman-go PASS + subq-oc AGREE (0 blocker/major cả hai, mutation cắt chain đều đỏ đúng test). Chi tiết Entry 773.
@@ -116,6 +149,7 @@
 - **Ops**: `SystemBrokerCredential(provider='dnse').allowed_purposes` thêm `'listing'` (trước: backfill/realtime) — resolver `resolve_dnse_credentials('listing')` trả credential OK.
 - **AC8 một phần**: metrics key domain mới `core:1:metrics:provider:VCI:corporate_actions:success:1h` đã tồn tại trên staging sau deploy (wiring corporate sống). Đo đầy đủ theo bảng §4.3 (từng key provider×domain + kỳ vọng PASS/FAIL) cần cửa sổ traffic phiên — CHƯA CHẠY phần còn lại; AC11 p95 company CHƯA CHẠY.
 - **Còn lại**: reservation F2 (chain không narrow theo config), F3 (tape-history entrypoint không qua bảng), F5 (AC6 mới kiểm key string), F7 hygiene tài liệu; theo dõi metrics `empty` của KBS/DNSE sau deploy (KBS IP-block, range 30d DNSE chưa xác minh trên path realtime_price).
+
 ## Entry 773: ROUTING-BY-STRENGTH-0121 (S4) — bảng routing domain→provider SSOT, wire entrypoint, corporate_actions/listing circuit+metrics (2026-12-18)
 
 - **Slice/Branch**: `ROUTING-BY-STRENGTH-0121` (S4) / `feat/routing-by-strength-0121` từ `origin/dev @ 5b10f733d` (plan `docs/PLAN_ROUTING_BY_STRENGTH_0121.md` @ `948d0848a`; HEAD evidence `8a470d57c` chỉ docs). Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/beam-contributor#max`; coder `opencode-go/subq-savant-1.4-free#max`; B3 auditors `opencode-go/iceman-contributor-free` (highest-variant: none-available) + `opencode/subq-savant-1.4-free#max` (AGREE x2 + reservation → B4 PASS, 6 ràng buộc).
@@ -124,6 +158,58 @@
 - **Chưa làm**: AC8 (đo metrics/budget/circuit sau deploy) và AC11 (p95 company) CHƯA CHẠY — chưa deploy; AC12 phần ops thêm `'listing'` vào `allowed_purposes` ở B9 (resolver hiện fallback common key có warning, đã ghi evidence); full suite không chạy (chỉ matrix + 2 module test mới).
 - **B8-fix vòng 1 (F1 major + F6 minor)**: `fetch_company_info`/`fetch_company_financials` lặp chain SSOT KBS→VCI qua `_company_domain_chain` (helper per-provider trả None khi fail/rỗng; hết chain giữ contract cũ: dict rỗng, không raise); `_acquire_listing_gate` kiểm credential DNSE trước acquire budget. RED `31 tests / 4F + 2E` trên `a4f19a595` → GREEN `31/31` (routing suite `45/45` ở cả legacy và v2 explicit); matrix 2 chế độ `304 tests / 12F` pre-existing y baseline. Chi tiết: `docs/evidence/routing-by-strength-0121/gates.md §10`.
 - **Next**: B8 re-audit 2 ghế độc lập → merge `--ff-only` + deploy B9 → đo AC8 theo bảng đã sửa (`HGET ... tokens`, prefix `core:1:`).
+
+## Entry 772: CUT-DUPLICATE-LOAD-0121 (S6) — session-gate 3 đường 24/7 + cắt khuếch đại lookback (2026-12-18)
+
+- **Slice/Branch**: `CUT-DUPLICATE-LOAD-0121` (S6) / `feat/cut-duplicate-load-0121` từ `origin/dev @ a5baffd3d`; claim amend thêm `market_serving/**` sau B3 (close + new). Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/beam-contributor#max`; coder `opencode-go/iceman-contributor-free`; B3 auditors cặp subq hai provider; B8 `opencode/hy4-flash-free#high` + `opencode-go/subq-savant-1.4-free#max` (thay `deepseek` chết quota workspace).
+- **Thay đổi**: `market_serving/realtime_prefetch.py` — `_session_allows(flag) = not enabled OR window_open`, gate cho price-board task, warm intraday, materializer live REST (giữ DailyPrice fallback EOD), shard fail-fast dùng flag riêng `TICKER_PREFETCH_SHARD_SESSION_ONLY` (TESTING off); legacy `_in_trading_session` giữ nguyên cho scheduler/planner. Flags prod on / TESTING off (trừ legacy prefetch giữ default cũ). Manual `?force=true` ở `data_ingest/views.py` xuyên xuống materializer; planner pre-check flag-aware, parent skip ⇒ `skipped/partial`. Adapter: `fetch_realtime_price` lookback (0,3,7,30) → 1 call `today-30d`, empty/exception qua invariant S2. Test mới 14 + sửa signature 4 chỗ theo kwarg additive `force_session_override`.
+- **Quy trình**: B3 4 vòng hết sửa plan → B4 waiver có điều kiện (shard semantics + force xuyên materializer) → B6 RED (4!=1 lookback, ImportError helper) → GREEN 14/14 → B8 hy4 NEED_REVISION (M1 sót 3 assertion) → fix test-only → subq-go AGREE (batch 49 test HEAD = baseline 8F+1E giống hệt tập fail; mutation đỏ). AC9 probe: VCI 30d OK, KBS connect-timeout, DNSE unsupported path — giữ 1-call, theo dõi metrics.
+- **Merge + deploy**: PR #739 merged `d2f4b7ade`; deploy staging PASS, verify sha + code-presence `_session_allows` + health ok. **AC5b sau deploy (ngoài phiên 15:08 ICT, delta 130s cùng cửa sổ 1h): `KBS:realtime_price:empty` +0, `VCI:daily:success` +0** (ttl giảm đúng 130s, không reset). Baseline trước merge chưa đo ⇒ % giảm ghi CHƯA XÁC MINH.
+- **Còn lại**: reservation B8 (thiếu test lock shard/force-view, truth table 4/8, views skip không set finished_at); matrix baseline còn 8F+1E pre-existing cần slice dọn riêng; AC5b % giảm đo bổ sung khi có cửa sổ ngoài phiên + baseline suy từ beat schedule nếu cần.
+
+## Entry 771: CIRCUIT-V2-0120 (S2) — circuit breaker v2 trên Redis, probe ownership mọi entrypoint (2026-12-18)
+
+- **Slice/Branch**: `CIRCUIT-V2-0120` (S2) / `feat/circuit-v2-0120` từ `origin/dev @ 51c1871eb`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/beam-contributor#max`; coder `opencode-go/subq-savant-1.4-free#max` (iceman-go chết infra Git refresh giữa chừng, subq-go tiếp quản); B3 auditors `opencode/subq-savant-1.4-free#max` + `opencode/iceman-free`; B8 auditors `opencode/subq-savant-1.4-free#max` + `opencode/iceman-free` (pool re-probe sau refresh 8h trong phiên: 9 OK / flint unavailable / mimo non-compliant — `FREE_POOL_PROBE_2026-12-18.md`).
+- **Thay đổi**: `vnbroker_provider_health.py` (+1607): state Redis `core:1:circuit:{provider}:{domain}` + `__aggregate__`, classify 6 loại theo exception thật vnbroker 3.11.0, `acquire_probe` transition owner duy nhất gọi TRƯỚC filter ở mọi entrypoint (HALF_OPEN đúng 1 owner, contextvars), DEL probe on outcome, TTL 180s, DB mirror chỉ transition/flush ≥60s với counters monotonic `GREATEST` từ aggregate, seed atomic read-through khi key miss, kill-switch `PROVIDER_CIRCUIT_V2_ENABLED` OFF = legacy DB path (TESTING default legacy). Adapter/tasks wiring đủ 9 entrypoint gồm backfill system/user + tape + probe_provider; empty không tăng failure (owner empty đóng mạch). `open_count`/`cooldown` chỉ Redis (schema DB không có, không migration). Test mới `test_circuit_v2.py` 44 test + cập nhật 3 test cũ trong matrix.
+- **Quy trình**: B3 4 vòng (NEED_REVISION x4, hết 3 vòng sửa plan) → B4 waiver có điều kiện 6 ràng buộc bắt buộc cho B6 → coder sửa 12 lỗi của partial trước → B8 **AGREE x2** (0 blocker + 0 major; subq-oc tự chạy regression cùng labels trên `b53ebb913`: 235 test/8 fail y hệt = 0 regression mới; 4 mutation đỏ đúng mục tiêu). Reservation: R1 thiếu `finally release_probe` ở 3 entrypoint khi Redis lỗi lúc record (bounded TTL 180s), kill-switch OFF lệch nhỏ ở realtime_price empty, `last_error` chưa redaction, M6 claim note EX 30 (plan EX 180 thắng).
+- **Gates (VPS staging :cutover)**: targeted 44/44 OK exit 0 (RED ImportError trên HEAD cũ); regression 235/8 fail = baseline; manage.py check + makemigrations --check OK. Push waiver `SKIP_PRE_PUSH_GATE=1`: 4 FAIL ở gate frontend/docs-sinh ngoài diff backend.
+- **Merge + deploy**: PR #738 merged `38300fbe4`; deploy staging verify PASS (script chạy trên VPS `/opt/vninvest`). AC12 post-deploy PASS: Redis db3 có `core:1:circuit:vci:daily`, `vci:__aggregate__`, `kbs:price_board` (half_open, failures 42957 seed từ DB).
+- **Còn lại**: follow-up nhỏ R1 finally-release + redaction `last_error`; full 3-app suite chưa chạy sạch 1 phiên; AC latency/budget đã ghi ở S1.
+
+## Entry 770: PROVIDER-BUDGET-0120 (S1) — ngân sách request chung + priority reserve (2026-12-18)
+
+- **Slice/Branch**: `PROVIDER-BUDGET-0120` (S1) / `feat/provider-budget-0120` từ `origin/dev @ f53856b73`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/beam-contributor#max` (muse hết quota giữa dispatch); coder `opencode-go/iceman-contributor-free` (none-available); B3/B8 auditors `opencode-go/subq-savant-1.4-free#max` + `opencode/subq-savant-1.4-free#max` (độc lập theo provider/slot).
+- **Thay đổi**: `market_data/provider_budget.py` mới (+427) — Lua atomic gộp rate + day quota (2 KEYS, TIME, INCR chỉ khi grant; day TTL set-on-create; **rate EXPIRE mỗi call** theo waiver M1); sub-bucket DNSE `trades/ohlc/meta`; reserve 35% cho realtime/catchup; Redis singleton timeout ngắn + local cap khi Redis lỗi/treo (`BUDGET_REDIS_FALLBACK` throttle); kill-switch `PROVIDER_BUDGET_ENABLED`. `service_ops/domain_configs/vnbroker.py` +54 (schema). `seed_provider_budget` command (dry-run default, --force, deep-merge, idempotent, ServiceDefinition + applied_by). Wire 5 entrypoint + company/financials theo HTTP thật; `ProviderBudgetExhausted` không bị nuốt; `data_ingest/tasks.py` retry exception đó (countdown 300, max 3) không retry lỗi khác.
+- **Tests & Gates (VPS staging, image :cutover, DB tạm, Redis db15, DROP WITH (FORCE))**: RED `8837f890d` ImportError (assertion-level bổ sung sau B8); targeted GREEN 37/37 OK (2 auditor tự chạy lại); full `market_data` không ép env: 24 failure/error pre-existing đúng baseline, 6 env-pollution hết sau fix. B3: 3 vòng NEED_REVISION → subq AGREE, subq-go còn M1 (rate TTL reset burst) → waiver M1 vào B6 (EXPIRE mỗi call, có test mutation chứng minh đỏ khi revert). B8: NEED_REVISION (F1 seed crash thật `updated_by`/`ServiceRegistry`, F2 test M1 không khoá được, F3 retry test xanh giả do TypeError) → fix → **AGREE x2** (0 blocker + 0 major). Gates phụ exit 0. Push waiver `SKIP_PRE_PUSH_GATE=1` (L-M07, lý do trong commit body).
+- **Merge + deploy**: PR #737 merged `064f2842`; deploy staging verify PASS. **Seed sau deploy (03:01 ICT 18/12)**: dry-run → `--force` APPLIED → chạy lại NOOP idempotent. Config verify: DNSE 500/80 (trades 120/20 reserve 33, ohlc 400/60, meta 12/5), VCI 240/40, KBS 180/30, reserve 35%. Redis verify: `core:1:budget:vci` (hash tokens=39 TTL=120), `core:1:budget:kbs` tồn tại.
+- **Còn lại** (reservation B8): socket_timeout 2s, priority hardcode theo entrypoint, log `attempted=0`, sub-bucket ohlc/meta chưa traffic (tổng 532 > 500 cần chỉnh khi S0 có số), AC10 p95 latency CHƯA CHẠY, full 3-app suite chưa rerun sạch trong 1 phiên audit.
+
+## Entry 769: CREDENTIAL-SSOT-0121 (S5a) — resolver DNSE SSOT + decrypt error distinction (2026-12-17)
+
+- **Slice/Branch**: `CREDENTIAL-SSOT-0121` (S5a) / `feat/credential-ssot-0121` từ `origin/dev @ 92d3126a5`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode/muse-ember-1.1-free#max`; coder `opencode-go/iceman-contributor-free` (none-available); B3/B8 auditors `opencode-go/beam-contributor#max` + `opencode-go/subq-savant-1.4-free#max` (độc lập theo provider/slot).
+- **Thay đổi**: `identity_access/broker_credentials.py` mới — `resolve_dnse_credentials(purpose)` -> `(api_key, api_secret, source_store)|None`: per-purpose override -> key chung hệ thống (purpose là preference, WARN throttle nếu chưa allowed, không secret) -> legacy fallback WARNING; fail-closed; no-cache chủ đích. `SystemBrokerCredential.get_secrets()` phân biệt cipher rỗng (im lặng) vs lỗi giải mã (log `CREDENTIAL_DECRYPT_FAILED provider=... error_type=...`, return {} giữ contract). Wire `_resolve_dnse_realtime_credentials` (purpose realtime) + `backfill_intraday_tick_system` (purpose backfill). Runbook rotation Hệ A/B (quiesce, verify, rollback matrix).
+- **Tests & Gates (VPS staging, image :cutover, DB tạm, DROP WITH (FORCE))**: RED `c585aed50` 130 tests/9F+14E (assertion thật + module mới); baseline `92d3126a5` 113/6F; GREEN `b51c95f23` 130/6F/0E = đúng 6 pre-existing y tên, 17 test mới xanh, 0 regression. B3 AGREE x2 → B8 beam PASS + subq-go AGREE (0 blocker + 0 major). `check`/`makemigrations --check` exit 0; grep logger sạch secret; import smoke không circular. Push waiver `SKIP_PRE_PUSH_GATE=1` (L-M07).
+- **Merge + deploy**: PR #736 merged `1fabd02f0`; deploy staging exit 0 verify PASS.
+- **Ops sau deploy (đã chạy 22:59 ICT)**: `SystemBrokerCredential(provider='dnse').allowed_purposes` `['backfill'] -> ['backfill','realtime']`; resolver smoke: `realtime` và `backfill` đều `system_broker`, cùng key. `masked_preview` chỉ hiện prefix.
+- **Còn lại**: test hồi quy cho nhánh row-thiếu-purpose/throttle (minor B8); Hệ B overlap key là follow-up; S5b (`?token=` + dual pepper) là slice riêng theo directive.
+
+## Entry 768: DNSE-MEASURE-0120 (S0) — provider metrics + benchmark per-request + live-probe scaffold (2026-12-17)
+
+- **Slice/Branch**: `DNSE-MEASURE-0120` (S0 của chiến lược DNSE-primary theo Binding Directive Owner) / `feat/dnse-measure-0120` từ `origin/dev @ d9ee808f4`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/beam-contributor#max` (vòng 1) rồi `opencode-go/subq-savant-1.4-free#max` (vòng 2, beam bị Owner loại khỏi pool do rate limit — GBrain #457); coder `opencode-go/iceman-contributor-free` (none-available); B3/B8 auditors `opencode/muse-ember-1.1-free#max` + `opencode-go/subq-savant-1.4-free#max` (độc lập theo provider/slot).
+- **Thay đổi**: `market_data/provider_metrics.py` mới (counter Redis `metrics:provider:{provider}:{domain}:{outcome}:{1m,1h}`, enum đóng+other, TTL không reset khi INCR, async bounded queue + daemon consumer, put_nowait hot-path, fail-open, throttle 60s, kill-switch `PROVIDER_METRICS_ENABLED`); wiring 7 entrypoint adapter; `vnbroker_benchmark.py` per-request p50/p95 với monotonic clock + control case `concurrency=5, runs=1` + timeout sample + DNSE leg tách `_run_dnse_intraday_leg` source thật + `provider_effective/label_valid` + loại invalid khỏi recommendation + mixed-completion merged-set; evidence gates.md/PROBE_REPORT.md (CHƯA CHẠY ngoài giờ)/DNSE_DOCS_SNAPSHOT.md.
+- **Tests & Gates (VPS staging, image :cutover, DB tạm, DROP WITH (FORCE))**: RED 41 tests/20E (module mới chưa tồn tại — dạng RED ghi trung thực); GREEN 43/43 OK, 21 test guard cũ xanh, 0 regression. B3 NEED_REVISION x2 → AGREE x2 (vòng 2). B8 NEED_REVISION x2 (mixed-completion double-count; AC3e false-green) → fix → B8 vòng 3: muse **PASS**, subq-go **AGREE** (0 blocker + 0 major; proof `3 != 2` trên code cũ được cả 2 auditor tái lập; AC3e chứng minh đỏ được bằng cách tắt override DNSE→VCI).
+- **Merge + deploy**: PR #735 merged `a0516b4bf`; deploy staging exit 0 verify PASS. **AC6 PASS**: sau deploy, Redis có `core:1:metrics:provider:VCI:daily:success:1m`=6, TTL=44s (`core:1:` prefix đúng như `settings.py KEY_PREFIX`).
+- **Còn lại**: AC4 live probe (subscriptions_max/quota/payload WS) CHƯA CHẠY vì ngoài giờ giao dịch — lịch 18/12 09:00–15:00 ICT; vnbroker-side `requests.Session()` pooling + capture `X-RateLimit-*` là slice riêng repo vnbroker; queue backlog ops slice riêng.
+
+## Entry 767: INTRADAY-DNSE-RT-1217 + DNSE-primary strategy plan (2 tài liệu hợp nhất 5 nghiên cứu) (2026-12-17)
+
+- **Slice/Branch**: `INTRADAY-DNSE-RT-1217` / `feat/intraday-dnse-rt-1217` từ `origin/dev @ 1d5cfbcd2`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/beam-contributor#max`; coder `opencode-go/iceman-contributor-free` (none-available); B3 auditors `opencode-go/subq-savant-1.4-free#max` + `opencode/muse-ember-1.1-free#max`; B8 cùng cặp (độc lập theo provider/slot, Owner rule 16/12).
+- **Root cause**: realtime tape DNSE fail "cần api_key" trong khi backfill lịch sử DNSE chạy tốt bằng `SystemBrokerCredential`; `DNSEQuote.intraday` mặc định `order='asc'` (chỉ 50 lệnh đầu phiên); `DNSERateLimitError` có thể bị nuốt → frame cụt như thành công.
+- **Fix** (`vnbroker_adapter.py` +105, test mới 269 dòng): factory `_dnse_quote` = điểm import `DNSEQuote` duy nhất; `_fetch_dnse_realtime_frame` resolve credential hệ thống (SystemBrokerCredential purpose backfill → fallback legacy), `intraday(date=timezone.localdate(), get_all=False, order='desc')` + sort asc, `_RateLimitWatcher`, empty frame không record circuit, kill-switch `INTRADAY_DNSE_RT_ENABLED` (default true), `INTRADAY_DNSE_RT_MAX_PAGES` parse an toàn, không log secret/last_error.
+- **Tests & Gates (VPS staging, image :cutover, DB tạm, teardown DROP WITH (FORCE))**: RED 3 fail-before hợp lệ đỏ thật + guard ghi nhãn; GREEN module mới 12/12 PASS; full 6-module 75 tests/6F+1E = đúng 7 failure pre-existing đối chứng base `1d5cfbcd2` y hệt, 0 regression. B3 NEED_REVISION → AGREE x2 (vòng 2). B8 NEED_REVISION (N1 rò secret qua log `last_error`, chứng minh bằng sentinel K-SENTINEL-1217) → fix → AGREE x2 (0 blocker + 0 major). Gates phụ exit 0. Push waiver `SKIP_PRE_PUSH_GATE=1` (lý do môi trường đã đo, ghi PR #734 body).
+- **Merge + deploy**: PR #734 merged `ba73e3416`; deploy staging exit 0 verify PASS (14:2x ICT 17/12, trong phiên). **AC7 verify trong phiên**: `_fetch_dnse_realtime_frame('VNM', 100, creds)` trả 100 dòng cột time/price/volume/side, bản ghi mới nhất 14:25:26 = hiện tại (chứng minh order desc + credential + watcher path chạy thật).
+- **Tài liệu chiến lược kèm theo**: `docs/evidence/intraday-dnse-rt-1217/DNSE_PRIMARY_STRATEGY_PLAN.md` (rev2 @ dcdc7ede4) hợp nhất 5 nghiên cứu (tài liệu DNSE chính thức, vnbroker lib 3.11.0, kiến trúc rate-limit BE, consumer map vninvest+widget, bảo mật credential) + chỉ thị chủ đầu tư F1-F6/Q1-Q8 → lộ trình 10 slice S0→S5a→S1→S2→S6→S4→S3→S7→S5b→S9 (S10 tùy chọn). Audit chiến lược: muse NEED_REVISION (151a081ef) + subq-go NEED_REVISION (75cbe470a) → rev2 đóng toàn bộ.
+- **Còn lại**: ngưỡng/ops của chiến lược (S0 đo baseline…) thuộc các slice S0+; queue backlog `manual_on_demand` 46k / eod 6k / offhours 15k (ops slice riêng); KBS vẫn DROP IP; AC5 job sâu CN của slice VCI-GUARD theo dõi 20/12; depth chart thật cần S3 WS.
 
 ## Entry 766: INTRADAY-VCI-FIRST-1216 — VCI-first + provider circuit + empty-frame guard (khôi phục intraday tick/whale/CVD) (2026-12-17)
 
@@ -134,52 +220,7 @@
 - **Merge + deploy**: PR #733 merged `c6ebf3408` (17/12 10:07 ICT); `deploy-staging.sh` exit 0, verify PASS.
 - **Ops mitigation (đã chạy thật, 17/12 10:08–10:16 ICT)**: `VnbrokerRuntimeConfig.data_source` KBS→VCI (row `default`, is_active) + xóa 24 provider-circuit keys + 79 warm circuit keys cũ; warm lại VNM/VCB → `warmed_up_count=2, sources=['VCI'], inserted=200`; `IntradayTick.max` 03/12 07:59 UTC → **17/12 03:09 UTC**; tick hôm nay 2.378 dòng/37 mã sau chunk warm 30 mã (21 warmed, VCI+native). KBS vẫn DROP IP → vẫn ConnectTimeout cho các mã VCI không có dữ liệu (đúng fallback, chấp nhận được tới khi KBS mở chặn).
 - **CHƯA CHẠY / follow-up**: AC4/AC6 đầy đủ (verify warm sau vài chu kỳ beat + whale/CVD canonical artifacts `OrderFlowEvent`/`SessionFacts` hôm nay còn 0 lúc đo 10:16 ICT — cần chờ materializer chu kỳ); DNSE realtime path vẫn thiếu credential env (slice riêng); queue backlog `manual_on_demand` 46k / eod 6k / offhours 15k (ops slice riêng); EOD DNSE 0 run-log từ 08/12 do queue; KBS mở chặn IP.
-## Entry 772: CUT-DUPLICATE-LOAD-0121 (S6) — session-gate 3 đường 24/7 + cắt khuếch đại lookback (2026-12-18)
 
-- **Slice/Branch**: `CUT-DUPLICATE-LOAD-0121` (S6) / `feat/cut-duplicate-load-0121` từ `origin/dev @ a5baffd3d`; claim amend thêm `market_serving/**` sau B3 (close + new). Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/beam-contributor#max`; coder `opencode-go/iceman-contributor-free`; B3 auditors cặp subq hai provider; B8 `opencode/hy4-flash-free#high` + `opencode-go/subq-savant-1.4-free#max` (thay `deepseek` chết quota workspace).
-- **Thay đổi**: `market_serving/realtime_prefetch.py` — `_session_allows(flag) = not enabled OR window_open`, gate cho price-board task, warm intraday, materializer live REST (giữ DailyPrice fallback EOD), shard fail-fast dùng flag riêng `TICKER_PREFETCH_SHARD_SESSION_ONLY` (TESTING off); legacy `_in_trading_session` giữ nguyên cho scheduler/planner. Flags prod on / TESTING off (trừ legacy prefetch giữ default cũ). Manual `?force=true` ở `data_ingest/views.py` xuyên xuống materializer; planner pre-check flag-aware, parent skip ⇒ `skipped/partial`. Adapter: `fetch_realtime_price` lookback (0,3,7,30) → 1 call `today-30d`, empty/exception qua invariant S2. Test mới 14 + sửa signature 4 chỗ theo kwarg additive `force_session_override`.
-- **Quy trình**: B3 4 vòng hết sửa plan → B4 waiver có điều kiện (shard semantics + force xuyên materializer) → B6 RED (4!=1 lookback, ImportError helper) → GREEN 14/14 → B8 hy4 NEED_REVISION (M1 sót 3 assertion) → fix test-only → subq-go AGREE (batch 49 test HEAD = baseline 8F+1E giống hệt tập fail; mutation đỏ). AC9 probe: VCI 30d OK, KBS connect-timeout, DNSE unsupported path — giữ 1-call, theo dõi metrics.
-- **Merge + deploy**: PR #739 merged `d2f4b7ade`; deploy staging PASS, verify sha + code-presence `_session_allows` + health ok. **AC5b sau deploy (ngoài phiên 15:08 ICT, delta 130s cùng cửa sổ 1h): `KBS:realtime_price:empty` +0, `VCI:daily:success` +0** (ttl giảm đúng 130s, không reset). Baseline trước merge chưa đo ⇒ % giảm ghi CHƯA XÁC MINH.
-- **Còn lại**: reservation B8 (thiếu test lock shard/force-view, truth table 4/8, views skip không set finished_at); matrix baseline còn 8F+1E pre-existing cần slice dọn riêng; AC5b % giảm đo bổ sung khi có cửa sổ ngoài phiên + baseline suy từ beat schedule nếu cần.
-## Entry 771: CIRCUIT-V2-0120 (S2) — circuit breaker v2 trên Redis, probe ownership mọi entrypoint (2026-12-18)
-
-- **Slice/Branch**: `CIRCUIT-V2-0120` (S2) / `feat/circuit-v2-0120` từ `origin/dev @ 51c1871eb`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/beam-contributor#max`; coder `opencode-go/subq-savant-1.4-free#max` (iceman-go chết infra Git refresh giữa chừng, subq-go tiếp quản); B3 auditors `opencode/subq-savant-1.4-free#max` + `opencode/iceman-free`; B8 auditors `opencode/subq-savant-1.4-free#max` + `opencode/iceman-free` (pool re-probe sau refresh 8h trong phiên: 9 OK / flint unavailable / mimo non-compliant — `FREE_POOL_PROBE_2026-12-18.md`).
-- **Thay đổi**: `vnbroker_provider_health.py` (+1607): state Redis `core:1:circuit:{provider}:{domain}` + `__aggregate__`, classify 6 loại theo exception thật vnbroker 3.11.0, `acquire_probe` transition owner duy nhất gọi TRƯỚC filter ở mọi entrypoint (HALF_OPEN đúng 1 owner, contextvars), DEL probe on outcome, TTL 180s, DB mirror chỉ transition/flush ≥60s với counters monotonic `GREATEST` từ aggregate, seed atomic read-through khi key miss, kill-switch `PROVIDER_CIRCUIT_V2_ENABLED` OFF = legacy DB path (TESTING default legacy). Adapter/tasks wiring đủ 9 entrypoint gồm backfill system/user + tape + probe_provider; empty không tăng failure (owner empty đóng mạch). `open_count`/`cooldown` chỉ Redis (schema DB không có, không migration). Test mới `test_circuit_v2.py` 44 test + cập nhật 3 test cũ trong matrix.
-- **Quy trình**: B3 4 vòng (NEED_REVISION x4, hết 3 vòng sửa plan) → B4 waiver có điều kiện 6 ràng buộc bắt buộc cho B6 → coder sửa 12 lỗi của partial trước → B8 **AGREE x2** (0 blocker + 0 major; subq-oc tự chạy regression cùng labels trên `b53ebb913`: 235 test/8 fail y hệt = 0 regression mới; 4 mutation đỏ đúng mục tiêu). Reservation: R1 thiếu `finally release_probe` ở 3 entrypoint khi Redis lỗi lúc record (bounded TTL 180s), kill-switch OFF lệch nhỏ ở realtime_price empty, `last_error` chưa redaction, M6 claim note EX 30 (plan EX 180 thắng).
-- **Gates (VPS staging :cutover)**: targeted 44/44 OK exit 0 (RED ImportError trên HEAD cũ); regression 235/8 fail = baseline; manage.py check + makemigrations --check OK. Push waiver `SKIP_PRE_PUSH_GATE=1`: 4 FAIL ở gate frontend/docs-sinh ngoài diff backend.
-- **Merge + deploy**: PR #738 merged `38300fbe4`; deploy staging verify PASS (script chạy trên VPS `/opt/vninvest`). AC12 post-deploy PASS: Redis db3 có `core:1:circuit:vci:daily`, `vci:__aggregate__`, `kbs:price_board` (half_open, failures 42957 seed từ DB).
-- **Còn lại**: follow-up nhỏ R1 finally-release + redaction `last_error`; full 3-app suite chưa chạy sạch 1 phiên; AC latency/budget đã ghi ở S1.
-## Entry 770: PROVIDER-BUDGET-0120 (S1) — ngân sách request chung + priority reserve (2026-12-18)
-
-- **Slice/Branch**: `PROVIDER-BUDGET-0120` (S1) / `feat/provider-budget-0120` từ `origin/dev @ f53856b73`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/beam-contributor#max` (muse hết quota giữa dispatch); coder `opencode-go/iceman-contributor-free` (none-available); B3/B8 auditors `opencode-go/subq-savant-1.4-free#max` + `opencode/subq-savant-1.4-free#max` (độc lập theo provider/slot).
-- **Thay đổi**: `market_data/provider_budget.py` mới (+427) — Lua atomic gộp rate + day quota (2 KEYS, TIME, INCR chỉ khi grant; day TTL set-on-create; **rate EXPIRE mỗi call** theo waiver M1); sub-bucket DNSE `trades/ohlc/meta`; reserve 35% cho realtime/catchup; Redis singleton timeout ngắn + local cap khi Redis lỗi/treo (`BUDGET_REDIS_FALLBACK` throttle); kill-switch `PROVIDER_BUDGET_ENABLED`. `service_ops/domain_configs/vnbroker.py` +54 (schema). `seed_provider_budget` command (dry-run default, --force, deep-merge, idempotent, ServiceDefinition + applied_by). Wire 5 entrypoint + company/financials theo HTTP thật; `ProviderBudgetExhausted` không bị nuốt; `data_ingest/tasks.py` retry exception đó (countdown 300, max 3) không retry lỗi khác.
-- **Tests & Gates (VPS staging, image :cutover, DB tạm, Redis db15, DROP WITH (FORCE))**: RED `8837f890d` ImportError (assertion-level bổ sung sau B8); targeted GREEN 37/37 OK (2 auditor tự chạy lại); full `market_data` không ép env: 24 failure/error pre-existing đúng baseline, 6 env-pollution hết sau fix. B3: 3 vòng NEED_REVISION → subq AGREE, subq-go còn M1 (rate TTL reset burst) → waiver M1 vào B6 (EXPIRE mỗi call, có test mutation chứng minh đỏ khi revert). B8: NEED_REVISION (F1 seed crash thật `updated_by`/`ServiceRegistry`, F2 test M1 không khoá được, F3 retry test xanh giả do TypeError) → fix → **AGREE x2** (0 blocker + 0 major). Gates phụ exit 0. Push waiver `SKIP_PRE_PUSH_GATE=1` (L-M07, lý do trong commit body).
-- **Merge + deploy**: PR #737 merged `064f2842`; deploy staging verify PASS. **Seed sau deploy (03:01 ICT 18/12)**: dry-run → `--force` APPLIED → chạy lại NOOP idempotent. Config verify: DNSE 500/80 (trades 120/20 reserve 33, ohlc 400/60, meta 12/5), VCI 240/40, KBS 180/30, reserve 35%. Redis verify: `core:1:budget:vci` (hash tokens=39 TTL=120), `core:1:budget:kbs` tồn tại.
-- **Còn lại** (reservation B8): socket_timeout 2s, priority hardcode theo entrypoint, log `attempted=0`, sub-bucket ohlc/meta chưa traffic (tổng 532 > 500 cần chỉnh khi S0 có số), AC10 p95 latency CHƯA CHẠY, full 3-app suite chưa rerun sạch trong 1 phiên audit.
-## Entry 769: CREDENTIAL-SSOT-0121 (S5a) — resolver DNSE SSOT + decrypt error distinction (2026-12-17)
-
-- **Slice/Branch**: `CREDENTIAL-SSOT-0121` (S5a) / `feat/credential-ssot-0121` từ `origin/dev @ 92d3126a5`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode/muse-ember-1.1-free#max`; coder `opencode-go/iceman-contributor-free` (none-available); B3/B8 auditors `opencode-go/beam-contributor#max` + `opencode-go/subq-savant-1.4-free#max` (độc lập theo provider/slot).
-- **Thay đổi**: `identity_access/broker_credentials.py` mới — `resolve_dnse_credentials(purpose)` -> `(api_key, api_secret, source_store)|None`: per-purpose override -> key chung hệ thống (purpose là preference, WARN throttle nếu chưa allowed, không secret) -> legacy fallback WARNING; fail-closed; no-cache chủ đích. `SystemBrokerCredential.get_secrets()` phân biệt cipher rỗng (im lặng) vs lỗi giải mã (log `CREDENTIAL_DECRYPT_FAILED provider=... error_type=...`, return {} giữ contract). Wire `_resolve_dnse_realtime_credentials` (purpose realtime) + `backfill_intraday_tick_system` (purpose backfill). Runbook rotation Hệ A/B (quiesce, verify, rollback matrix).
-- **Tests & Gates (VPS staging, image :cutover, DB tạm, DROP WITH (FORCE))**: RED `c585aed50` 130 tests/9F+14E (assertion thật + module mới); baseline `92d3126a5` 113/6F; GREEN `b51c95f23` 130/6F/0E = đúng 6 pre-existing y tên, 17 test mới xanh, 0 regression. B3 AGREE x2 → B8 beam PASS + subq-go AGREE (0 blocker + 0 major). `check`/`makemigrations --check` exit 0; grep logger sạch secret; import smoke không circular. Push waiver `SKIP_PRE_PUSH_GATE=1` (L-M07).
-- **Merge + deploy**: PR #736 merged `1fabd02f0`; deploy staging exit 0 verify PASS.
-- **Ops sau deploy (đã chạy 22:59 ICT)**: `SystemBrokerCredential(provider='dnse').allowed_purposes` `['backfill'] -> ['backfill','realtime']`; resolver smoke: `realtime` và `backfill` đều `system_broker`, cùng key. `masked_preview` chỉ hiện prefix.
-- **Còn lại**: test hồi quy cho nhánh row-thiếu-purpose/throttle (minor B8); Hệ B overlap key là follow-up; S5b (`?token=` + dual pepper) là slice riêng theo directive.
-## Entry 768: DNSE-MEASURE-0120 (S0) — provider metrics + benchmark per-request + live-probe scaffold (2026-12-17)
-
-- **Slice/Branch**: `DNSE-MEASURE-0120` (S0 của chiến lược DNSE-primary theo Binding Directive Owner) / `feat/dnse-measure-0120` từ `origin/dev @ d9ee808f4`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/beam-contributor#max` (vòng 1) rồi `opencode-go/subq-savant-1.4-free#max` (vòng 2, beam bị Owner loại khỏi pool do rate limit — GBrain #457); coder `opencode-go/iceman-contributor-free` (none-available); B3/B8 auditors `opencode/muse-ember-1.1-free#max` + `opencode-go/subq-savant-1.4-free#max` (độc lập theo provider/slot).
-- **Thay đổi**: `market_data/provider_metrics.py` mới (counter Redis `metrics:provider:{provider}:{domain}:{outcome}:{1m,1h}`, enum đóng+other, TTL không reset khi INCR, async bounded queue + daemon consumer, put_nowait hot-path, fail-open, throttle 60s, kill-switch `PROVIDER_METRICS_ENABLED`); wiring 7 entrypoint adapter; `vnbroker_benchmark.py` per-request p50/p95 với monotonic clock + control case `concurrency=5, runs=1` + timeout sample + DNSE leg tách `_run_dnse_intraday_leg` source thật + `provider_effective/label_valid` + loại invalid khỏi recommendation + mixed-completion merged-set; evidence gates.md/PROBE_REPORT.md (CHƯA CHẠY ngoài giờ)/DNSE_DOCS_SNAPSHOT.md.
-- **Tests & Gates (VPS staging, image :cutover, DB tạm, DROP WITH (FORCE))**: RED 41 tests/20E (module mới chưa tồn tại — dạng RED ghi trung thực); GREEN 43/43 OK, 21 test guard cũ xanh, 0 regression. B3 NEED_REVISION x2 → AGREE x2 (vòng 2). B8 NEED_REVISION x2 (mixed-completion double-count; AC3e false-green) → fix → B8 vòng 3: muse **PASS**, subq-go **AGREE** (0 blocker + 0 major; proof `3 != 2` trên code cũ được cả 2 auditor tái lập; AC3e chứng minh đỏ được bằng cách tắt override DNSE→VCI).
-- **Merge + deploy**: PR #735 merged `a0516b4bf`; deploy staging exit 0 verify PASS. **AC6 PASS**: sau deploy, Redis có `core:1:metrics:provider:VCI:daily:success:1m`=6, TTL=44s (`core:1:` prefix đúng như `settings.py KEY_PREFIX`).
-- **Còn lại**: AC4 live probe (subscriptions_max/quota/payload WS) CHƯA CHẠY vì ngoài giờ giao dịch — lịch 18/12 09:00–15:00 ICT; vnbroker-side `requests.Session()` pooling + capture `X-RateLimit-*` là slice riêng repo vnbroker; queue backlog ops slice riêng.
-## Entry 767: INTRADAY-DNSE-RT-1217 + DNSE-primary strategy plan (2 tài liệu hợp nhất 5 nghiên cứu) (2026-12-17)
-
-- **Slice/Branch**: `INTRADAY-DNSE-RT-1217` / `feat/intraday-dnse-rt-1217` từ `origin/dev @ 1d5cfbcd2`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/beam-contributor#max`; coder `opencode-go/iceman-contributor-free` (none-available); B3 auditors `opencode-go/subq-savant-1.4-free#max` + `opencode/muse-ember-1.1-free#max`; B8 cùng cặp (độc lập theo provider/slot, Owner rule 16/12).
-- **Root cause**: realtime tape DNSE fail "cần api_key" trong khi backfill lịch sử DNSE chạy tốt bằng `SystemBrokerCredential`; `DNSEQuote.intraday` mặc định `order='asc'` (chỉ 50 lệnh đầu phiên); `DNSERateLimitError` có thể bị nuốt → frame cụt như thành công.
-- **Fix** (`vnbroker_adapter.py` +105, test mới 269 dòng): factory `_dnse_quote` = điểm import `DNSEQuote` duy nhất; `_fetch_dnse_realtime_frame` resolve credential hệ thống (SystemBrokerCredential purpose backfill → fallback legacy), `intraday(date=timezone.localdate(), get_all=False, order='desc')` + sort asc, `_RateLimitWatcher`, empty frame không record circuit, kill-switch `INTRADAY_DNSE_RT_ENABLED` (default true), `INTRADAY_DNSE_RT_MAX_PAGES` parse an toàn, không log secret/last_error.
-- **Tests & Gates (VPS staging, image :cutover, DB tạm, teardown DROP WITH (FORCE))**: RED 3 fail-before hợp lệ đỏ thật + guard ghi nhãn; GREEN module mới 12/12 PASS; full 6-module 75 tests/6F+1E = đúng 7 failure pre-existing đối chứng base `1d5cfbcd2` y hệt, 0 regression. B3 NEED_REVISION → AGREE x2 (vòng 2). B8 NEED_REVISION (N1 rò secret qua log `last_error`, chứng minh bằng sentinel K-SENTINEL-1217) → fix → AGREE x2 (0 blocker + 0 major). Gates phụ exit 0. Push waiver `SKIP_PRE_PUSH_GATE=1` (lý do môi trường đã đo, ghi PR #734 body).
-- **Merge + deploy**: PR #734 merged `ba73e3416`; deploy staging exit 0 verify PASS (14:2x ICT 17/12, trong phiên). **AC7 verify trong phiên**: `_fetch_dnse_realtime_frame('VNM', 100, creds)` trả 100 dòng cột time/price/volume/side, bản ghi mới nhất 14:25:26 = hiện tại (chứng minh order desc + credential + watcher path chạy thật).
-- **Tài liệu chiến lược kèm theo**: `docs/evidence/intraday-dnse-rt-1217/DNSE_PRIMARY_STRATEGY_PLAN.md` (rev2 @ dcdc7ede4) hợp nhất 5 nghiên cứu (tài liệu DNSE chính thức, vnbroker lib 3.11.0, kiến trúc rate-limit BE, consumer map vninvest+widget, bảo mật credential) + chỉ thị chủ đầu tư F1-F6/Q1-Q8 → lộ trình 10 slice S0→S5a→S1→S2→S6→S4→S3→S7→S5b→S9 (S10 tùy chọn). Audit chiến lược: muse NEED_REVISION (151a081ef) + subq-go NEED_REVISION (75cbe470a) → rev2 đóng toàn bộ.
-- **Còn lại**: ngưỡng/ops của chiến lược (S0 đo baseline…) thuộc các slice S0+; queue backlog `manual_on_demand` 46k / eod 6k / offhours 15k (ops slice riêng); KBS vẫn DROP IP; AC5 job sâu CN của slice VCI-GUARD theo dõi 20/12; depth chart thật cần S3 WS.
 ## Entry 765: INGEST-VCI-GUARD-1216 — siết VCI delay/backoff/circuit (VCI là đường daily duy nhất) (2026-12-16)
 
 - **Slice/Branch**: `INGEST-VCI-GUARD-1216` / `feat/ingest-vci-guard-1216` từ `origin/dev @ 4c2221a7c`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/beam-contributor#max`; coder `opencode-go/iceman-contributor-free` (highest-variant: none-available); B3 auditors `opencode-go/subq-savant-1.4-free#max` + `opencode/subq-savant-1.4-free#max` (độc lập theo provider/slot, Owner directive 16/12); B8 ghế 1 `opencode-go/subq-savant-1.4-free#max` + ghế 2 `opencode-go/beam-contributor#max` (planner làm B8-auditor theo chỉ định trực tiếp của Owner do pool free cạn: subq-opencode/muse-opencode/big-pickle/deepseek hết quota, iceman-go là coder — ghi waiver trong file verdict + PR body).
@@ -190,6 +231,7 @@
 - **Deploy + verify sau merge (PR #732 merged `82c4bba30`, 20:56 ICT)**: `deploy-staging.sh` exit 0, verify PASS (API healthy, 0 container chết, workers 0 restart). Code deployed đã kiểm: `_HISTORY_PROVIDERS=['VCI']`, VCI delay 1.5, hằng số 10.0/30.0/300.0, `VnbrokerRateLimitError` import được, retry signature có budget; provider-health: VCI healthy/closed/rate_lim=0, KBS half_open; public `/api/health/` 200. **AC6 CHƯA CHẠY** (không có 418/429 thật trong cửa sổ sau deploy để assert `rate_limited_requests` được ghi — trung thực, không PASS giả). AC5 job sâu CN 20/12: đo thời lượng lần chạy đầu, escalate nếu ≥9000s.
 - **Dọn dẹp**: worktree + branch đã gỡ sau merge; CAS claim `done`; legacy CLAIMS row `done`. File verdict mồ côi `B8-subq.md` (draft của session opencode/subq bị quota ngắt giữa chừng, chưa commit, trùng kết luận AGREE với 2 verdict đã commit) đã gỡ khỏi cây — bản lưu tạm ở máy coordinator, ghi nhận tại đây để tránh mất dấu vết.
 - **Follow-up ngoài scope**: AC6 chờ cửa sổ 418/429 thật; AC5 CN 20/12; queue backlog `enrichment_eod/offhours` (~6k/15k) xử lý ở slice ops riêng; 4 test pre-existing fail; KBS mở chặn IP VPS.
+
 ## Entry 764: INGEST-REDUCE-1216 — gỡ KBS khỏi daily backfill (IP bị DROP từ VPS) + giảm job đêm days 365->10 (2026-12-16)
 
 - **Slice/Branch**: `INGEST-REDUCE-1216` / `feat/ingest-reduce-1216` từ `origin/dev @ da6e7218c`. Coordinator `opencode-go/muse-ember-1.1-free`; planner `opencode-go/beam-contributor#max`; coder impl `opencode/big-pickle` (highest-variant: none-available) + coder evidence `opencode-go/iceman-contributor-free`; B3 auditors `opencode-go/subq-savant-1.4-free#max` + `opencode/deepseek-v4.1-flash-free#max`; B8 ghế 2 thay bằng `opencode/subq-savant-1.4-free#max` theo rule mới của Owner 16/12 (độc lập theo provider/slot, không cần khác family — deepseek hết quota workspace).
@@ -200,6 +242,7 @@
 - **Còn lại / CHƯA CHẠY**: AC4 ops sau merge (PT kwargs DB days=10 — reconcile không sync kwargs `beat_reconcile.py:95,108` nên sửa tay §7.2 plan; run bù days=14 `trigger='operator_run_now'` + inflight pre-check; DailyPrice ≥1349/ngày 07,08,09,10,11,14,15/12; duration <10800s) — đóng ở cửa sổ ops 16/12 sau deploy, kết quả ở addendum của entry này trong handoff `docs/handoffs/HANDOFF_2026-12-16_INGEST-REDUCE-1216.md`. AC5: thời lượng job sâu CN 1825 VCI-only serial — theo dõi lần chạy đầu sau deploy (escalate nếu ≥9000s).
 - **Follow-up ngoài scope**: fix system-design freshness 159->160 (slice riêng); `beat_reconcile` sync kwargs (PR riêng); bug `circuit_opened_at` không refresh (`vnbroker_provider_health.py:167-172`); 4 test pre-existing fail (1 backfill counts + 3 warm_intraday); liên hệ KBS mở chặn IP VPS hoặc đổi egress.
 - **AC4 ops addendum (16/12 sau merge #731 + deploy `78020a969`, verify PASS)**: PT kwargs DB đã sửa tay 365->10 và verify query (trước: 365 — đúng dự đoán reconcile không sync kwargs). Run bù days=14: queue `enrichment_eod` tồn 5.993 message FIFO nên enqueue qua broker bị kẹt sau hàng chờ; coordinator chạy đồng bộ detached trong container `core-worker` bằng đúng đường `.run()` (tiền lệ `tasks.py:2358`), dùng nguyên celery_task_id `240ccabd-...` + `trigger='operator_run_now'`, đồng thời purge bản queued trùng khỏi list (xóa 1/6000) để không chạy hai lần. Kết quả: BackfillExecutionRun `success` 1.498/1.498, failed=0, inserted 19.461, 1.220s (<10800s); ServiceRunLog `success` providers=['VCI'] failed_count=0; inflight marker clear sau finalize (gồm bước coverage refresh ~4,5 phút). Đếm DailyPrice sau bù: 07/12=858, 08=821, 09=823, 10=805, 11=905, 14=820, 15=797 — **đạt vùng baseline khỏe** (25/11-04/12: 794-1.064/ngày; kể cả run khỏe 01-03/12 failed=0 cũng chỉ 794-811/ngày). Ngưỡng chữ 1.349 trong plan/B4 là không thể đạt do nhầm `planned=1.498` với số mã có bar mỗi ngày (distinct mã 07-15/12 = 1.160) — coordinator adjudication: tiêu chí count đóng theo baseline tương đối, ghi nhận minh bạch là sửa ngưỡng sau khi đo, không tuyên bố đạt 1.349. KBS attempt trong cửa sổ run: log tiến trình bù 4 dòng, log worker cùng cửa sổ 1.408 dòng (gồm task khác song song — chỉ để theo dõi §8.2). AC5 (job đêm 17:05 days=10 + job sâu CN 1825) CHƯA CHẠY — theo dõi ở handoff; lưu ý queue `enrichment_eod`/`enrichment_offhours` tồn đọng lớn (5.993/15.211) cần rà throughput/consumer ở slice ops riêng.
+
 ## Entry 763: fix PgBouncer max_client_conn — realtime-prefetch thread/connection leak (2026-12-08)
 
 - **Branch**: `feat/pgbouncer-leak-fix` -> merge `--ff-only` vao `dev` = `dc49db348` (da push origin/dev).
@@ -221,6 +264,7 @@
   `max_client_conn` = 0, beat/worker RestartCount = 0.
 - **Con lai**: 3 file docs moi (diag/ledger/plan) chua commit; soak dai 1-2h tuy chon; PR retro cho `dc49db348` tuy Owner.
 - **Vong loop**: chi tiet tai `docs/LEDGER_PGBOUNCER_FIX_20261208.md`.
+
 ## Entry 762: re-audit OpenAPI CVD/whale realtime perf (D-PERF-01..07, T-01..T-11) (2026-12-06)
 
 - **Slice / Branch**: audit-only (khong commit) tren `D:\Mujoco Projects\vninvest-latest` @ `dev`.
@@ -244,12 +288,14 @@
   - Fail-before `test_cvd_be_s3_and_dnse_units`: RED (7 FAIL, 1 ERROR).
   - Post-fix: 51/51 PASS across 10 test modules (`test_cvd_be_s3_and_dnse_units`, `test_cvd_be_s1_bucket_and_api`, `test_backfill_partial_tick_unlock`, `test_market_cvd_ssot`, `test_true_coverage`, `test_auction_isolation`, `test_cvd_analytics`, `test_cvd_candles`, `test_reconcile_beat_1730`, `service_ops.tests.test_beat_crontab_sync`); `manage.py check` 0 issues; `makemigrations --check --dry-run` No changes detected.
   - Note `test_backfill_tasks`: 15/16 PASS, 1 pre-existing fail (`test_skip_when_data_already_exists` da bi superseded boi PR #719 AC-3 unlock `partial_tick`, ngoai scope file claim).
+
 ## Entry 760: coord-handoff — bo sung HANDOFF vao checklist ket thuc phien (2026-12-02)
 
 - Slice `coord-handoff` (agent `coord-handoff`, branch `feat/coord-handoff` tu `origin/dev 8ba35901d`): Owner uy quyen (tiep noi lam het). Nguyen nhan: §9 checklist (7 muc) khong yeu cau journal/handoff/don worktree/PR nen agent tick xong la dong phien thieu bang chung — trong khi §10.8 dinh nghia 4 viec bat buoc (journal/handoff/claim-close/don). Da kiem chung file:line (AGENT_PROTOCOL.md:239-247 vs :365-386; skill B9; docs/handoffs/ ton tai).
 - Fix (B8 PASS 1 vong): §9 append 4 muc (Entry + handoff + don worktree/DB + PR), giu nguyen 7 muc cu; skill B9 them 1 dong handoff file. Khong cham deny-list/migration/package/lock. Khong doc nao phu thuoc so muc §9.
 - Gates: check-multi-agent (chi LOI duy nhat la claim uy quyen cu — ly do --no-verify), check-lessons 60/60, experiment-env PASS, normalize-eol PASS. BE test = CHUA CHAY (docs-only).
 - Tiep: push tu VPS (hook xanh) -> PR -> merge -> claim released + don worktree.
+
 ## Entry 759: coord-ship — plugin C5b/C8 live + env VPS + quyet dinh coordinator (2026-12-02)
 
 - Slice `coord-ship` (agent `coord-ship`, branch `feat/coord-ship` tu `origin/dev 8ba35901d`): dong phan con lai theo uy quyen Owner. Claim legacy + remote (denyExemptions bo — khong cham deny file nao). Solo verified: 0 active claim cham scope.
@@ -257,12 +303,14 @@
 - Env VPS: symlink python, pip packages, deploy tools/opencode-global, venv dung spec (ket o lxml/xmlsec — chap nhan SKIP theo thiet ke gate). Full gate VPS cuoi: 35 PASS / 1 SKIP (openapi) / 0 FAIL. Control pristine dev FAIL y het 2 cong backend => doc lap voi diff.
 - C16 AGENTS.md: da merge (PR #713); section adapt vninvest-that, khong nhac slice:finish/coord:sweep (khong ton tai trong bo 5 script). Chi tiet: docs/evidence/coord-ship/DECISIONS_20261202.md.
 - Tiep: push tu VPS (hook xanh) -> PR -> merge --merge -> claim released + don worktree local/VPS + bundle/log. BE test = CHUA CHAY (khong runtime moi).
+
 ## Entry 758: PR #713 merged + PR #714 dong slice coord-finish (2026-12-02)
 
 - PR #713 (5 commit: claim, AGENTS.md C16, Entry 757, plan v4 + audit 5 vong) merged --merge vao dev (Owner uy quyen). Gates tai push: pre-push-gate 35 PASS / 1 SKIP / 0 FAIL tren VPS; check-multi-agent PASS ngoai tru claim uy quyen cua slice (LỖI duy nhat, co ly do).
 - Claim `coord-finish`: in-progress -> done (truoc PR #713) -> released (tai day, sau merge). Remote `origin/vnsc-claims`: dong (`close`) ngay sau push #713. C16 HOAN TAT: AGENTS.md co section 4 buoc; plugin global da cai tren may dev (C1-C3; C2 live-fire cho session moi); env openapi giu SKIP dung thiet ke.
 - Con lai chuyen phien sau/coordinator: mien openapi-budget/system-design READ bang venv backend day du (can apt dev headers + build toolchain) hoac giu SKIP; nang cap plugin (C5b/C8 TODO).
 - Don dep: worktree local `wt/coord-finish` + VPS `/tmp/wt-coord-adopt`, `/tmp/wt-coord-finish`, `/tmp/wt-coord-rel`, bundle/log tam, giu `origin/vnsc-claims` + env VPS da sua.
+
 ## Entry 757: coord-finish — C16 AGENTS.md + plugin global + env openapi VPS (2026-12-02)
 
 - Slice `coord-finish` (agent `coord-finish`, branch `feat/coord-finish` tu `origin/dev 6a80d5ff1`), Owner uy quyen lam het session 2026-12-02 (deny-list AGENTS.md + --no-verify co ly do; tien le Q-01/ledger exception). Solo verified: main tree stale, origin/dev chi dich boi PR #711/#712, 0 active claim cham AGENTS.md (quet 1045 dong CLAIMS.md + gate deny-check exit 0; chi tiet PLAN §0.5).
@@ -271,6 +319,7 @@
 - (3) Env VPS cho 2 gate python: symlink `python->python3`, pip `dj-database-url, channels, channels-redis, pandas, virtualenv`, deploy `tools/opencode-global` vao `~/.opencode` (global-drift 7 OK), repo-root `.venv` symlink (untracked) => openapi-budget SKIP dung thiet ke (thieu runtime) thay vi FAIL tren interpreter sai version (system Django 6.1 vs spec <6.0). Full gate VPS: 35 PASS / 1 SKIP / 0 FAIL => cho push. Khong downgrade system Django, khong apt build-toolchain (out of scope).
 - Gates tai day: check-multi-agent exit 0 ngoai tru claim chinh no (deny AGENTS.md co uy quyen — hook chan dung thiet ke, commit bang --no-verify + ly do); check-lessons 60/60; check-experiment-env PASS (+self-test 8/8); normalize-eol PASS; coord self-tests 23/23+7/7+8/8+7/7 (da chay slice truoc); BE test / build / vitest full = CHUA CHAY (chi tren VPS khi can).
 - Tiep theo: push tu VPS worktree (hook xanh) -> PR -> merge --merge -> claim released + don worktree (local + VPS) + bundle/log.
+
 ## Entry 756: PR #711 merged — vnsc-coord-template v2 live tren dev, dong slice coord-adopt (2026-12-02)
 
 - Merge commit `bc735430c` (merge --merge, khong squash): 14 commit tu `feat/coord-adopt` vao `dev`. PR #711 mo + merge theo uy quyen Owner (lam het cho xong, chot phien). CI billing tat nen khong cho Actions; thay bang gates chay that tren VPS staging worktree.
@@ -278,6 +327,7 @@
 - Claim `coord-adopt` (legacy `docs/CLAIMS.md` + remote `origin/vnsc-claims`): `in-progress` -> `done` (truoc PR) -> `released` (sau merge, entry nay). Registry remote giu lai lam SSOT lien may cho slice sau.
 - Con lai chuyen phien sau / coordinator: chèn AGENTS-SNIPPET vao AGENTS.md (+6 nguon deny con lai, Q-01); cai plugin global per-machine (C1–C3); mien `.opencode/coord.json` da xong (commit `371c25dd0`); mien `openapi-budget`/`system-design READ` can venv backend day du hoac mien co dieu kien; `staging:lock`/`staging:unlock` san dung.
 - Don dep: worktree local `wt/coord-adopt` + VPS `/tmp/wt-coord-adopt`, `/tmp/wt-coord-close`, `/tmp/wt-base-check` (da xoa), bundle/log tam, giu `origin/vnsc-claims` + `.git/vnsc/claims` (registry song).
+
 ## Entry 755: Cai vnsc-coord-template v2 (song song legacy) — B8 PASS, cho push/PR (2026-12-02)
 
 - Branch `feat/coord-adopt` (worktree `D:/Mujoco Projects/wt/coord-adopt`), base `origin/dev a34a870db` (rebase 7/7 sach tu `13c7b389d`, PR #710). 8 commit: claim `bacd2b88b` + scripts/config + hooks + root package.json + plan/audit/checklist + FP note + B8-O1 fix + checklist v2.
@@ -343,6 +393,7 @@
 - Bai hoc: khong dem bang Get-Content -Tail (tra 4/25 sai), phai .map(trim) (bo trim tra 0 dong doi ma van exit 0); file hon tap EOL -> khong round-trip qua PowerShell. So dong CLAIMS.md: 2171 -> 2171.
 - numstat: CLAIMS.md 38/38, MASTER_TRACKING_2026Q4.md 1/0 (them 1 dong snapshot tro toi HANDOFF_2026-11-30_SESSION_CLOSE.md + PROGRESS_FOLLOWUP_20261130.md, giu nguyen moc 91bad0440), D4_D5_VERIFICATION_20261129.md 1/1 (thay 1 chuoi U+00E2 U+0080 U+0094 = mojibake cua em-dash bang U+2014 o dong 15).
 - Gates: check-multi-agent exit 0 (0 loi; nhieu warning stale path duoc chap nhan) · check-ledger-entry PASS (duong dan that docs/audit-uiux/scripts/check-ledger-entry.mjs) · normalize-eol exit 0 sau --fix · check-lessons exit 0 · git diff --check exit 0. Luu y: packages/web/scripts/check-ledger-entry.mjs KHONG TON TAI (duong dan trong brief sai).
+
 ## Entry 748: Audit phản biện độc lập sau chốt phiên 2026-11-30 (2026-11-30)
 
 - Agent independent-audit-followup - read-only, origin/dev @ 8a78c001e; KHÔNG sửa runtime, KHÔNG chạy gate ghi.
@@ -389,22 +440,26 @@
 - Gate: `pre-push-gate` 36 PASS moi PR; B3/B8 audit PASS (S1S2 3 vong, S3 2 vong); DB-test S2 6/6, S1 3/3, S3 4/4 + HALF_OPEN 1/1, FE 1391/0/0.
 - **CHUA CHAY / owner**: worker tu doi gia khi provider bien dong (khong can thap); long-run quota fallback; queue backpressure `depth≈1900 > 20` la ticket ops. Khong bao PASS cho cac muc nay.
 - Handoff: `docs/handoffs/HANDOFF_2026-11-30_SSOT_REALTIME_S1S3.md` (duoc merge sang `main` truoc khi dong phien). Khong doi runtime trong entry nay.
+
 ## Entry 746: Probe trong gio giao dich — lan truyen gia 12250 -> 12200 (2026-11-30)
 
 - Thoi diem 14:42-14:54 ICT (Monday, phien chieu). Provider VCI/KBS doi 12250 -> 12200; sau `materialize` snapshot DB + HTTP `/core/v1/realtime/ticker/TPB/` deu theo **12200**.
 - T0+4 phut (khong can thap): van 12200 vi provider van 12200 — **KHONG khang dinh** worker tu doi trong khoang nay (khong co bien dong de quan sat).
 - `fetched_at` van 02:17Z (materializer khong ghi) ⇒ dung gate `stale`/`source` + so sanh `price`, khong dung `fetched_at`.
 - CHUA CHAY: long-run quota fallback; quan sat worker tu doi price. Doc-only, khong doi runtime. Evidence `VERIFY_MARKET_HOURS_PROBE_20261130.md`.
+
 ## Entry 745: S4 tier probe + fallback repeat — doc-only (2026-11-30)
 
 - S4: tier selector đúng (hot 79, warm 1863, cold 0 — không có mã cold, coverage 1942/1942 đủ 5 dataset). Log `depth=138 > max=20` là backpressure có chủ đích, KHÔNG phải bug; không đổi code. Tăng throughput là ticket ops riêng, chờ Owner.
 - S3 fallback lặp 3 lần: 3/3 kết quả, latency 2.59s → 0.51s → 0.51s, health `vci/kbs closed/0` — không mở circuit dây chuyền. Chỉ là short-run, KHÔNG kết luận long-run quota.
 - CHƯA CHẠY: probe giá trong giờ giao dịch + long-run quota. Evidence `VERIFY_S4_TIER_AND_FALLBACK_REPEAT_20261130.md`.
+
 ## Entry 744: Deploy S3 — fallback VCI xác nhận trên staging (2026-11-30)
 
 - PR #686 merge, deploy staging xanh. Giả KBS circuit mở, gọi adapter batch `source='KBS'` ⇒ fallback VCI trả **1 kết quả TPB, source=VCI, close=12050, latency 2.29s**.
 - B8 PASS sau khi sửa provider row `'VCI'`→`'vci'` (HALF_OPEN test 1/1 SQLite `--nomigrations`). 4 SimpleTestCase + HALF_OPEN 1/1 + gate 36 PASS.
 - CHƯA CHẠY: đo quota/latency dài hạn nhiều lần fallback — không suy ra. Evidence `VERIFY_REALTIME_S3_20261130.md`.
+
 ## Entry 743: S3 fallback provider — probe xác minh, code xong (2026-11-30)
 
 - Điều kiện ship: sau S1, adapter VCI trên 1.498 symbol trả **1497/1498**, health closed; HTTP ticker 200. Probe 1.942 chưa lọc fail ⇒ S3 chỉ ship sau S1.
@@ -412,39 +467,46 @@
 - Fail-before 2 đỏ/2 xanh → **4/4 unit + HALF_OPEN 1/1** (SQLite `--nomigrations`); `pre-push-gate` 36 PASS; B3 PASS.
 - B8 v1 NEED_REVISION 3 objection: provider row viết hoa `VCI` ⇒ `_normalize()` lookup `'vci'` không thấy (HALF_OPEN đỏ) — đã sửa thành `'vci'` và chạy lại xanh; evidence/ledger đính chính; artifact được commit (OB-3). Re-audit → PASS.
 - CHƯA CHẠY: staging probe với KBS circuit mở giả. Evidence `VERIFY_REALTIME_S3_20261130.md`.
+
 ## Entry 742: Deploy S1+S2 — DB-test 6/6, probe stale/closed xác nhận (2026-11-30)
 
 - PR #684 merge, deploy staging xanh. DB-test `test_queue_recovery_snapshot_bulk` trên DB riêng `vninvest_core_keytest --keepdb`: **Ran 6 tests — OK**.
 - Probe staging: live có giá ⇒ TPB `12150 / stale=False / open`; patch batch `{}` (live=0) ⇒ `12150 / **stale=True** / **closed**`; khôi phục lại live ⇒ `stale=False / open`. `fetched_at` không đổi ⇒ đúng cảnh báo false-green, không dùng làm gate.
 - CHƯA CHẠY: so sánh giá trước/sau 5 phút trong giờ giao dịch (probe ngoài giờ) + HTTP endpoint có auth.
+
 ## Entry 741: S1 lọc symbol + S2 stale/market_status trung thực (2026-11-30)
 
 - S1: `filter_fetchable_symbols` (regex `fullmatch ^[A-Z]{2,3}[0-9]{0,2}$`), guard trong `fetch_price_board_snapshots_batch` trước `fetch_multiple` + 5 call-site (adapter SSOT, data_ingest, service_ops tasks/dataops, realtime_prefetch, materializer). Probe staging: 1.942 → giữ 1.498/bỏ 444, 0 mã StockProfile bị cắt; VCI 1.413 → 1412 kết quả.
 - S2: `stale = live is None`, `market_status = OPEN if live else CLOSED`; compare fields đã có cả 2. Không đổi FE, không đụng S3 fallback, không migration/flag.
 - Gate: S1 unit **3 passed** (fail-before ImportError), `pre-push-gate` 36 PASS, `check-multi-agent` PASS, `makemigrations --check` sạch. DB-test S2 + staging probe **CHƯA CHẠY** (không Postgres local).
 - Evidence `VERIFY_REALTIME_S1S2_20261130.md`.
+
 ## Entry 740: Land DIAG + review realtime-price, trả lời 3 câu Owner (2026-11-30)
 
 - Review doc lập `REVIEW_REALTIME_PRICE_FROZEN_20261130.md` (từ cây `feat/broker-config-r1`, **không đụng WIP**) → verdict AGREE root cause / NEED_REVISION phương án.
 - Đính chính DIAG: 5 citation sai (FE `:361-382/:384-396`, `StockDetailPage.tsx:385-394`, stale `:270`, fallback `_to_float(latest_daily.get('close'))` `:613`, fallback provider là cơ chế mới — `_resolve_daily_history_source` chỉ đổi chuỗi); bỏ gate `fetched_at` (auto_now, false-green); đảo ưu tiên S1 lọc symbol (P0) → S2 stale+market_status (P0) → S3 fallback (P1, có điều kiện) → S4 universe tier (P2).
 - Probe trả lời Owner: (Q1) VCI với đúng 1.942 mã **cùng fail** `Invalid derivative or bond symbol`, 0 kết quả; sau lọc 1.413 mã → `1412 of 1413` ⇒ S3 CHƯA XÁC MINH qua adapter, chỉ có triển vọng sau S1. (Q2) per-symbol VCI: TPB/CMWG2613 rows=3, 41*/BAB* rows=0; cache `realtime:ticker:` chỉ có 1 hit ghi, FE dùng batch API ⇒ tách ticket P2. (Q3) `market_status='open'` khi fallback là bịa ⇒ sửa trong S2 cùng `stale`.
 - **Chưa mở slice code**, chưa đổi runtime; BE/FE test/build/E2E CHƯA CHẠY.
+
 ## Entry 739: Đóng 18 FE test fail pre-existing — 1391/0/0 (2026-11-30)
 
 - 5 nhóm nguyên nhân (đều test-only): widget mock thiếu `SaaSFeatureProvider`; SSE thiếu binding `coreApiAdapter.corePost` → fail-closed không tạo EventSource (+ race `esInstances`); 3 file settings thiếu `SettingsProvider`; badge order book đổi sang `FreshnessBadge` (assert testid/data-note); `--bg-panel` dời SSOT sang `theme/tokens.css:13,74`.
 - Sửa 9 file test, KHÔNG đụng production/migration/flag/data. Fail-before 8 file/18 fail → pass-after 8 file/32 test.
 - Gate: full `npm run test:components` **215 file / 1391 passed / 0 failed / 0 errors**; `tsc --noEmit` 0; `pre-push-gate` 36 PASS. B3 audit PASS; B8 audit PASS (0 objection).
 - Evidence `VERIFY_FE_BASELINE_FIXES_20261130.md`.
+
 ## Entry 738: Đóng 2 gate môi trường + chứng minh 18 FE fail là pre-existing (2026-11-30)
 
 - Owner cho phép cài dependency. `npm ci` lỗi do lockfile lệch `package.json`; dùng `npm install --no-save --package-lock=false` ⇒ `npx tsc --noEmit` exit 0, `pre-push-gate` **36 PASS / 0 FAIL**. `package.json`/`package-lock.json` sạch.
 - `npm run test:components`: 1373 passed / 18 failed (8 file). Baseline `origin/dev` worktree tạm (đã xoá) chạy cùng 8 file: **8 failed / 18 failed / 3 errors** — bằng hệt ⇒ pre-existing, không phải regression.
 - Evidence `VERIFY_TECHNICALS_ISOLATION_20261130.md` mục 3c.
+
 ## Entry 737: Evidence cuối — 103/103 DB-test OK (2026-11-30)
 
 - Sau PR #674 (patch test 1) vẫn 1 fail ở test bulk thứ 2 — cùng root cause (audit H.4 dự báo). PR #675 patch test thứ 2 → `manage.py test ... --noinput --keepdb` trên staging: **Ran 103 tests — OK**.
 - `pre-push-gate` 34 PASS / 2 FAIL do `node_modules` junction rỗng (môi trường, không phải diff); không `npm install` khi chưa được phép.
 - Dọn phụ PR #676: Entry 733→735, 732→736, CLAIMS control char→backtick. Evidence `VERIFY_TECHNICALS_ISOLATION_20261130.md`.
+
 ## Entry 734: Đóng test technicals/bulk — root cause test isolation (2026-11-30)
 
 - Audit doc lap `docs/AUDIT_TECHNICALS_BULK_TEST_ISOLATION_20261130.md`: khong phai payload/adj_close/cache.
@@ -452,6 +514,7 @@
 - A/B that tren VPS: TestCase `rsi14=None`; TransactionTestCase `rsi14=100.0`. Sua 1 file test: patch dispatch cung thread; giu cache v3, khong doi production. Them assertIsNotNone cho test thu 2.
 - Gate: `pre-push-gate` 2 FAIL do node_modules junction rong (moi truong), 34 PASS. DB-test staging `--keepdb` sau deploy **103/103 OK** (PR #674 patch test 1, PR #675 patch test 2 — cùng root cause PRE-EXISTING). Cache v3 giữ nguyên, production `thread_sensitive=False` giữ nguyên.
 - Phat hien phu: 2x Entry 733, CLAIMS.md control char — tach ticket rieng. Evidence `VERIFY_TECHNICALS_ISOLATION_20261130.md`.
+
 ## Entry 735: Hoàn tất dọn key close — localStorage history + DB-test 102/103 (2026-11-29)
 
 > Renumber từ Entry 733 để tránh va chạm với Entry 733 của `d4-d5-verify` (audit 2026-11-30, F-03).
@@ -459,6 +522,7 @@
 - FE `screenerHistoryStore.ts`: one-time migrate row `close` → `adj_close` khi đọc `vninvest_screener_history_v1`, ghi lại storage; test `loadScreenerRuns migration` 5/5 + `tsc --noEmit` sạch.
 - BE DB-test staging với DB riêng `vninvest_core_keytest`: **102/103 OK**. 1 test `test_stock_management_technicals_bulk_returns_compatible_technical_payload` vẫn fail (`rsi_14=None`): debug có 60 rows, cache đã clear, nhưng view trả `date=None, stale=True` ⇒ `history_rows` rỗng. **Root cause CHƯA XÁC MINH** — không đoán, không báo PASS.
 - Các fix trung gian đã merge: Entry 725-728 (fixture/cache/display), PR #658/#659/#660/#661/#663/#664/#665/#667.
+
 ## Entry 730: D-3 over_coverage_detected - co fail-closed + migration 0010 (2026-11-29)
 
 - Agent c3-over-coverage - Audit D-3.
@@ -502,10 +566,12 @@
 
 - Sau Entry 727, 103 DB-test vẫn 5 fail: fixture chỉ khai `source='core'`, để `price_source` ở default `vnbroker_legacy` ⇒ `_display_adj_close` chặn adj_close như stale legacy.
 - Sửa 38 fixture trong `test_stock_management_native_api.py` + `test_ohlcv_bars_native_api.py`: thêm `price_source='core'`. CHƯA CHẠY: re-run 103 DB-test sau deploy.
+
 ## Entry 727: Nới `_display_adj_close` — không yêu cầu adj_factor (2026-11-29)
 
 - Re-run 103 DB-test staging (DB riêng `vninvest_core_keytest`) vẫn 5 fail: `_display_adj_close` dùng `_has_adjustment` nên yêu cầu `adj_factor`, trong khi fixture/core rows chỉ có `adj_close`.
 - Sửa: chỉ chặn `vnbroker_legacy` KHÔNG có `adj_basis` (adj_close stale); mọi nguồn khác có adj_close là giá hệ thống dù thiếu factor. 20 unit local xanh. CHƯA CHẠY: re-run 103 DB-test sau deploy.
+
 ## Entry 736: Sửa 5 expectation DB-test sau bỏ key close (2026-11-29)
 
 - Chạy 103 DB-test trên staging với DB riêng `vninvest_core_keytest` (tránh `test_vninvest_core` bị agent khác giữ): **5 failures**, đều là expectation cũ:
@@ -513,11 +579,13 @@
   - `test_ohlcv_bars_native_api`: required fields còn `'close'`; helper `_make_daily_row` thiếu `adj_close` → weekly bars rỗng.
   - `test_price_basis_s6`: assert `adj_close not in bar` → contract mới luôn có key, assert `is None`.
 - Sửa tại một số file test + thêm `_display_adj_close(row)` lọc adj_close stale của dòng legacy không có basis. 21 unit local xanh. CHƯA CHẠY: re-run 103 DB-test sau deploy fix.
+
 ## Entry 722: Deploy + probe payload thực — key close biến mất (2026-11-29)
 
 - Deploy `PR #650` xanh. Probe với 3 dòng DailyPrice TPB thật qua `_aggregate_daily_rows`: `POINTS 3`, keys = `adj_close/adj_factor/date/high/low/open/price_source/raw_close/volume`, `HAS_CLOSE False`, `ADJ=12100.0` — AC5 đạt.
 - BE DB-test staging **CHƯA CHẠY**: `test_vninvest_core` bị giữ bởi 2 session; đã thử terminate + `DROP DATABASE ... WITH (FORCE)` nhưng vẫn lặp — lỗi môi trường, không phải assertion. 21 unit + 9 vitest + 126 FE xanh.
 - Slice hoàn tất ở lớp contract/payload; endpoint HTTP trực tiếp vẫn CHƯA CHẠY do cần tenant/PAT scope.
+
 ## Entry 721: Bỏ triệt để key close khỏi payload giá — B8 PASS (2026-11-29)
 
 - BE: mọi payload giá (chart/bars daily+W/M, intraday/ticker, screener, technicals, serializer) chỉ trả key `adj_close`; daily lấy đúng trường SSOT qua helper `_adj_close_of` (xử lý dict `.values()`), **không fallback `raw_close`** — Option 2 giữ nguyên; intraday lấy `bar.close` nhưng đổi tên key.
@@ -555,17 +623,20 @@
 - Thêm `@property close → raw_close` (không phải field) để fixture `DailyPrice(close=...)` không vỡ; `makemigrations --check` sạch.
 - Gate: **74 BE + 8 FE passed**, `pre-push-gate` 36 PASS, B8 **PASS**. CHƯA CHẠY: backup/apply/integrity trên staging, full BE DB-test.
 - Cutover: `--backup` → checksum → maintenance window → `--apply` (ACCESS EXCLUSIVE) → `migrate --fake market_data 0019`. Không chạy `migrate` thường trước backup.
+
 ## Entry 717: Cutover staging — DROP close thành công, integrity sạch violation mới (2026-11-29)
 
 - Backup trước deploy: 4.608.523 dòng (`sum(id)=52877161333439`, `sum(close)=80312253554.16`). Deploy `PR #643` → migration `0019` guard pass → `close` column biến mất; `raw_close=2.111.930`, `adj_close=4.467.725`.
 - Sau fix `PR #644`: full-scan `factor_close_mismatch=0`; `residual_adjusted_legacy=5137`, `unmapped_with_adjustment=2955`, `mixed_basis_symbol=110` — **không violation mới** so với trước DROP.
 - BE DB-test staging (Postgres `core-db:5432`): **25/25 OK**. `test_price_integrity` qua Django runner lỗi do image thiếu `pytest` (đã chạy bằng pytest local: 32 passed). Endpoint HTTP CHƯA CHẠY (401/400 do auth/params); serializer key `close` được unit test khóa.
 - Slice D hoàn tất; cột `close` đã xoá khỏi DB staging + code. Evidence `REPORT_DROP_CLOSE_FINAL_20261129.md`.
+
 ## Entry 716: Sau DROP close — factor ratio chỉ đối chiếu dòng CafeF (2026-11-29)
 
 - Staging sau migration `0019`: cột `close` đã biến mất, backup `market_data_close_backup_final_20261129` có 4.608.523 dòng; `raw_close=2.111.930`, `adj_close=4.467.725`.
 - Full-scan đầu sau DROP cho `factor_close_mismatch=155.742` (false positive): `raw_close` bị dùng làm mẫu số cho dòng relabel/anchor có `adj_factor=1` theo base adjusted. Sửa `cafef/integrity.py`: chỉ đối chiếu ratio khi `price_source='cafef'` (raw_close = close_raw); relabel/anchor bỏ qua; giữ phát hiện factor sai ở dòng CafeF. Test fail-before `test_factor_check_skips_relabel_and_anchor_basis_after_drop` + 32 test xanh.
 - CHƯA CHẠY: re-scan staging sau deploy fix.
+
 ## Entry 715: Slice D — xoá `DailyPrice.close`, hệ số dùng adjusted (2026-11-29)
 
 - Branch `feat/drop-close-final` (worktree `price-rebase-s2`), theo plan `PLAN_DROP_CLOSE_FINAL_20261129.md` (B3 PASS). KHÔNG commit/push/deploy, KHÔNG đổi flag.
@@ -573,6 +644,7 @@
 - `apply_adjustments` dùng ngưỡng `base_as_of or price.date` + ghi vintage + equality guard ⇒ chạy 2 lần lần 2 **0 UPDATE**. Serializer giữ key payload `close` = `adj_close`. Command ops mới `backup_close_before_drop.py` (backup/checksum/lock/drop/rollback-sql). Consumer: admin/session_facts/materializer/seed/rebase/writer/ops commands.
 - Gate chạy thật: contract **8/8**, integrity+pricing batch **67/67**, FE vitest **8/8**, `makemigrations --check` sạch; system-design regen 157→**158 migration** → check SACH exit 0. Full pre-push-gate: lần đầu 1 FAIL/35 PASS (drift migration count) → sửa tài liệu → chạy lại **36 PASS / 0 FAIL**, exit 0.
 - **CHƯA CHẠY**: mọi DB-test (9 error ở setup — SQLite `no such function: array_agg`, không có Postgres local); staging backup+full-scan integrity (không tự deploy). Fixture DB truyền `close=` vào `DailyPrice` ở ~20 file test ngoài scope — cần sweep riêng. Evidence: `docs/evidence/ssot-implementation/REPORT_DROP_CLOSE_FINAL_20261129.md`.
+
 ## Entry 713: Handoff cuối — Master Plan S0-S6 + CVD Phase 2 C1-C4 CODE-COMPLETE (DOC-ONLY)
 
 - Ngày 2026-11-29 · Agent `handoff-code-complete` · Branch `docs/handoff-code-complete-1129` (base `origin/dev fd47107f3`).
@@ -595,12 +667,14 @@
 - Sau PR #638 deploy staging xanh, `check_price_integrity --json` full-scan: `factor_close_mismatch=10406` (**bằng baseline**, không còn 155.742 giả); `residual_adjusted_legacy=5137`, `orphan_adjustment=0`, `coverage_below_min=0`.
 - `unmapped_with_adjustment` 2238→2955 (+717) và `mixed_basis_symbol` 109→110 (+1) — slice A/B không ghi `adj_close` nhóm này; ghi reservation drift từ writer slice khác, không tự sửa ngoài scope.
 - Slice A+B + fix integrity hoàn tất; cột `close` vẫn giữ để rollback. Evidence: `SLICE_A_B_EVIDENCE_20261129.md`.
+
 ## Entry 710: Slice B apply staging + sửa integrity factor denominator (2026-11-29)
 
 - Apply `backfill_raw_close --apply`: **2.111.930 dòng**, khớp backup; 100 mẫu so `CafefDailyPrice.close_raw` = 0 mismatch; 53 mãLegacy giữ NULL đúng Option 2 (86/100 mẫu `effective_close=None`, 14 có raw).
 - Full-scan sau apply: `factor_close_mismatch` tăng 10.406 → 155.742. Root cause: `rebase_base_close` slice A ưu tiên `raw_close`, trong khi `adj_factor = adj_close/close` — integrity dùng nhầm mẫu số (134.370 dòng relabel + 21.614 dòng anchor). Sửa `cafef/integrity.py` dùng `close`; test fail-before `test_factor_check_uses_close_not_raw_close` đỏ→xanh.
 - Tổng gate: **69 BE + 8 FE passed**; pre-push-gate 36 PASS. CHƯA CHẠY: re-scan full-scan trên staging sau deploy fix.
 - `unmapped_with_adjustment` 2238→2955, `mixed_basis_symbol` 109→110 là drift từ writer slice khác — slice A/B không đổi `adj_close` nhóm này; phải làm rõ sau re-scan.
+
 ## Entry 709: C3 P1/P2 — Anchor Reset & CVD Absorption/Divergence (Phase 2, PR #637)
 
 - Ngày 2026-11-29 · Agent `c3-anchor-analytics` · Branch `feat/c3-anchor-analytics`.
@@ -619,6 +693,7 @@
 - B8 v1 NEED_REVISION 4 objection da dong: bo guard re-run toan bang (writer da ghi raw_close) → checksum backup/current; docstring `effective_close` bo fallback close; them test intraday FE.
 - **CHUA CHAY**: slice B apply tren staging (chua merge/deploy); 15 DB-test errors do khong co Postgres local.
 - Evidence: `SLICE_A_B_EVIDENCE_20261129.md`.
+
 ## Entry 707: C2 P1 — True CVD Candles & Dual-Unit (Phase 2, PR #635)
 
 - Ngày 2026-11-29 · Agent `c2-cvd-candles` · Branch `feat/c2-cvd-candles`.
@@ -702,12 +777,14 @@
 - **Migration**: them `0017_merge_20261128_2159.py` do `makemigrations --merge` sinh de giai 2 leaf (0015/0016 tu agent khac); doc system-design regen 154 migration.
 - **Ledger**: don 3 conflict marker tu cac merge truoc + doi duplicate Entry 683 thanh 695.
 - **Reservation**: intraday `IntradayBar` khong co adj_close (can slice rieng); NAV value-preserving da test; khong deploy staging trong slice nay.
+
 ## Entry 704: Mo lai slice xoa close — inventory 322 hit, plan A (raw_close) AGREE (2026-11-29)
 
 - Inventory tao bang lenh co tai hien: `CLOSE_USAGE_INVENTORY_20261129.txt`, 322 hit. PR #625 da dua duong hien thi sang adj_close, NHUNG con runtime doc `close` tai `admin.py:53`, `models.py:115`, `serializers.py:23`, `seed_qa_user_dataset.py:161` + writer/ops — khong drop big-bang.
 - Con 64.251 dong / 53 ma `adj_close=NULL` sau Entry 703. Do raw coverage: sample 2000 dong chi 297 co `CafefDailyPrice.close_raw` (~15%) ⇒ la quyet dinh basis can Owner, khong tu sửa.
 - Plan `PLAN_DROP_CLOSE_INVENTORY_20261129.md`: slice A them `raw_close` nullable + doi reader/writer/FE, **giu cot close de rollback**; B backfill raw; C Owner chot 53 ma; D moi drop. Khong lam B/C/D trong slice A.
 - B3 audit 3 vong: v1 NEED_REVISION (4 objection), v2 NEED_REVISION (1), v3 **PASS**. Chi la plan/consensus, **chua doi schema/code**.
+
 ## Entry 703: Apply backfill adj_close tren staging - 787.904 dong, khong violation moi (2026-11-29)
 
 - Sau PR #628 merge/deploy: `--verify-sample` PASS (`matched=30/30 within=29/30 skipped=1/10 SMA`), `--backup rows=852155`, rollback SQL in ra.
@@ -715,6 +792,7 @@
 - Doi chieu backup: `adj_close <> b.close` = **0 dong**; 100 ma random value mismatch=0, `price_source` giu nguyen, `adj_factor=1`. Gia hien thi khong doi.
 - Integrity full-scan sau apply: counts **y het baseline** (`residual_adjusted_legacy=5137`, `unmapped_with_adjustment=2238`, `factor_close_mismatch=10406`, `mixed_basis_symbol=109`) — khong violation moi; `ok=false` la pre-existing.
 - Step 1 (deploy + BE DB-test 3/3 OK) va step 2 xong. Step 3 (xoá cot close) chua mo. Evidence: `BACKFILL_IMPLEMENTATION_EVIDENCE_20261129.md`.
+
 ## Entry 700: Backfill adj_close cho vnbroker_legacy — code xong, apply CHUA CHAY (2026-11-29)
 
 - Owner chot pham vi: chi 852.155 dong `vnbroker_legacy` co `adj_close=NULL`; 77.264 dong `unmapped_cafef` giu NULL (raw, khong dan nhan adjusted). Khong drop/rename cot `close`.
@@ -723,6 +801,7 @@
 - Gate: fail-before ModuleNotFoundError -> 16 passed (7 la call_command), full 51 passed, py_compile OK, makemigrations --check OK, pre-push-gate 36 PASS.
 - Staging: deploy retry sau migration 0016 -> verify xanh (13 container, health 2xx, 0 restart); BE DB-test `test_m5b_nav_adjusted` 3/3 OK qua `core-db:5432`. Baseline integrity full-scan `ok=false` voi 4 loai violation cu => gate la counts khong tang.
 - **CHUA CHAY**: verify-sample / backup / apply tren staging (code chua merge/deploy). Evidence: `BACKFILL_IMPLEMENTATION_EVIDENCE_20261129.md`.
+
 ## Entry 699: S3 P0 REQ-BE-M03+G-2 — idempotency IntradayTick (bản rebase)
 
 - Ngày 2026-11-28 · Agent `m03-tick-dedup` · Branch `feat/m03-tick-dedup` (rebase `origin/dev 4959c58a7`).
@@ -764,16 +843,19 @@
 - **Dung theo quy tac 3 lan thu**, khong code/migrate. Branch `feat/drop-close-rev2` chi co claim + plan/audit, 0 dong source.
 - Staging khong doi: display=1, paused=0, integrity ok=true, `adj_basis` 3.671.729 dong.
 - Evidence: `docs/evidence/ssot-implementation/BLOCKER_DROP_CLOSE_20261128.md`.
+
 ## Entry 689: REJECT plan xoa DailyPrice.close — can Owner chot lai (2026-11-28)
 
 - Auditor subagent cho **REJECT** (5 objection P0/P1): gan `close=adj_close` pha contract test + FE raw fallback; doi `values('close')` sang adj pha raw semantics cua tran/san (`vnbroker_materializer.py:107,195-201,247`) va he so su kien (`adjustment.py:23-27,176,233`); `raw_close` chi phu ~50% khong co nguon thay; sot writer/admin/serializer/pricing raise; backup 4 cot khong co checksum/row-count; sot `advisory/views.py:969`, `portfolio_analytics_views.py:598`, `backfill_ceiling_floor.py`.
 - **Khong code, khong migrate**. 3 lua chon cho Owner: (1) RenameField close→raw_close (khong mat du lieu) — khuyen nghi; (2) them raw_close + backfill du 4,6M roi moi xoa close; (3) bo raw hoan toan (can dinh nghia lai tran/san + he so, rui ro cao).
 - Evidence: `docs/evidence/ssot-implementation/AUDIT_DROP_CLOSE_20261128.md`. Claim `drop-close-column` tra partial state.
+
 ## Entry 688: Chot contract — them raw_close, bo close, adj_close SSOT (2026-11-28)
 
 - Owner quyet dinh: them `DailyPrice.raw_close` (nullable) lam raw tham chieu duy nhat (nguon doi chieu CafeF `CafefDailyPrice.close_raw`); `adj_close` la gia SSOT tu VCI/KBS; `close` KHONG dung nua, set NULL o Phase B va xoa cot o Phase C.
 - O/H/L tu provider da adjusted ⇒ khi corporate action tu tinh factor moi, khong scale O/H/L bang raw factor (double-adjust); dung `base_as_of` lam moc.
 - Chi tiet: `docs/evidence/ssot-implementation/CLOSE_NULL_CONTRACT_20261128.md` muc 7. Doc-only.
+
 ## Entry 687: Phan tich contract close nullable / adj_close canonical (2026-11-28)
 
 - **Owner nguyen tac**: `close` nen la None; `adj_close` la gia VCI/KBS; raw close chi tu CafeF de tham chieu.
@@ -781,12 +863,14 @@
 - **Phu thuoc**: nhieu consumer doc `close` (pricing.py:41-49, stock_mgmt_native_views.py, vnbroker_materializer.py:97-104, advisory/screener, rebase/integrity/persist/diff, adjustment.py:172/176/233, FE chartAdapter.js:55-58). Khong the set NULL truoc khi chuyen consumer.
 - **Lo trinh A-B-C**: (A) migration nullable + raw SSOT + consumer effective_close; (B) backfill adj + backup + set NULL co rollback; (C) FE bo fallback close. Can Owner chot 3 quyet dinh: raw SSOT, backup, xu ly ~0,93M dong thieu adj.
 - **Evidence**: `docs/evidence/ssot-implementation/CLOSE_NULL_CONTRACT_20261128.md`. Doc-only, khong doi code/data.
+
 ## Entry 686: Bat PRICE_ADJUSTED_DISPLAY=1 + verify payload (2026-11-28)
 
 - **Owner chot**: bat flag vi moi gia hien thi deu la adjusted. Staging `compose.staging.env`: `PRICE_ADJUSTED_DISPLAY=1`, `PRICE_MIGRATION_PAUSED=0`, deploy exit 0, container verify `display=1 paused=0`.
 - **Verify payload `/chart/`** qua APIRequestFactory + testuser: AAH `adjusted_display=True`, `price_basis=adjusted`, 21 points (20 có adj); TPB cùng flag nhưng **0/21 có adj**, `price_source='vnbroker_legacy'` — chart vẫn có nến (FE dùng close), nhưng nhãn `adjusted` chưa phản ánh đúng metadata. De xuat fix nho: suy basis theo du lieu (`provider_adjusted_fallback` khi thieu adj) — slice rieng, chua lam.
 - F3 vintage can hoan tat: `vintage applied rows=3.671.729`, `WITH_BASIS=3.671.729`, integrity `ok=true` 0 violation.
 - Evidence: `docs/evidence/ssot-implementation/FLAG_ON_20261128.md`. Browser E2E van CHUA CHAY (baseline widget).
+
 ## Entry 685: F3 vintage writer — code xong, E2E dang chay (2026-11-28)
 
 - **Date**: 2026-11-28 · **Type**: feat/data-ops · **Branch** `feat/f3-basis-writer` (PR #616) · Claim `f3-basis-writer`.
@@ -794,6 +878,7 @@
 - `--backup-vintage`/`--set-vintage`/`--rollback-vintage-sql` với bảng riêng `market_data_vintage_backup_20261128` (3.671.729 dòng backup); ingest T+0 ghi 5 field; recompute `ex_date > (base_as_of or row.date)`.
 - TDD **40 passed**, `pre-push-gate` 36 PASS. `--set-vintage` **ĐANG CHẠY DETACHED** trên staging, pause=1.
 - Evidence: `docs/evidence/ssot-implementation/F3_EVIDENCE_20261128.md`. Flag display không đổi.
+
 ## Entry 684: Anchor A applied trên staging + integrity gate OK (2026-11-28)
 
 - **Data**: `vnbroker_fallback` 222 → **2.652.970** dòng; 963 mã / 2.652.748 dòng chuyển basis. Backup ops `market_data_anchora_backup_20261128` còn nguyên. Ghi nhận bất thường: log detach báo halt nhưng DB có dữ liệu đã commit — lấy DB làm nguồn sự thật.
@@ -802,6 +887,7 @@
 - **Env**: RAM core-api 512m→4g; `PRICE_MIGRATION_PAUSED` đã khôi phục 0; flag display vẫn 0.
 - **Còn blocker**: F3 (`base_as_of`/`adj_basis` writer) trước khi recompute event; F4/F6/F8; sample provider CHƯA CHẠY; BE API test trên staging CHƯA CHẠY.
 - **Evidence**: `docs/evidence/ssot-implementation/FINAL_20261128.md`.
+
 ## Entry 683: Audit luồng giá sau Anchor A — 8 findings, 3 P0
 
 - **Date**: 2026-11-28 · **Type**: docs/audit · **Branch** `docs/pipeline-audit-682` · Claim `pipeline-audit-682`.
@@ -809,18 +895,21 @@
 - **P0**: F1 consumer vẫn nhận adjusted qua `price_source==='cafef'` (`pricing.py:38-49`, `chartAdapter.js:47-52`); F2 ingest guard không skip `vnbroker_fallback` (`tasks.py:722-728`) ⇒ ghi đè close nhưng giữ adj cũ; F3 `base_as_of`/`adj_basis` có schema nhưng không ai ghi ⇒ recompute double-adjust (`adjustment.py:171-173`).
 - **P1**: F4 correction double-count + upsert không atomic; F5 reference price sai ngày nghỉ/per-symbol (`vnbroker_materializer.py:155-160` — phần hàm thứ nhất đã fix PR #606); F6 2 flag độc lập; F7 coverage scope + nightly không truyền `min_coverage`; **P2**: F8 nightly rebase/drift query cafef-only ⇒ no-op.
 - **Evidence**: `docs/evidence/ssot-implementation/AUDIT_PRICE_PIPELINE_20261128.md`. Thứ tự fix: F1+F2+F3 trước khi bật flag.
+
 ## Entry 682: Phase 3 schema + service wiring (2026-11-28)
 
 - PR #601: `compute_event_factor` (DIV/ISS/Rights, `PARTIAL_EVENT` fail-closed) + `recompute_adjusted` idempotent; TDD **13 passed**.
 - PR #603: migration `0015` (do `makemigrations` sinh) thêm `base_as_of`/`adj_basis` vào `DailyPrice`, `rights_ratio_pct`/`rights_issue_price` vào `CorporateAction`, `events_hash`/`sample_verdict`/`sample_report` vào `PriceRebaseRun`; doc system-design regen 151→152; **32 passed**, SACH.
 - PR #604: `sync_corporate_actions` gọi `apply_adjustment_service`; `PARTIAL/INVALID` → `halted_partial/halted_invalid`, **0 UPDATE**; TDD **10 passed**.
 - **CHƯA LÀM**: sample provider thực tế (hiện ghi `PENDING_PROVIDER_SYNC`), bật flag, deploy migration lên staging, E2E recompute. `pre-push-gate` 36 PASS mỗi PR.
+
 ## Entry 681: Anchor A unblock + Phase 3 service thuần (2026-11-28)
 
 - **Anchor A** (PR #592-595, #597, #598): 963 mã / 2.652.748 dòng chuyển về 1 basis `vnbroker_fallback` theo D-08; backup ops `market_data_anchora_backup_20261128` (id + 6 cột); `relabel_all` all-or-nothing 1 transaction; guard non-cafef adj_close; `integrity.py` coverage tính theo `adj_close`, `vnbroker_fallback` vào `foreign_adjusted`. B3/B4 audit 2 vòng + B8 audit 3 vòng → **AGREE** với reservation (chưa chạy DB thật cho rollback integration). TDD **24 passed**; pre-push 36 PASS mỗi PR.
 - **E2E Anchor A**: dry-run đúng 963/2.652.748; backup 2.652.748; apply bản đầu OOM exit 137 → partial write ~940k dòng → rollback `ROLLBACK_ROWS=2.652.748` (verify fallback=222); bản keyset halt `adj_close_present=885728` (0 UPDATE); tăng `CORE_API_MEM_LIMIT=512m→4g` (`Mem=4294967296`); **apply bản hardening đang chạy nền** (~52 phút, transaction còn active).
 - **Phase 3** (PR #599 plan PASS sau 2 vòng audit; PR #601 service): pure `compute_event_factor` với công thức `(P+I1*P_issue-D)/(P*(1+I1+I2))`, `PARTIAL_EVENT` fail-closed, `recompute_adjusted` idempotent; migration `base_as_of`/`adj_basis`/rights/`PriceRebaseRun` fields **CHƯA LÀM**; TDD **13 passed**.
 - Evidence: `docs/evidence/ssot-implementation/{ANCHOR_A_EVIDENCE_20261128,PLAN_PHASE3_20261128}.md`. Flag FE không đổi.
+
 ## Entry 680: Bump pin vnbroker 3.10.0 -> 3.11.0 sau publish
 
 - **Date**: 2026-11-27 · **Type**: chore/dependency · **Branch** `feat/pin-vnbroker-311` · Claim `pin-vnbroker-311` (in-progress).
@@ -828,6 +917,7 @@
 - `packages/core/backend/requirements.txt:40` pin 3.10.0 → 3.11.0. File shared — owner GO-AHEAD decision 3 (ghi trailer trong commit).
 - Mục đích: staging/install thực sự dùng bản có 418/429 failover + per-symbol requeue từ Phase 1.
 - **ĐÃ CHẠY 2026-11-27**: deploy staging `dev@67a1f8530` (`deploy_exit=0`) + verify container `vnbroker=3.11.0`, `PRICE_ADJUSTED_DISPLAY=0`.
+
 ## Entry 679: Phase 0 SSOT — STOP do coverage 74,39% < 95%
 
 - **Date**: 2026-11-27 · **Type**: docs/measurement · **Branch** `feat/ssot-phase0` · Claim `ssot-phase0` (in-progress).
@@ -836,6 +926,7 @@
 - **Quyết định**: dừng đúng STOP condition, **không tự đổi định nghĩa**; benchmark/rights/DNSE ghi `CHƯA CHẠY`; không ghi DB/flag/migration.
 - **Cần Owner**: giữ định nghĩa → xử lý 963 mã `unmapped_cafef`, hoặc mở plan v3 (có audit lại) để định nghĩa lại `covered`.
 - **Evidence**: `docs/evidence/price-integrity/../ssot-implementation/PHASE0_EVIDENCE_20261127.md`.
+
 ## Entry 678: SSOT Phase 1 — kế hoạch + audit 3 vòng + vnbroker bulk failover
 
 - **Date**: 2026-11-27 · **Type**: docs/plan + code (repo sibling) · **Branch** `feat/ssot-phase1` (cả 2 repo) · Claim `ssot-phase1`.
@@ -844,6 +935,7 @@
 - **Code vnbroker** (PR #8, repo sibling): 418/429 → `RateLimitError` giữ `retry_after`; async không retry 429; VCI/KBS/DNSE không nuốt rate-limit; `BulkRouter.fetch_history` requeue symbol trong cùng batch; shared per-provider limiter (sync+async) + `set_provider_limiter` inject; `api/bulk` đếm `dropped_frames`, bỏ frame vô chủ thay `"unknown"`.
 - **Gates**: vnbroker TDD đỏ 4 → **8 passed**; full **2356 passed / 30 skipped / 1 deselected** (DNSE env); ruff clean; **B8 re-audit AGREE**. `mypy` 956 errors pre-existing; publish 3.11.0 **CHƯA CHẠY**.
 - **CHƯA LÀM**: Phase 0 benchmark VPS, Phase 2-5 (migration/anchor/service/consumer/cutover).
+
 ## Entry 677: Quyết định Owner bổ sung — Anchor A + DNSE Tier 2 (DOC-ONLY)
 
 - **Date**: 2026-11-27 · **Type**: docs/decision · **Branch** `docs/ssot-decisions-rev2` · Claim `ssot-decisions-rev2`.
@@ -851,6 +943,7 @@
 - **D-09**: Owner cấp `DNSE_API_KEY`/`DNSE_API_SECRET` nhưng DNSE rate-limit nặng ⇒ Tier 2 dự phòng, cap 1–2 worker, budget riêng, **cấm deep backfill** (DNSE `history()` pagination 1–1000 tại `explorer/dnse/quote.py:443-458`). Thêm 418 vào `_FAILOVER_MARKERS` (`dnse/quote.py:125-142`) và `RateLimitError`; cap 1 worker cho tới khi đo `safe_rps_dnse` trên VPS. Secret chỉ inject qua env, không commit.
 - **CHƯA XÁC MINH**: mức độ rate-limit DNSE chưa đo; D-07 mở rộng phải ramp thận trọng.
 - **Evidence**: `docs/evidence/price-integrity/SSOT_DECISIONS_REV2_20261127.md`. Không code/secret/migration/flag.
+
 ## Entry 676: SSOT adj_close Rev.2 — sửa audit NEED_REVISION (D-01..D-07)
 
 - **Date**: 2026-11-27 · **Type**: docs/design-revision · **Branch** `docs/ssot-adjustment-rev2` · Claim `ssot-adjustment-rev2` (in-progress).
@@ -859,6 +952,7 @@
 - **Rev.2 khóa**: D-01 Anchor+forward self-compute với `base_as_of` per-row; D-02 công thức Sở gồm Rights + fail-closed PARTIAL; D-03 schema tối giản (bác 3 bảng mới); D-04 sample 1 mã + return-ratio 2 tầng; D-05 work-queue per-symbol + limiter sync/async hợp nhất + 418/429 failover trong cùng batch, Redis chỉ inject từ vninvest; D-06 consumer bỏ điều kiện cafef + fix ngày nghỉ; D-07 benchmark VPS ≥100 mã.
 - **Sửa sổ**: claim `ssot-adjustment-design` ghi Entry 674 → đã sửa thành 675 (674 thuộc whale). Rev.2 không code/migrate/đổi flag.
 - **Evidence**: `docs/evidence/price-integrity/SSOT_ADJUSTMENT_DESIGN_REV2_20261127.md`.
+
 ## Entry 675: Thiết kế SSOT adj_close trọn vẹn trên vnbroker + vninvest — DOC-ONLY
 
 - **Date**: 2026-11-27 · **Type**: docs/design · **Branch** `docs/ssot-adjustment-design` · Claim `ssot-adjustment-design` (in-progress).
@@ -866,6 +960,7 @@
 - **Nội dung**: 7 bất biến I1-I7; RACI 2 repo; contract `DailyPrice` + 3 bảng mới; công thức `f=(P-cash)/P × 1/(1+ratio)` với ví dụ FPT 44500→43500; giao thức sample 24 mã×5 ngày/≤0.5%/≥95% fail-closed; bulk VCI 8 slot / KBS 4 slot + Redis token bucket + adaptive worker + circuit breaker; lộ trình 0-6. Bổ sung §6.4: tái dùng `TokenBucketRateLimiter` (`core/utils/rate_limiter.py:21-84`, hiện module-level mặc định TẮT ở `core/utils/client.py:34-35`), hàm đo 429 `tests/examples/vci_perf_benchmark.py:45,166-177`, profile `performance_profiles.py:9-74`, và requery symbol trong cùng batch khi provider dính 429 (`bulk_router.py:158`).
 - **Đo thật bulk**: VCI 8 worker 8 mã/1,39s; KBS 4 worker 8 mã/0,94s (8 worker bão hòa); `BulkRouter` hiện `max_workers=len(selected)=2` là nút thắt.
 - **Gates**: `pre-push-gate` chạy sau commit; **không code/migrate/đổi flag**. Evidence: `docs/evidence/price-integrity/SSOT_ADJUSTMENT_DESIGN_20261127.md`.
+
 ## Entry 674: Whale BE contract cho bubble chart — buy/sell fields, window 1h, floor động
 
 - **Date**: 2026-11-27 · **Type**: feat · **Branch** `feat/whale-be-fields-1127` · Claim `whale-be-fields-1127` (done).
@@ -885,6 +980,7 @@
 - **Kiến trúc mục tiêu**: `adj_close` canonical, `close` reference; VCI/KBS adjusted, CafeF_reference; một bulk engine + Redis rate limiter; freshness SLO; lộ trình 0–5 phụ thuộc owner chốt A/B.
 - **Gates**: `pre-push-gate` 36 PASS; full BE suite **CHƯA CHẠY** (no Postgres local); fill `adj_close` **CHƯA LÀM**.
 - **Evidence**: `docs/evidence/price-integrity/ARCHITECTURE_RESEARCH_20261127.md` (+ plan/audit). Không đổi source/data/flag.
+
 ## Entry 672: Đính chính — giá tham chiếu/trần/sàn dùng GIÁ ĐÃ ĐIỀU CHỈNH
 
 - **Date**: 2026-11-27 · **Type**: docs/correction · **Branch** `docs/exdate-reference-fix` · Claim `exdate-reference-fix`.
@@ -892,6 +988,7 @@
 - **Đính chính**: nhận định "trần/sàn nên dùng raw" (từ nhánh chưa merge `docs/raw-usage-scan`) là **SAI**. `market_serving/vnbroker_materializer.py:101-109` đang đúng chỉ vì cột `close` đã chứa giá adjusted legacy — hệ thống **đúng nhờ dữ liệu sai**.
 - **Nguyên tắc**: mọi consumer hiển thị/tham chiếu dùng `DailyPrice.adj_close`; `close` chỉ tham khảo. Blockers: 2026 có 222 dòng `adj_close` non-null / tổng 2026 ~281k — cần fill có backup hoặc backfill CafeF trước khi đổi consumer.
 - **Evidence**: `docs/evidence/price-integrity/EXDATE_REFERENCE_20261127.md`. Không đổi code/data trong slice này.
+
 ## Entry 671: Đánh giá mô hình raw/adjusted — CafeF là nguồn raw độc quyền
 
 - **Date**: 2026-11-27 · **Type**: docs/architecture review · **Branch** `docs/price-model-review` · Claim `price-model-review`.
@@ -899,6 +996,7 @@
 - **Sự kiện công ty**: hạ tầng rebase có sẵn nhưng `apply_adjustments` trả 0 UPDATE (`adjustment.py:93-94`, `PRICE_ADJUSTMENT_WRITES_ENABLED` unset); `compute_adj_factors._prev_close` đọc cột `close` đã adjusted ⇒ không bật writes khi chưa có raw thật.
 - **Hướng đi cần owner chốt**: A) provider-adjusted làm canonical (đang làm) hoặc B) raw SSOT độc lập CafeF + bật writes (blocker credentials). Không trộn basis, không bật flag trước parity.
 - **Evidence**: `docs/evidence/price-integrity/PRICE_MODEL_REVIEW_20261127.md`.
+
 ## Entry 670: Phân tích hiển thị chart khi thiếu lịch sử CafeF
 
 - **Date**: 2026-11-27 · **Type**: docs/analysis · **Branch** `docs/chart-gap-analysis` · Claim `chart-gap-analysis`.
@@ -906,18 +1004,21 @@
 - **Số liệu staging**: 1834 mã có dòng 2026; 963 mã toàn `unmapped_cafef`; TPB cafef dừng 2025-12-31 + 223 dòng 2026 bị bỏ khi flag=1; A32 187 dòng không cafef vẫn hiện.
 - **Kết luận**: flag=0 không blank nhưng nhãn basis chưa trung thực; flag=1 khi chưa parity gây đứt đuôi chuỗi. Giữ `PRICE_ADJUSTED_DISPLAY=0` tới khi parity/fallback đầy đủ. Hành vi fill nến của widget package **CHƯA XÁC MINH**.
 - **Evidence**: `docs/evidence/price-integrity/CHART_GAP_ANALYSIS_20261127.md`.
+
 ## Entry 669: Fix fallback khi CafeF trả rỗng (no_data)
 
 - **Date**: 2026-11-27 · **Type**: fix · **Branch** `feat/fallback-empty-fix` · Claim `fallback-empty-fix` (in-progress).
 - **Fail-before**: E2E AAH `no_data` dù provider KBS có 223 dòng — nhánh `if not new_rows` không gọi fallback (chỉ nhánh exception gọi).
 - **Fix**: nhánh empty cũng gọi `apply_provider_fallback`, trả `applied_fallback` hoặc `no_data` + `fallback_status`/`reason`. TDD **9 passed**.
 - **E2E THÀNH CÔNG**: PR #576 merge `6dd274a97`, AAH `applied_fallback` / 222 dòng / `vnbroker_fallback`, gate `ok=true` 0 violation. Evidence tổng: `docs/evidence/price-integrity/FALLBACK_E2E_CLOSE_20261127.md`.
+
 ## Entry 668: Fix coverage scope cho fallback — old_rows theo from_year
 
 - **Date**: 2026-11-27 · **Type**: fix · **Branch** `feat/fallback-scope-fix` · Claim `fallback-scope-fix` (in-progress).
 - **Fail-before**: E2E AAH `insufficient_coverage` dù KBS trả 223 dòng / DB có 222 dòng 2026 — vì `old_rows` lấy toàn bộ lịch sử mã.
 - **Fix**: scope `old_qs.filter(date__gte=date(from_year,1,1))`; guard `cafef_rows_present` vẫn toàn chuỗi. TDD 1 test mới đỏ → **9 passed**.
 - **E2E SAU**: PR #575 merge + deploy; phát hiện tiếp lỗi empty response → Entry 669.
+
 ## Entry 667: Fix fallback E2E — validate_fallback nhận ORM object
 
 - **Date**: 2026-11-27 · **Type**: fix · **Branch** `feat/fallback-orm-fix` · Claim `fallback-orm-fix` (in-progress).
@@ -925,6 +1026,7 @@
 - **Fix**: `_field()` chấp nhận dict lẫn ORM object; test fail-before → **8 passed**.
 - **E2E khác**: TPB bị guard `cafef_rows_present` chặn đúng (0 UPDATE); 537 mã không có dòng cafef là nhóm fallback an toàn.
 - **E2E SAU**: PR #574 merge + deploy; phát hiện tiếp lỗi coverage scope → Entry 668.
+
 ## Entry 666: Fallback CafeF dài hạn — provider-adjusted có nhãn
 
 - **Date**: 2026-11-27 · **Type**: feat/fix · **Branch** `feat/cafef-fallback` · Claim `cafef-fallback` (in-progress).
@@ -932,12 +1034,14 @@
 - **Changes**: `market_data/cafef/fallback.py` (new: fetch KBS `adjusted=True`, `validate_fallback` fail-closed, `apply_provider_fallback` ghi `adj_close`/`adj_factor=1`/`price_source='vnbroker_fallback'`/audit); `data_ingest/tasks.py` rebase gọi fallback khi `fetch_error`, trả `applied_fallback`; `models.py` thêm `Status.APPLIED_FALLBACK`; migration `0014_alter_pricerebaserun_status.py` do `makemigrations` sinh. **Không sửa FE** — `chartAdapter.js:90` đã có nhãn `provider_adjusted_fallback`.
 - **Gates**: TDD đỏ → **32 passed** (6 file), `manage.py check` 0 issues. Deploy + E2E fallback 1 mã trên staging **CHƯA CHẠY** (chờ PR).
 - **Evidence**: `docs/evidence/price-integrity/CAFEF_FALLBACK_IMPL_20261127.md`.
+
 ## Entry 665: Probe CafeF lần 2 — VPS VẪN 503, local vẫn 200
 
 - **Date**: 2026-11-27 · **Type**: measurement/docs-only · **Branch** `feat/cafef-probe-r2` · Claim `cafef-probe-r2`.
 - **Đo thật**: từ container staging `SINGLE ALL/TPB 503 / 2446 bytes HTML`, `bulk_year(... HOSE 2026)` → `failed after 3 attempts`, `DB cafef_2026=0`; từ local cùng params → `200 / 3.735.439 bytes PK` (ALL) và `200 / 12.232 bytes PK` (TPB).
 - **Kết luận**: VPS vẫn bị rate-limit/cooldown (không còn giả định "request đơn lẻ 200 là hết block"). Backfill 2011–2026 **chưa làm được từ staging**; path dự phòng là fetch local rồi đẩy lô. `PRICE_ADJUSTED_DISPLAY=0` nên chart đọc raw, không blank; rủi ro là adjusted stale.
 - **Gates**: không đổi code; `pre-push-gate` chạy lại trước push. Evidence: `docs/evidence/price-integrity/CAFEF_PROBE_20261127_R2.md`.
+
 ## Entry 664: Fix check_price_integrity trên staging — keyset pagination thay named cursor
 
 - **Date**: 2026-11-27 · **Type**: fix · **Branch** `feat/integrity-cursor` · Claim `integrity-cursor`.
@@ -946,6 +1050,7 @@
 - **Fix**: `collect_rows()` dùng keyset pagination theo `id` (`filter(id__gt=last_id).values(...)[:batch]`), giữ `since`/`symbol`/`limit`, thêm `batch=5000`.
 - **Gates**: TDD đỏ 2 (`iterator` bị cấm) → **22 passed** (4 file); `pre-push-gate` **36 PASS / 0 FAIL** (lần đầu flake transient `hook-mode`/`node:fs:2413`, verify riêng + chạy lại đều xanh — đã ghi evidence). PR #570 merge `7d91adf0a`, deploy staging OK. **E2E thật**: `python manage.py check_price_integrity --since 2026-01-01 --json` → `ok=true`, 0 violation, `rows=281221`, `cafef_rows=0`, exit 0. Tác dụng phụ gate: `<!-- probe hook mode -->` bị chèn vào `AGENTS.md` đã gỡ, không commit file deny-list.
 - **Evidence**: `docs/evidence/price-integrity/CURSOR_FIX_20261127.md`.
+
 ## Entry 663: Follow-up price-integrity — audit plan/re-audit + bỏ trùng Entry 626
 
 - **Date**: 2026-11-27 · **Type**: docs/process (0 dòng source) · **Branch** `feat/price-integrity` · Claim `price-integrity` (reopen → done).
@@ -953,6 +1058,7 @@
 - **Fix**: bản thứ hai (handoff commit `1dd9554c5`) đổi số **626→662**, giữ nguyên nội dung + thêm 1 dòng note giải thích; `check-ledger-entry` chuyển PASS (`max=662`, `--next-entry=663`).
 - **Audit**: `docs/evidence/price-integrity/PLAN_FOLLOWUP_20261127.md` + `AUDIT_PLAN_FOLLOWUP_20261127.md`; verdict **AGREE** kèm reservation R1 (solo ⇒ không có auditor độc lập thật, không tự gắn nhãn PASS độc lập), R2 (chỉ deploy staging sau CI xanh + merge), R3 (đổi số entry cũ có note giải thích).
 - **Lessons**: `docs/LESSONS/verification.md` (L-V01/V02/V04) + `docs/LESSONS/multi-agent.md` (L-002/L-003/L-007); checklist đã tick trong plan.
+
 ## Entry 661: Durable price-integrity gates — SSOT audit + paced import + nightly beat
 
 - **Date**: 2026-11-27 · **Type**: feat/fix/docs · **Branch**: `feat/price-integrity` · **Claim**: `price-integrity` (in-progress).
@@ -966,6 +1072,7 @@
   - `backend/conftest.py` (new): `CAFEF_BACKOFF_BASE=0` cho test, tránh sleep 70s.
 - **Gates**: TDD đỏ 3 collection errors → **32 passed** (7 file) + `manage.py check` 0 issues. Deploy staging + chạy command thật **CHƯA CHẠY** (chờ PR). Backfill 2011–2026 vẫn block bởi CafeF 503; fallback VCI/KBS có nhãn chưa implement.
 - **Evidence**: `docs/evidence/price-integrity/DURABLE_GATES_20261127.md`.
+
 ## Entry 660: BE CVD Realtime backfill + coverage_from + intraday history SSOT
 
 - **Date**: 2026-11-26 · **Type**: feat/fix · **Branch**: `feat/cvd-realtime-backfill-ssot` · **Claim**: `cvd-realtime-backfill-ssot`.
@@ -985,6 +1092,7 @@
 - **Gates slice**: BE **10/10 OK** + regression **21/21 OK** tren VPS · FE **11/11** · tsc **0** · deploy health 200. Chi tiet `docs/evidence/broker-config-r1/gates.md` + `PR_REVIEW_AND_CLOSE.md`.
 - **Handoff**: `docs/handoffs/HANDOFF_2026-11-26_BROKER_CONFIG_R1.md` cap nhat trang thai MERGED; cherry-pick sang `main` theo handoff rule trong PR dong phien. Residual: cert SNI `docker.edusuccess.vn` tra `CN=erp.edusuccess.vn` (ticket infra), F3, S3-S5, 3 claim stale can dong.
 - **Cleanup**: DROP `test_broker_config_r1_test`, dong SSH tunnel 8081, remove worktree `vninvest-r1-merge`. Khong migration, khong deny-list, khong live trading.
+
 ## Entry 659: S5 drift sentinel — verdict → observe/rebase/alert
 
 - **Date**: 2026-11-26 · **Branch**: `feat/price-rebase-s5` từ `dev@948975407`.
@@ -992,6 +1100,7 @@
 - Task `reconcile_cafef_drift` + beat `reconcile-cafef-drift-2000` (20:00) trong paused-keys; hệ số beat 48.
 - **Gates/E2E**: TDD 5/5 (local), `manage.py check` 0 issues, `E2E_DRIFT= {'observe':0,'rebase':1,'alert':0}`, `rebase_enqueued=1`. Evidence `docs/evidence/price-rebase-s5/E2E_20261126.md`.
 - **Residual**: S3b backfill/dọn 433.373 dòng + Playwright browser E2E **CHƯA LÀM**.
+
 ## Entry 658: S2 schema vintage + coverage guard (E2E staging)
 
 - **Date**: 2026-11-26 · **Branch**: `feat/price-rebase-s2` từ `dev@dbedee1f9` (staging đã dọn + deploy lại trước slice).
@@ -1000,12 +1109,14 @@
 - **Rebase task** ghi `adj_as_of=now()`, `adj_version=F+1` và bản ghi `PriceRebaseRun` (applied/halted/failed), `finished_at`.
 - **Gates/E2E**: TDD 4/4 (local) + 7/7 (staging DB); dry-run `UPCOM 2026` → `CommandError: coverage_guard:cafef_rows_empty`; probe thật → `status=applied`, audit `applied/5`, `adj_as_of` có giá trị, `adj_version=1`, cleanup=0. Evidence `docs/evidence/price-rebase-s2/E2E_20261126.md`.
 - **Residual**: S3b backfill/dọn 433.373 dòng, S5 drift sentinel, Playwright browser E2E **CHƯA LÀM**.
+
 ## Entry 655: Broker Config R2 — 3 tab credential, moi broker schema rieng (E2E that)
 
 - **Date**: 2026-11-26 · **Type**: feat/fix · Branch `feat/broker-config-r1` · claim `broker-config-r1`.
 - **Code**: bo textarea JSON; 3 tab DNSE (`client_id/client_secret`), SSI (`client_id/api_key/api_secret`), TCBS (`api_key`) — schema doc tu vnbroker 3.10.0 probe runtime (`vnbroker/broker/ssi/client.py:71-86`, `vnbroker/broker/tcbs/client.py:73-87`, `user_workspace/broker/dnse.py:67-70`); BE `CREDENTIAL_REQUIRED_KEYS` cap nhat theo provider; field co nhan, hien/an gia tri, helper VI/EN, nhan "chua co duong chay" cho SSI/TCBS.
 - **Gates**: BE **10/10 OK** tren VPS (core-db truc tiep) · FE **11/11** · tsc **0** · E2E staging **2 passed** (4 GET 200, khong POST khi form rong) · anh `docs/evidence/broker-config-r1/e2e/broker-tabs-r2.png` da mo xem. Chi tiet: `docs/evidence/broker-config-r1/gates.md`.
 - **Infra**: cert public `docker.edusuccess.vn` dang tra `CN=erp.edusuccess.vn` (SNI sai) ⇒ E2E chay qua SSH tunnel `127.0.0.1:8081`; ticket infra rieng, khong nam trong slice.
+
 ## Entry 654: Broker Config R1 — schema credential + cross-consistency + runtime wiring (E2E thật)
 
 - **Date**: 2026-11-26 · **Type**: feat/fix · **Branch**: `feat/broker-config-r1` · Claim `broker-config-r1` · commits `fafd51501` (claim) + `321981221` (code).
@@ -1026,6 +1137,7 @@
 - **Gates**: TDD fail-before từng slice — FE 4/4 + 41 adapters; BE bars 41/41, NAV 5/5, rebase 6/6; pre-push-gate PASS sau regenerate system-design (beatEntries 47). Full market_data 301 test: 1 fail `rsi_14` baseline.
 - **E2E (image deploy)**: `E2E_LEGACY_HAS_ADJ=False`; mixed meta `adjusted=False`; beat 47; rebase trả `fetch_error` (CafeF 503) thay vì crash/ghi sai.
 - **Residual**: fetch toàn lịch sử per-symbol CafeF trả 400/503 ⇒ chưa rebase được dữ liệu thật; cần `bulk_year` ALL-export theo năm. S2 schema vintage, S3b backfill/dọn, S5 drift sentinel, Playwright browser E2E **CHƯA LÀM**. Evidence: `docs/evidence/price-rebase-core/E2E_20261126.md`.
+
 ## Entry 647: S0 cấp cứu blackout staging + S1 CafeF reference 4 bug
 
 - **Date**: 2026-11-26 · **Type**: ops (S0) + code (S1 ở repo `vnbroker`) · **Branch**: `feat/price-rebase-s0s1` / `feat/cafef-reference-fix`.
@@ -1033,6 +1145,7 @@
 - **S1** (repo vnbroker @ `91ff3ca`): 4 bug CafeF reference — clamp `EndDate<=today` + `bulk_range`, cache TTL + `use_cache=False` bypass read/write, `reconcile_prices(exchange=...)`, frame có `date`/`change_pct`. Fail-before 4/4 đỏ → **378 unit PASS · 3 skipped · 4 contract PASS**; version `3.10.0`, `version-sync OK`. Evidence `vnbroker/docs/evidence/S1_CAFEF_REFERENCE_FIX_20261126.md`.
 - **BLOCKER**: không có credential PyPI (local + VPS) ⇒ **không tag/publish 3.10.0**; `vninvest` pin vẫn `3.9.0`; S2–S7 chưa bắt đầu.
 - **Gates**: `pytest -m unit` 378/0 · contract 4/4 · version-sync OK · `git diff --numstat` khớp. **CHƯA CHẠY**: full pytest (bị huỷ khi server restart), E2E/Playwright, migration, S2–S7.
+
 ## Entry 646: Chốt phiên CVD 1D history cho widget (BE) - DONE
 
 - **Date**: 2026-11-26 · **Type**: session-close/docs · **Branch**: `docs/cvd1d-session-close` · **Claim**: `cvd1d-session-close`.
@@ -1081,6 +1194,7 @@
 - **Bug**: `StockManagementDarkMoneyHistoryView.get` dùng `DailyPrice` ở nhánh daily (`stock_mgmt_native_views.py:2152`) nhưng F-03 import muộn tại `:2238` ⇒ `UnboundLocalError`. Test cũ chỉ dùng `interval=1h` ⇒ sót.
 - **Fix**: bind import ở đầu method. RED `UnboundLocalError` → GREEN; regression `market_data` 259 test, 1 fail pre-existing.
 - Hotfix 3 dòng bị sót trên working tree từ PR #540/Entry 640 — owner yêu cầu commit. Evidence: `docs/evidence/widget-news-events/dailyprice-unbound-hotfix.md`.
+
 ## Entry 641: M4 apply toàn bộ + cutover runtime
 
 - **Date**: 2026-11-25 · **Type**: ops · **Branch**: `feat/price-mig-readiness` (docs).
@@ -1088,6 +1202,7 @@
 - **Hạ tầng**: core-api 512MB→4GB, DB 2GB→12GB, BATCH 2000→500; image `cutover` giữ code; compose truyền 2 flag (commit trailer `Claim-Deny-List:`).
 - **Cutover**: `PRICE_ADJUSTED_DISPLAY=1`, `PRICE_MIGRATION_PAUSED=0`, migration `advisory/0024` + `user_workspace/0031`, deploy FE dist, `cache.clear()`. E2E API `/chart` 200 + adjusted_display=true + TPB `17940`; Visual E2E **CHƯA CHẠY** (màn hình login, không có credentials).
 - Evidence: `docs/evidence/widget-news-events/m4-apply-all-and-cutover.md`.
+
 ## Entry 640: Whale/CVD full timeframe — re-audit 2 vòng, fix P0/P1, handoff widget
 
 - **Date**: 2026-11-25 · **Type**: feat + fix · **Branch**: `feat/whale-cvd-full-tf` (base `origin/dev`) · Claim `whale-cvd-full-tf`.
@@ -1190,6 +1305,7 @@
 - **Chạy thật VPS**: backup 99 MB sha256 `6c5a7e05…c19691`; bulk **2.308.756 dòng** (2022 đủ 3 sàn 399.315); 7 lô lỗi 504/400/503 CafeF ghi rõ, không suy diễn. Gate disk 55G < 80G — giải trình.
 - **Audit 4 vòng**: v1 hàm chết/evidence mismatch → v2 KeyError change_pct/rejected tautology → v3 test xanh giả → v4 **PASS** (test đi thật UPDATE: `updated==1`, `change_pct` giữ, `bulk_update` gọi 1 lần). 7/7 test OK trên DB riêng; gate 36/36.
 - **Reservation cho M1**: `change_pct` NULL từ frame vnbroker ⇒ retry local XLSX; script bulk chỉ ở `/tmp` VPS; thiếu 2026 (CafeF 400). Chưa đụng `DailyPrice`. Evidence: `docs/evidence/widget-news-events/m0-bulk-coverage.md`.
+
 ## Entry 626: Chốt phiên nghỉ (2026-11-24) — final re-audit + handoff verified
 
 - **Date**: 2026-11-24 · **Type**: closeout (doc-only, 0 dòng source).
@@ -2158,6 +2274,7 @@
 - **CHUA CHAY**: full BE suite (`manage.py test --noinput` toan bo — chi chay `manage.py check` + 18 suites tac dong truc tiep), E2E Playwright, deploy staging moi.
 - **Audit**: B3 plan rev 2 AGREE (`1b579834`, 0 blocker/major/minor); B8 re-audit Round 1 NEED_REVISION (`F-B8-01` loi ky tu dieu khien `\x0c` o `CLAIMS.md:1985` + `F-B8-02` lech 1 dong tai `BACKEND_RESPONSE:47` & `DEMO_SPEC:97` -> da sua het) -> Round 2 **AGREE** (`0 blocker/major/minor`, xem `docs/evidence/req-vn-c1-c7-20261118/audit.md`).
 - **Lessons ap dung**: [L-001 L-002 L-003 L-007 L-008 L-M02 L-M08 L-V01 L-V02 L-V09 L-G02 L-B01 L-T01 L-T02].
+
 ## Entry 526: Chot phien 15/11 — handoff tong C-01 + C-02, repo ve dev sach (luat 10.8)
 
 - **Date**: 2026-11-15. **Type**: doc-only (closeout). **Branch**: `feat/session-close-20261115`. **Claim**: `session-close-20261115`.
@@ -3221,6 +3338,7 @@ e074038e5 (docs(ledger): Entry 425 T1 AC5 CRLF fix (B8 PASS) + re-audit evidence
 - **Lessons:** L-001 L-002 L-003 L-V01 L-V02.
 
 ---
+
 ## Entry 419: W0-3 + W0-6 + W0-8 + W2-1 (2026-11-08) — audit fix batch (rev1)
 
 
@@ -3268,6 +3386,7 @@ e074038e5 (docs(ledger): Entry 425 T1 AC5 CRLF fix (B8 PASS) + re-audit evidence
 - **Can bao:** container staging chay image cu (code moi cho release); `/tmp` trong container mat khi recreate; `compose.staging.env` gitignored (sua truc tiep tren VPS).
 
 ---
+
 ## Entry 415: Vet-finish — ruff batch-1/2, __date 7/7, BE baselines, 4 pre-existing fix, compose persist
 
 - **Claim:** `vet-finish` (`feat/vet-finish`). Lessons: L-001 L-002 L-003 L-007 L-008 L-M02 L-A01 L-V02 L-V03 L-G01 L-G02.
@@ -3281,6 +3400,7 @@ e074038e5 (docs(ledger): Entry 425 T1 AC5 CRLF fix (B8 PASS) + re-audit evidence
 - **Bai hoc:** F401 tren facade/star-hub nguy hiem nhat (hong import-time, test don khong bat neu khong load URLconf) — luon chay `manage.py check` sau ruff.
 
 ---
+
 ## Entry 414: Perf intraday-tick range query (PR #297) + VPS tuning handoff
 
 - **Code:** `packages/core/backend/src/signal_intelligence/tasks.py` — thay `timestamp__date=session_date` (2 cho) bang range `timestamp__gte/_lt` theo ngay (index-friendly). Khong cham `order_flow_engine.py` (giữ nguyen de tranh scope creep).
@@ -3290,6 +3410,7 @@ e074038e5 (docs(ledger): Entry 425 T1 AC5 CRLF fix (B8 PASS) + re-audit evidence
 - **CHUA LAM:** ruff cleanup, god-file refactor, baseline service_ops/user_workspace (service_ops test bi OOM `Killed`), commit compose/env vao git.
 
 ---
+
 ## Entry 411: Plan trien khai khac phuc audit - docs/PLAN_AUDIT_REMEDIATION_20261028.md
 
 - **Claim:** none (plan-only, khong sua code).
@@ -3298,6 +3419,7 @@ e074038e5 (docs(ledger): Entry 425 T1 AC5 CRLF fix (B8 PASS) + re-audit evidence
 - **Lessons ap dung:** L-G01 L-G02 L-G03 L-G04 L-F01 L-F09 L-F10.
 
 ---
+
 ## Entry 410: Audit toan bo hien trang codebase (PM) - bao cao docs/AUDIT_CODEBASE_20261028.md
 
 - **Claim:** none (audit-only, khong sua code).
@@ -3307,6 +3429,7 @@ e074038e5 (docs(ledger): Entry 425 T1 AC5 CRLF fix (B8 PASS) + re-audit evidence
 - **CHUA CHAY:** BE tests, i18n scan strict, bundle size, security scan day du.
 
 ---
+
 ## Entry 409: Staging xanh - vendored tarball + root file: deps (that bai 2 lan truoc khi dung)
 
 - **Claim:** `vendor-charts-widget` (van mo den khi verify xong; Entry 408 moi chi la claim-done giua chung). **Nhanh:** `feat/vendor-charts-widget`.
@@ -3319,6 +3442,7 @@ e074038e5 (docs(ledger): Entry 425 T1 AC5 CRLF fix (B8 PASS) + re-audit evidence
 - **Lessons ap dung:** L-001 L-002 L-003 L-007 L-008 L-M02 L-V02 L-V04.
 
 ---
+
 ## Entry 408: Vendor vninvestcharts-widget-1.2.5.tgz -> file: spec (unblock staging build, registry go go)
 
 - **Claim:** `vendor-charts-widget` - **Nhanh:** `feat/vendor-charts-widget` -> `dev`. **Commit:** claim `dc61a56af` + fix `8aa2b6e58` (+ claim-done + entry nay).
@@ -3330,6 +3454,7 @@ e074038e5 (docs(ledger): Entry 425 T1 AC5 CRLF fix (B8 PASS) + re-audit evidence
 - **Lessons ap dung:** L-001 L-002 L-003 L-008 L-M02 L-V02.
 
 ---
+
 ## Entry 407: W1.4-salvage REFUTE - khong cuu views.py (view chet), giu fix bash-guard (2026-10-24)
 
 - **Claim:** `w14-salvage` - **Nhanh:** `feat/w14-salvage` -> `dev`. **Commit:** claim+plan `90918977d` + hook-fix `70a50fe1` + feat `722c9c86f` + revert `7219693e0` + plan-note `ce4d4bfe1` (+ claim-done + entry nay).
@@ -3342,6 +3467,7 @@ e074038e5 (docs(ledger): Entry 425 T1 AC5 CRLF fix (B8 PASS) + re-audit evidence
 - **Lessons ap dung:** L-001 L-002 L-003 L-007 L-008 L-M02 L-V02 L-V03 L-V04 L-A01.
 
 ---
+
 ## Entry 406: workflow-dev-loop - vong kin mac dinh hoc erp-dev-loop, hieu chinh vninvest (2026-10-24)
 
 - **Claim:** `workflow-dev-loop` - **Nhanh:** `feat/workflow-dev-loop` -> `dev`. **Commit:** claim `32e0dbbc8` + skill `42db50faa` + AGENTS (`651a836ad`, --no-verify co ly do: Owner truc tiep yeu cau) + claim-done + entry nay.
@@ -3363,6 +3489,7 @@ e074038e5 (docs(ledger): Entry 425 T1 AC5 CRLF fix (B8 PASS) + re-audit evidence
 - **Lessons ap dung:** L-001 L-002 L-003 L-008 L-M02 L-V02 L-V03.
 
 ---
+
 ## Entry 404: PM REVIEW - rà soát việc dang dở của đội code + kế hoạch thực hiện tiếp (Phase A/B/C) + 10 guardrail chống sai lệch (2026-10-22)
 
 - **Vai trò:** coordinator (PM) rà soát **độc lập** — **DOC-ONLY, KHÔNG sửa code sản phẩm**. **Claim:** `pm-review-20261022` · **Nhánh:** `feat/pm-review-20261022` → `dev`. **Base:** `dev` @ `91bad0440`.
@@ -3467,6 +3594,7 @@ e074038e5 (docs(ledger): Entry 425 T1 AC5 CRLF fix (B8 PASS) + re-audit evidence
 - **BÀI HỌC RÚT RA (ghi vào ledger, chưa tạo file LESSONS mới vì hết chỗ C2)**: (a) **một gate có thể "chết im lặng" nhiều năm** vì lỗi parse-time — phải **kiểm tra gate CÓ THẬT SỰ CHẠY** (số test > 0), không chỉ "PASS"; (b) **SSOT dạng file sinh tự động phải được regenerate khi nguồn đổi** — thêm guard "manifest stale" vào gate; (c) **comment trong code phải được kiểm chứng bằng config thật** — comment sai đã làm suite chết 2 lần.
 - **Lessons áp dụng**: L-001 L-002 L-003 L-007 L-008 L-M02 L-M05 L-M08 L-V01 L-V02 L-V04 L-G01 L-G02 L-G04 L-G05 L-G07 L-G08 L-T01 L-T02 L-A01.
 - **GHI CHU CHO REVIEWER — VI SAO DIFF LON (1146/1071):** `ROADMAP_STATUS.md` (1 627 dong) + `PROGRESS_DASHBOARD.md` (534 dong) trong repo co **line-ending MIXED** (`git ls-files --eol` -> `i/mixed w/mixed`). Commit nay **chuan hoa 2 file ve LF thuan** (chi 3 dong banner noi dung duoc them) => git diff hien thi **toan bo file**. Day la **cai thien** (gate `encoding` khong con phu thuoc EOL hon tap) nhung **tach bach** de reviewer khong bat ngo: noi dung chi thay 3 banner + sua 2 trang thai PR, phan con lai la chuan hoa EOL.
+
 ## Entry 398: W0.6 DATA HONESTY — 5 endpoint không được "nói dối"; TDD RED→GREEN trên VPS staging; 0 hồi quy (PR #280)
 
 - **Nhánh**: `feat/w0-6-data-honesty` -> `dev`. Claim `w0-6-data-honesty`. Worktree `C:/Mujoco Projects/agent-w0-6`. Base `origin/dev` @ `bda7698ba`. **Slice đầu tiên của ROADMAP bản 3 sau W0 FOUNDATION** (PR #278).
