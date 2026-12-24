@@ -35,7 +35,6 @@ vi.mock("@vninvestcharts/widget", () => ({
       loading ? "loading" : error ? `error:${error.message}` : "empty",
       !loading && onRetry ? createElement("button", { "data-testid": "mock-retry", onClick: onRetry }, "retry") : null,
     ),
-  PaperTradePanel: () => null,
   SettingsModal: () => null,
 }));
 
