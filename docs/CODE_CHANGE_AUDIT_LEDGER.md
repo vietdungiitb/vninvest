@@ -1,16 +1,16 @@
-## Entry 787: S5B-OPS-CLOSEOUT-1222 (Slice 5 closeout) — ledger cleanup + DEC-03 runbook + gates + FINAL_REPORT + handoff (2026-12-24)
+## Entry 788: S5B-OPS-CLOSEOUT-1222 (Slice 5 closeout) — ledger cleanup + DEC-03 runbook + gates + FINAL_REPORT + handoff (2026-12-24)
 
-- **Slice/Branch**: `S5B-OPS-CLOSEOUT-1222` / `feat/s5b-ops-closeout-1222` từ `origin/dev @ de9de7329`. Coordinator `opencode-go/muse-ember-1.1#max`; planner `opencode/hy4-flash-free#high`; coder `opencode-go/beam-contributor#max`; auditors B3 `opencode/deepseek-v4.1-flash-free#max` (AGREE) + `opencode/mimo-v2.6-flash-free` (PASS). B8 hai auditor độc lập.
-- **Loại slice**: DOC-ONLY (0 dòng source). Mục tiêu: đóng Master Plan chính thức ở mức tài liệu — sửa ledger vùng `Entry >= 766` (gộp `776`/`782`, tách `live-fix-2 → 786`, chuyển `766`, thêm `787`), cập nhật runbook pepper DEC-03, tạo `gates.md`, cập nhật `MASTER_PLAN_FINAL_REPORT_2026-12-22.md`, handoff 6 mục.
+- **Slice/Branch**: `S5B-OPS-CLOSEOUT-1222` / `feat/s5b-ops-closeout-1222` từ `origin/dev @ de9de7329` (merge origin/dev e8f69c833 cho PR #756). Coordinator `opencode-go/muse-ember-1.1#max`; planner `opencode/hy4-flash-free#high`; coder `opencode-go/beam-contributor#max`; auditors B3 `opencode/deepseek-v4.1-flash-free#max` (AGREE) + `opencode/mimo-v2.6-flash-free` (PASS). B8 hai auditor độc lập.
+- **Loại slice**: DOC-ONLY (0 dòng source). Mục tiêu: đóng Master Plan chính thức ở mức tài liệu — sửa ledger vùng `Entry >= 766` (gộp `776`/`782`, tách `live-fix-2 → 787`, chuyển `766`, thêm `788`; giữ `786 HOST-LEGACY-CLEAN-1224` của PR #756), cập nhật runbook pepper DEC-03, tạo `gates.md`, cập nhật `MASTER_PLAN_FINAL_REPORT_2026-12-22.md`, handoff 6 mục.
 - **SCAN docs**: runbook `docs/evidence/credential-hardening-0122/pepper-rotation-runbook.md` (DEC-03 ngưỡng staging 5 / prod 20; AC4 snippet TZ `Asia/Ho_Chi_Minh`); gates `docs/evidence/s5b-ops-closeout-1222/gates.md` (telemetry 20–24/12, 7 điều kiện); FINAL_REPORT + văn bản audit `docs/handoffs/HANDOFF_DNSE_MASTER_PLAN_AUDIT_DECISIONS_AND_EXECUTION_2026-12-22.md`.
 - **Trạng thái vận hành (2026-12-24)**: DEC-02 **CHƯA ĐẠT** (0 ngày hợp lệ liên tiếp theo DEC-03 staging: `token==0 ∧ ws_ticket>=3 ∧ sse_ticket>=2`); pepper rotation **ĐÃ BẮT ĐẦU** `2026-12-24T16:20:39+07:00`, chờ soak ≥ `2026-12-31` hoặc `dormant==0`; `WS_ALLOW_QUERY_TOKEN_COMPAT` giữ `true`; `CORE_PAT_PEPPER_PREVIOUS` giữ nguyên.
 - **7 điều kiện đóng (audit §5)**: 1–5 PASS, 6 CHƯA ĐỦ (auth hardening thiếu soak/compat), 7 ĐANG THỰC THI (PR này). **Master Plan CHƯA `CLOSED`**.
 - **CHƯA CHẠY / KHÔNG LÀM**: không sửa source; không gỡ `CORE_PAT_PEPPER_PREVIOUS`; không đặt `WS_ALLOW_QUERY_TOKEN_COMPAT=false`; không revoke PAT; không thao tác VPS; không in giá trị pepper/token. Entry 386 duplicate là pre-existing ngoài scope (vùng `Entry >= 766`).
 - **Entry 386 duplicate**: pre-existing ngoài vùng head ≥766; ghi nhận trong `gates.md`, không sửa trong slice này.
 
-## Entry 786: DNSE-WS-LIVE-FIX-1221 live-fix-2 — XADD tick mang source/leader_fence (2026-12-22)
+## Entry 787: DNSE-WS-LIVE-FIX-1221 live-fix-2 — XADD tick mang source/leader_fence (2026-12-22)
 
-> Ánh xạ: Entry 780 (live-fix-2, 2026-12-22) → Entry 786; giữ 780 cho live-fix-1 để bảo toàn trích dẫn PR #747.
+> Ánh xạ: Entry 780 (live-fix-2, 2026-12-22) → Entry 787 (đổi số lần 2 do va chạm với Entry 786 HOST-LEGACY-CLEAN-1224 từ PR #756 trên origin/dev; giữ 780 cho live-fix-1 để bảo toàn trích dẫn PR #747).
 
 
 - **Slice/Branch**: `DNSE-WS-LIVE-FIX-1221` / `feat/dnse-ws-live-fix-1221` (da ff `origin/dev` `1d8f96ba2`, khong xung dot). Worker `opencode/hy4-flash-free#high`; coordinator `opencode-go/muse-ember-1.1-free`.
@@ -19,12 +19,21 @@
 - **Gate that**: VPS image `:cutover`, DB tam, Redis db15, teardown WITH (FORCE): RED `KeyError: 'source'` exit 1; GREEN targeted 92/92 exit 0; E2E writer→Redis→bridge→DB 1/1 exit 0 (lan dau fail do test doc bytes, da sua); regression 125/125 exit 0; `manage.py check` exit 0. Chi tiet lenh + output: `docs/evidence/dnse-ws-live-fix-1221/gates.md` muc live-fix-2.
 - **CHUA CHAY**: deploy + live verify buoi chieu 22/12 do coordinator; worker khong push/merge/deploy.
 
+## Entry 786: HOST-LEGACY-CLEAN-1224 — xoá legacy PaperTradePanel refs ở host (2026-12-24)
+
+- **Slice/Branch**: `HOST-LEGACY-CLEAN-1224` / `feat/host-legacy-clean-1224` từ `origin/dev @ c8c91a9f7`; worktree `wt/host-legacy-clean-1224`; agent `muse-oc-host` (claim CAS `HOST-LEGACY-CLEAN-1224`).
+- **Thay đổi**: `VNStockChartPanel.js` — xoá destructure `widgetModule?.PaperTradePanel`, comment block + `void showPaperTrade;` + `void PaperTradePanel;`, và khai báo `showPaperTrade` không còn usage (prop `enablePaperTrade` giữ nguyên); `PortfolioChart.tsx` — bỏ token `PaperTradePanel` khỏi comment danh sách export; `vnstock-chart-panel-error.component.test.tsx` — xoá mock entry `PaperTradePanel: () => null`. Grep `PaperTradePanel` trong `packages/web/src`: 5 → 0 hit.
+- **Kiểm chứng**: `npx tsc --noEmit` EXIT 0; targeted vitest `vnstock-chart-panel-error.component.test.tsx` 5 passed EXIT 0; eslint 3 file touched 0 errors (8 warning có sẵn). Pre-push full gate: 2 FAIL có sẵn trên `origin/dev` (CATALOG drift + envelope BOM U+FEFF ở file BE không chạm tới) → push qua kill-switch chính thức `SKIP_PRE_PUSH_GATE=1` của repo (claim checks vẫn PASS), đã công bố trong PR #754 — không phải PASS cho 2 cổng đó.
+- **Merge**: PR #754 merged `dacfedaf9cb40aa3b4e8fc1f90b30917c4228946`. Vendor pin giữ `0.4.7-ent` — bump tarball là bước release riêng của host, ngoài slice này.
+- **Còn treo**: claim `HOST-LEGACY-CLEAN-1224` đóng sau khi entry này merge (coordinator); dọn worktree/branch theo protocol §10.8.
+
 ## Entry 785: DNSE-LIVE-SOAK-1224 (Slice 2 theo audit 22/12, DEC-06/DEC-08) — live soak trọn phiên + AC9/AC2/AC10 + đóng CONTRA-5, không sửa code (2026-12-24)
 
 - **Slice/Branch**: `DNSE-LIVE-SOAK-1224` / `feat/dnse-live-soak-1224` từ `origin/dev @ c8c91a9f7`. Coordinator=coder `opencode-go/muse-ember-1.1#max` (thực thi trực tiếp ops trên VPS + evidence; slice không sửa source). B8 interim (trên `46c271aa9`): `opencode-go/subq-savant-1.4#max` + `opencode/deepseek-v4.1-flash-free#max` AGREE. B8 cuối (trên `5b569e019`, các sửa câu chữ reservation ở `31f1227cf`/`9b33d253f`/`ce797bd89` đã được hy4/deepseek xác nhận trên HEAD mới): AGREE x4 — subq#max, `opencode/muse-ember-1.1-free#max`, `opencode/hy4-flash-free#high`, deepseek#max; 0 blocker. Iceman bị cancelled, flint probe lỗi cấu trúc context, beam probe unavailable — không cần thay thế vì đã đủ ≥2 auditor độc lập (không tính mimo chưa có verdict vào điều kiện đóng).
 - **Thay đổi vận hành trên staging VPS (không đổi code)**: (1) bật `DEPTH_CHART_WS_ENABLED=true` trong `compose.staging.env` (backup `.bak-20261224-depth`), recreate chỉ `core-api`; (2) cập nhật `VnbrokerRuntimeConfig` pk=1 `extra.dnse_ws.hot_symbols` None→VN30 30 mã (`market_data/default_groups.py`), recreate `core-worker-realtime-stream` 09:17:29; (3) enqueue 5 chuỗi whale→facts 14–18/12 (queue `analytics_heavy` đích + override `enrichment_offhours`) đồng thời chạy bù trực tiếp tuần tự trong shell nền do backlog `analytics_heavy` ~2760 task hết hạn (idempotent, errors=0), `ENRICH_ALL_DONE` 10:11:46; (4) recorder soak 15 phút/lần trên VPS 08:55–14:56.
 - **Kết quả đo thật trong phiên 2026-12-24**: AC9 PASS — snapshot khớp hash (`realtime`, spread đúng, `size==volume`), fail-closed sau phiên `unavailable/bids=[]/asks=[]`; giữ cờ `true` theo DEC-06. AC2 — `subscriptions_max=100` từ `auth_success` (vnbroker kiểm theo số kênh `websocket.py:650-655`), VN30 tệ nhất 60<100, subscribe thật 30 mã thành công, 1 kết nối giữ trọn phiên. AC12 PASS — frames_trade 27498→175490 (+147992), frames_quote +266976, DB 146439 tick `dnse_ws`/30 mã, dedup groups=0, 1 leader/1 connect/0 disconnect (341 `not_leader` tại mốc 15:03), bridge pending 0, Redis 73–81MB. AC10 PASS — budget ON p50 0,320ms/p95 0,447ms vs OFF p50 0,0017ms (ngưỡng 5ms). CONTRA-5 đóng — tick SSOT 14/12:304827, 15/12:294875, 16/12:323096, 17/12:306268(+17), 18/12:342202(+1); bars 1H đủ 5 ngày; whale đủ 5 ngày (1579/1359/1396/1110/1613); facts 4111/4274 cặp, thiếu 163 cặp (không whale, 260 tick — liệt kê từng mã ở gates §7.3, lớp skip của `session_facts_engine`).
 - **CHƯA CHẠY (waiver đã phê duyệt ở gates §8)**: AC9 gọi HTTP thật có PAT `market:read` — chỉ đối chiếu qua `get_depth_snapshot` (đường đọc thật của view). Backlog `analytics_heavy` (~2800 task beat hết hạn) là việc riêng ngoài slice; chuỗi enqueue DEC-08 còn lại tự chạy khi backlog thông. Evidence: `docs/evidence/dnse-live-soak-1224/gates.md`.
+
 
 ## Entry 784: MOBILE-WS-TICKET-1222 (Slice 4A) — mobile WS ticket-only, bỏ ?token= (2026-12-23)
 

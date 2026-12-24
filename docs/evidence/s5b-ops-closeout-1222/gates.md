@@ -34,7 +34,7 @@ Mốc `2026-12-24T16:20:39+07:00`. Verify đếm: len 96, SET/DIFFERENT, `len(_p
 | 4 | Backfill 14–18/12 SSOT & Enrichment | **PASS** | Entry 785 / CONTRA-5 đóng: SQL SSOT 304827/294875/323096/306268(+17)/342202(+1); bars 1H đủ 5 ngày; whale 1579/1359/1396/1110/1613; facts 4111/4274 cặp, 163 cặp thiếu đã liệt kê (lớp skip của `session_facts_engine`) |
 | 5 | Queue Allowlist S9 (Slice 3) | **PASS** | Entry 782 / PR #750 (`810db78ce`): 24 task `OWNER_APPROVED`, 25 task chuyển 5 queue, 0 UNCLASSIFIED, deploy + verify consumer |
 | 6 | Auth Hardening S5b (Slice 4 & 5) | **CHƯA ĐỦ — thiếu 2/3 phần tử cuối** | Slice 4A mobile ship (Entry 784 / PR #752); Slice 4B widget SSE ticket-only cần đối chiếu riêng repo widget (không khẳng định đã ship trong repo này); pepper **đã rotate nhưng CHƯA gỡ `PREVIOUS`** (chờ soak ≥31/12 hoặc dormant==0); `WS_ALLOW_QUERY_TOKEN_COMPAT` vẫn `true` (DEC-02 0 ngày hợp lệ liên tiếp) |
-| 7 | Ledger & Closeout PR (Slice 5) | **ĐANG THỰC THI (PR này)** | Entry 787 + gộp/sửa `776/780/782/786/766` + FINAL_REPORT + 2 file handoff; chưa merge |
+| 7 | Ledger & Closeout PR (Slice 5) | **ĐANG THỰC THI (PR này)** | Entry 788 + gộp/sửa `776/780/782/786/766` + FINAL_REPORT + 2 file handoff; chưa merge |
 
 ## 5. Kết luận
 
@@ -47,5 +47,4 @@ Mốc `2026-12-24T16:20:39+07:00`. Verify đếm: len 96, SET/DIFFERENT, `len(_p
 
 ## 7. Phạm vi sắp xếp ledger
 
-Chỉ region `Entry >= 766` (head 22 entry, đã khử trùng `776/780/782` và đưa `766` về đúng chỗ). Out-of-order lịch sử từ khoảng `Entry 733` (hiện tại `docs/CODE_CHANGE_AUDIT_LEDGER.md:346`, audit `:22/:34`) trở xuống **ngoài phạm vi**, không sắp xếp lại. Scope Entry>=766.
-PY
+Chỉ region `Entry >= 766` (head 23 entry, đã khử trùng `776/780/782` và đưa `766` về đúng chỗ). Out-of-order lịch sử từ khoảng `Entry 733` (hiện tại `docs/CODE_CHANGE_AUDIT_LEDGER.md:346`, audit `:22/:34`) trở xuống **ngoài phạm vi**, không sắp xếp lại. Scope Entry>=766.

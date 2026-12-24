@@ -142,9 +142,9 @@ Còn treo cần Owner: điều kiện 6 auth hardening (pepper PREVIOUS còn, co
 ## 7. Cách audit lại độc lập (lệnh tái hiện nhanh)
 
 - `git log --oneline origin/dev -30` — chuỗi merge PR #735…#755 + closeout tương ứng.
-- Đọc vùng Entry 766–787 trong `docs/CODE_CHANGE_AUDIT_LEDGER.md` (đã khử trùng `776/780/782`, `live-fix-2 → 786`, entry slice này = 787) — mỗi slice một mục, có PR + số đo.
+- Đọc vùng Entry 766–788 trong `docs/CODE_CHANGE_AUDIT_LEDGER.md` (đã khử trùng `776/780/782`, `live-fix-2 → 787`, entry slice này = 788) — mỗi slice một mục, có PR + số đo.
 - Trên staging: đếm tick theo ngày/nguồn bằng `market_data` shell (`IntradayTick` group by date+source), xem `core:1:metrics:dnse_ws:*` trong Redis db3, LLEN các queue và `XINFO GROUPS vninvest:ticks:VNM` (pending/lag).
 - Mỗi slice có `docs/evidence/<slice>/gates.md` + verdict B3/B8 riêng để đối chiếu chéo số liệu của worker và auditor.
 
 ---
-*Bản nháp để Owner audit — chưa commit lên branch nào cho tới khi bạn duyệt nội dung (file đang ở dạng untracked trong checkout chính).*
+*Báo cáo đã commit qua PR này; Owner audit theo nội dung đã merge.*
