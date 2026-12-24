@@ -15,9 +15,10 @@
     "docs/CODE_CHANGE_AUDIT_LEDGER.md"
   ],
   "startedAt": "2026-12-24T08:17:46.347Z",
-  "heartbeat": "2026-12-24T10:29:37.375Z",
+  "heartbeat": "2026-12-24T10:29:46.210Z",
   "ttlMinutes": 120,
-  "status": "in-progress",
+  "status": "done",
   "expiresAt": "2026-12-24T13:38:52.846Z",
-  "renewals": 2
+  "renewals": 2,
+  "closedAt": "2026-12-24T10:29:46.209Z"
 }
