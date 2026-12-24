@@ -1,15 +1,49 @@
 # Pepper rotation runbook — CREDENTIAL-HARDENING-0122 (S5b)
 
-> CHƯA CHẠY THỰC TẾ trong slice này. Không in giá trị pepper/token. Mọi lệnh verify theo mẫu an toàn (SET/UNSET + độ dài, grep -c, không echo giá trị).
+> ĐÃ BẮT ĐẦU ROTATION THẬT 2026-12-24T16:20:39+07:00; chờ soak, CHƯA GỠ PREVIOUS. Không in giá trị pepper/token. Mọi lệnh verify theo mẫu an toàn (SET/UNSET + độ dài, grep -c, không echo giá trị).
 
 ## Biến (operator set, không hardcode/không echo)
 ```bash
-export ROTATION_START="2026-12-20T14:00:00+07:00"   # ISO8601 có offset ICT, ghi evidence
+export ROTATION_START="2026-12-24T16:20:39+07:00"   # ISO8601 ICT, mốc rotation thật
 export STAGING_HTTP_PORT="${STAGING_HTTP_PORT:-8080}" # host ingress
 export CORE_API_PORT="${CORE_API_PORT:-8100}"          # port trong container
-export THRESHOLD="${WS_AUTH_DAILY_MIN_SUCCESS:-10}"
+export STAGING_WS_AUTH_DAILY_MIN_SUCCESS=5   # DEC-03 staging: ws>=3 VA sse>=2 (tong >=5/ngay)
+export PROD_WS_AUTH_DAILY_MIN_SUCCESS=20   # DEC-03 prod: ws>=10 VA sse>=10 (tong >=20/ngay)
 # PAT_OLD/PAT_NEW: operator cấp qua env/stdin, KHÔNG echo
 ```
+
+## Ngưỡng chính thức DEC-03 (nguyên văn từ văn bản audit)
+
+**Staging = 5/ngày (bắt buộc ws >= 3 VÀ sse >= 2). Production = 20/ngày (bắt buộc ws >= 10 VÀ sse >= 10). Bổ sung script kiểm AC4 dùng đúng key thật vào docs/evidence/credential-hardening-0122/pepper-rotation-runbook.md (Slice 5).** (xem `docs/handoffs/HANDOFF_DNSE_MASTER_PLAN_AUDIT_DECISIONS_AND_EXECUTION_2026-12-22.md` :55)
+- ws >= 3
+- sse >= 2
+- ws >= 10
+- sse >= 10
+
+## AC4 — script kiểm 7 ngày liên tiếp (key thật, TZ ICT)
+
+```bash
+# Key thật theo identity_access/ws_auth_metrics.py (timezone.localdate() = Asia/Ho_Chi_Minh, TTL ~14d)
+# Ngưỡng lấy từ $STAGING_WS_AUTH_DAILY_MIN_SUCCESS (=5) / prod $PROD_WS_AUTH_DAILY_MIN_SUCCESS (=20), DEC-03; không định nghĩa lại THRESHOLD
+# Ngày hợp lệ (DEC-02 + DEC-03 staging): ws_token==0 AND sse_token==0 AND ws_ticket>=3 AND sse_ticket>=2
+export TZ=Asia/Ho_Chi_Minh
+for d in $(seq 0 6); do
+  DAY=$(date -d "-$d day" +%Y%m%d)
+  WT=$(docker exec vninvest-core-redis redis-cli -n 3 GET "core:1:metrics:ws_auth:ws:method:ticket:$DAY" || true)
+  WK=$(docker exec vninvest-core-redis redis-cli -n 3 GET "core:1:metrics:ws_auth:ws:method:token:$DAY" || true)
+  ST=$(docker exec vninvest-core-redis redis-cli -n 3 GET "core:1:metrics:ws_auth:sse:method:ticket:$DAY" || true)
+  SK=$(docker exec vninvest-core-redis redis-cli -n 3 GET "core:1:metrics:ws_auth:sse:method:token:$DAY" || true)
+  echo "$DAY ws(ticket=${WT:-0},token=${WK:-0}) sse(ticket=${ST:-0},token=${SK:-0})"
+done
+```
+
+Lưu ý bắt buộc: `date -u` KHÔNG dùng vì key theo `timezone.localdate()` = `Asia/Ho_Chi_Minh`; chạy `TZ=Asia/Ho_Chi_Minh` (audit :262). Không có key = 0; SSE có 4 call-site instrumentation thật (`signal_intelligence/views.py:857` + `service_ops/views/{signals,overview,dataops}_stream.py`), nên `sse=0` là thật (không có viewer SSE/staging), không phải thiếu instrument.
+
+## Ghi nhận rotation thật 2026-12-24
+
+- Backup `compose.staging.env.bak-20261224-pepper`; sinh pepper mới trên VPS len 96 (không ghi giá trị); `CORE_PAT_PEPPER_PREVIOUS`=giá trị cũ; recreate 5 core service; verify `SET` cho 2 pepper, `DIFFERENT`, `len(_pat_peppers())=2`; PAT tạm verify current PASS / previous PASS + rehash sang current PASS, `core:1:metrics:pat:pepper_legacy_verified=1`, PAT tạm đã xóa.
+- Dormant baseline tại `ROTATION_START` = **5** (id 275 personal:vninivestchart never-used/no-expiry; 999 charts-demo-public-data used 2026-11-19/no-expiry; 1067 charts-demo-ws-20261120 last_used 2026-12-24 14:00 ICT/expires 2027-11-20; 2873+2874 login:testuser created 2026-12-24/expires 2026-12-25 03:27 ICT); 2553/2558 PAT status=active thực chất đã hết hạn.
+- Quyết định vận hành: KHÔNG revoke hôm nay; giữ `CORE_PAT_PEPPER_PREVIOUS` qua soak ≥7 ngày tới **≥2026-12-31** HOẶC dormant==0; gỡ `PREVIOUS` tại mốc đó sau khi revoke tường minh các dormant nội bộ còn lại nếu cần và verify `len(_pat_peppers())==1`; giữ nguyên 8 bước gốc, bước 7 dormant check giữ nguyên query read-only.
 
 ## Thứ tự (bắt buộc)
 1. **Deploy code dual-verify trước (env chưa đổi).** Verify code mới:
