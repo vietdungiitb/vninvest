@@ -1,7 +1,7 @@
 # DNSE-LIVE-SOAK-1224 — Evidence (Slice 2 theo audit 22/12, DEC-06/DEC-08)
 
 - Ngày chạy thật: 2026-12-24 (phiên giao dịch, ICT), staging VPS `14.225.255.47` (`/opt/vninvest`, image `vninvest-core-api:cutover`)
-- Đặc tả: `docs/handoffs/HANDOFF_DNSE_MASTER_PLAN_AUDIT_DECISIONS_AND_EXECUTION_2026-12-22.md` §Slice 2 (dòng 188-208)
+- Đặc tả: văn bản audit 22/12 `HANDOFF_DNSE_MASTER_PLAN_AUDIT_DECISIONS_AND_EXECUTION_2026-12-22.md` §Slice 2 (dòng 188-208; file này hiện còn untracked ở checkout chính và sẽ được commit ở Slice 5 — dẫn nguồn để truy vết, không dùng làm bằng chứng số liệu). Kế hoạch DNSE-primary đã track trong repo: `docs/evidence/intraday-dnse-rt-1217/DNSE_PRIMARY_STRATEGY_PLAN.md`.
 - Trạng thái: **bản cuối sau đóng phiên 15:00 ICT** — AC9 (kể cả fail-closed), AC2, AC12, AC10, CONTRA-5/DEC-08 đều đã chốt bằng số đo thật trong phiên 2026-12-24; không còn mục `CHƯA CHẠY` nào ngoài các waiver đã phê duyệt ở §8 (AC9 không gọi HTTP có PAT).
 
 ## 1. Baseline trước phiên (08:50–08:55 ICT)
@@ -127,7 +127,7 @@ Kết luận CONTRA-5: con số của báo cáo nháp (304827 / 294875 / 323096)
 4. (Đã đóng sau phiên: AC12 §5 PASS, fail-closed §2 PASS, đếm enrichment cuối §7.3 xong — không còn mục `CHƯA CHẠY` nào ngoài waiver AC9-HTTP ở mục 3.)
 5. AC10 ghi tại file của slice này thay vì `docs/evidence/provider-budget-0120/gates.md` như chữ spec; đã bổ sung đo OFF (§6).
 
-Phê duyệt waiver (coordinator của slice này, ghi rõ theo reservation của auditor 2): mục 1 và 3 được **chấp nhận** — kết luận AC2 bất biến trong mọi cách hiểu đơn vị và subscribe thật 30 mã đã thành công; `get_depth_snapshot` là đúng đường đọc của view, tầng auth/PAT không đổi so với S7. Mục 2 chấp nhận vì backlog queue làm chuỗi enqueue không thể hoàn thành trong ngày. Cả ba waiver giữ nguyên khai báo `CHƯA CHẠY` ở phần chưa làm, không suy diễn PASS cho phần đó.
+Phê duyệt waiver (coordinator của slice này, ghi rõ theo reservation của auditor 2): mục 1 và 3 được **chấp nhận** — kết luận AC2 bất biến trong mọi cách hiểu đơn vị và subscribe thật 30 mã đã thành công; `get_depth_snapshot` là đúng đường đọc của view, tầng auth/PAT không đổi so với S7. Mục 2 chấp nhận vì backlog queue làm chuỗi enqueue không thể hoàn thành trong ngày. Mục 5 cũng được **chấp nhận** — số liệu AC10 tại file này đầy đủ (ON và OFF), lệch chữ spec chỉ là vị trí ghi. Các waiver giữ nguyên khai báo `CHƯA CHẠY` ở phần chưa làm, không suy diễn PASS cho phần đó.
 
 ## 9. Audit độc lập (B8 interim trên revision này)
 
@@ -136,7 +136,7 @@ Cả hai auditor chỉ đọc, tự đo lại trên staging, không sửa file:
 - Auditor 1 `opencode-go/subq-savant-1.4#max`: **AGREE kèm reservation** — không mâu thuẫn; đã kiểm AC9/AC2/CONTRA-5 (16/12 khớp tuyệt đối 323096), soak log 4 snapshot, enrichment đang chạy.
 - Auditor 2 `opencode/deepseek-v4.1-flash-free#max`: **AGREE kèm reservation** — tự đo live WS tăng, DB hôm nay `dnse_ws` dedup groups = 0, AC9/AC2 khớp, CONTRA-5 15/12 khớp; reservation về citation dòng vnbroker đã sửa ở §3.
 
-Reservation chung còn mở tới bản chốt: AC12 trọn phiên, fail-closed ngoài phiên, đếm enrichment cuối + lý do cặp thiếu, đối chiếu reason-count trong log worker.
+Các reservation interim này đã được đóng tại bản cuối: AC12 trọn phiên + reason-count (§5), fail-closed ngoài phiên (§2), đếm enrichment cuối + phân loại 163 cặp thiếu (§7.3). Hai reservation văn bản của B8 cuối (câu chữ dòng 5/§8 và citation dòng 4) đã sửa tại các commit sau `5b569e019`.
 
 ## 10. Bước tiếp theo (owner: coordinator phiên kế)
 
