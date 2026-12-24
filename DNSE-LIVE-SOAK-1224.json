@@ -1,0 +1,18 @@
+{
+  "slice": "DNSE-LIVE-SOAK-1224",
+  "agent": "dnse-live-soak-1224",
+  "branch": "feat/dnse-live-soak-1224",
+  "worktrees": {
+    "repo": "D:\\Mujoco Projects\\wt\\vninvest-live-soak-1224"
+  },
+  "files": [
+    "docs/evidence/dnse-live-soak-1224/**",
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md",
+    "docs/handoffs/**"
+  ],
+  "denyExemptions": [],
+  "startedAt": "2026-12-24T02:24:29.326Z",
+  "heartbeat": "2026-12-24T02:24:29.328Z",
+  "ttlMinutes": 480,
+  "status": "in-progress"
+}
