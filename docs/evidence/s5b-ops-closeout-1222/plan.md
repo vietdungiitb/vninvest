@@ -80,6 +80,16 @@ $desc = ($head -join ',') -eq (($head | Sort-Object -Descending) -join ',')
 # Kỳ vọng: head=22 unique=22 descending=True max=787
 git diff --numstat docs/CODE_CHANGE_AUDIT_LEDGER.md
 Select-String -Path 'docs\CODE_CHANGE_AUDIT_LEDGER.md' -Pattern '^## Entry (776|780|782|786|787):' | ForEach-Object { "$($_.LineNumber): $($_.Line)" }
+# Bảo toàn UNION khi gộp 776/782: đọc block từ dòng '^## Entry <n>:' đến dòng '^## Entry ' tiếp theo
+$l = Get-Content 'docs\CODE_CHANGE_AUDIT_LEDGER.md'
+function Get-EntryBlock([int]$n) {
+  $s = ($l | Select-String -Pattern "^## Entry $n:" | Select-Object -First 1).LineNumber - 1
+  $e = ($l | Select-String -Pattern '^## Entry ' | Where-Object { $_.LineNumber -gt $s + 1 } | Select-Object -First 1).LineNumber - 1
+  return ($l[$s..($e - 1)] -join "`n")
+}
+$b782 = Get-EntryBlock 782; $b776 = Get-EntryBlock 776
+"e782_plan=$(@([regex]::Matches($b782,'9f78241ed')).Count) e782_pr=$(@([regex]::Matches($b782,'810db78ce')).Count)"   # >=1, >=1
+"e776_plan=$(@([regex]::Matches($b776,'999ce507e')).Count) e776_pr=$(@([regex]::Matches($b776,'1d57e8fb6')).Count)"   # >=1, >=1
 ```
 - **Bổ sung nội dung Entry 787 (tóm tắt bắt buộc):** `Slice/Branch: S5B-OPS-CLOSEOUT-1222 / feat/s5b-ops-closeout-1222 từ origin/dev @ de9de7329`, roles theo header plan, SCAN `docs` + runbook `DEC-03` + gates telemetry + FINAL_REPORT + handoff; `CHƯA CHẠY / KHÔNG LÀM`: không sửa source, không gỡ `CORE_PAT_PEPPER_PREVIOUS`, không đặt `WS_ALLOW_QUERY_TOKEN_COMPAT=false`, không revoke PAT, không thao tác VPS; DEC-02 CHƯA ĐẠT (0 ngày liên tiếp), pepper rotation bắt đầu `2026-12-24T16:20:39+07:00` chờ soak ≥31/12 hoặc dormant==0; Entry 386 duplicate là pre-existing ngoài scope.
 
@@ -90,11 +100,12 @@ Select-String -Path 'docs\CODE_CHANGE_AUDIT_LEDGER.md' -Pattern '^## Entry (776|
 - **When:** Cập nhật đúng các mục dưới, **không in/ghi bất kỳ giá trị pepper hay token thật**:
   1. Dòng 3: đổi trạng thái thành `ĐÃ BẮT ĐẦU ROTATION THẬT 2026-12-24T16:20:39+07:00; chờ soak, CHƯA GỠ PREVIOUS. Không in giá trị pepper/token...`.
   2. Dòng 7: `export ROTATION_START="2026-12-24T16:20:39+07:00"   # ISO8601 ICT, mốc rotation thật`.
-  3. Dòng 10 (THRESHOLD): thay mẫu cũ bằng **ngưỡng DEC-03 nguyên văn**: `export STAGING_WS_AUTH_DAILY_MIN_SUCCESS=5   # DEC-03: ws>=3 VA sse>=2 (tong >=5/ngay)` và `export PROD_WS_AUTH_DAILY_MIN_SUCCESS=20   # DEC-03: ws>=10 VA sse>=10 (tong >=20/ngay)`; giữ `export THRESHOLD="${WS_AUTH_DAILY_MIN_SUCCESS:-5}"` cho staging (comment rõ prod=20). Xóa hoàn toàn cụm `:-10`.
+  3. Dòng 10: thay mẫu cũ bằng **ngưỡng DEC-03 nguyên văn**, **một nguồn ngưỡng duy nhất** (không tạo alias/biến trùng): `export STAGING_WS_AUTH_DAILY_MIN_SUCCESS=5   # DEC-03 staging: ws>=3 VA sse>=2 (tong >=5/ngay)` và `export PROD_WS_AUTH_DAILY_MIN_SUCCESS=20   # DEC-03 prod: ws>=10 VA sse>=10 (tong >=20/ngay)`. Xóa hoàn toàn `THRESHOLD="${WS_AUTH_DAILY_MIN_SUCCESS:-10}"`; **không** định nghĩa lại `THRESHOLD` hay `WS_AUTH_DAILY_MIN_SUCCESS` ở dòng khác để tránh hai nguồn ngưỡng mâu thuẫn.
   4. Thêm mục **"Ngưỡng chính thức DEC-03 (nguyên văn từ văn bản audit :55)"**: trích nguyên văn `**Staging = 5/ngày (bắt buộc ws >= 3 VÀ sse >= 2). Production = 20/ngày (bắt buộc ws >= 10 VÀ sse >= 10). Bổ sung script kiểm AC4 dùng đúng key thật vào docs/evidence/credential-hardening-0122/pepper-rotation-runbook.md (Slice 5).**` kèm link audit.
   5. Thêm mục **"AC4 — script kiểm 7 ngày liên tiếp (key thật, TZ ICT)"** với snippet (chỉ đọc, không in secret):
 ```bash
 # Key thật theo identity_access/ws_auth_metrics.py (timezone.localdate() = Asia/Ho_Chi_Minh, TTL ~14d)
+# Ngưỡng lấy từ $STAGING_WS_AUTH_DAILY_MIN_SUCCESS (=5) / prod $PROD_WS_AUTH_DAILY_MIN_SUCCESS (=20), DEC-03; không định nghĩa lại THRESHOLD
 # Ngày hợp lệ (DEC-02 + DEC-03 staging): ws_token==0 AND sse_token==0 AND ws_ticket>=3 AND sse_ticket>=2
 export TZ=Asia/Ho_Chi_Minh
 for d in $(seq 0 6); do
@@ -112,7 +123,8 @@ done
 - **Lệnh verify:**
 ```powershell
 $f = 'docs\evidence\credential-hardening-0122\pepper-rotation-runbook.md'
-"old_threshold=$(@(Select-String -Path $f -Pattern 'WS_AUTH_DAILY_MIN_SUCCESS:-10').Count)"          # 0
+"old_threshold=$(@(Select-String -Path $f -Pattern 'WS_AUTH_DAILY_MIN_SUCCESS:-10|export THRESHOLD=').Count)" # 0
+"single_source=$(@(Select-String -Path $f -Pattern 'STAGING_WS_AUTH_DAILY_MIN_SUCCESS=5').Count)"   # 1
 "dec03=$(@(Select-String -Path $f -Pattern 'ws >= 3|sse >= 2|ws >= 10|sse >= 10').Count)"           # >=4
 "ac4_keys=$(@(Select-String -Path $f -Pattern 'core:1:metrics:ws_auth:ws:method:ticket').Count)"     # >=1
 "tz=$(@(Select-String -Path $f -Pattern 'TZ=Asia/Ho_Chi_Minh').Count)"                              # >=1
@@ -125,13 +137,13 @@ $f = 'docs\evidence\credential-hardening-0122\pepper-rotation-runbook.md'
 - **File chạm:** `docs/evidence/s5b-ops-closeout-1222/gates.md`.
 - **Given:** Số liệu telemetry 20–24/12 và rotation 24/12 do coordinator đo thật (EVIDENCE-START); audit §5 7 điều kiện.
 - **When:** Ghi đủ các bảng/kết luận sau (không tuyên bố CLOSED):
-  1. **Bảng telemetry `ws_auth` 20–24/12** (key thật, Redis db3, TTL ~14d, đo ~16:18 ICT 24/12): cột `ngày | ws_ticket | ws_token | sse_ticket | sse_token | hợp lệ?`: `20`, `21` = không có key (0/0/0/0) → KHÔNG; `22` = 39/0/0/0 → KHÔNG (`sse<2`); `23` = 69/0/0/0 → KHÔNG; `24` = 4/0/0/0 → KHÔNG. Ghi chú: SSE có 4 call-site record thật (`signal_intelligence/views.py:857`, `service_ops/views/{signals,overview,dataops}_stream.py`) ⇒ `sse=0` phản ánh thật không có viewer SSE trên staging, **không phải thiếu instrumentation**; không có key = 0.
+  1. **Bảng telemetry `ws_auth` 20–24/12** (key thật, Redis db3, TTL ~14d, đo ~16:18 ICT 24/12): **đúng 5 dòng ngày, định dạng cột cố định `| YYYY-MM-DD | ws_ticket | ws_token | sse_ticket | sse_token | hợp lệ? |`**: `| 2026-12-20 | 0 | 0 | 0 | 0 | KHÔNG |`; `| 2026-12-21 | 0 | 0 | 0 | 0 | KHÔNG |`; `| 2026-12-22 | 39 | 0 | 0 | 0 | KHÔNG |`; `| 2026-12-23 | 69 | 0 | 0 | 0 | KHÔNG |`; `| 2026-12-24 | 4 | 0 | 0 | 0 | KHÔNG |`. Ghi chú: 20–21 và mọi ô token/sse không có key = 0; `22` KHÔNG vì `sse<2`; SSE có 4 call-site record thật (`signal_intelligence/views.py:857`, `service_ops/views/{signals,overview,dataops}_stream.py`) ⇒ `sse=0` phản ánh thật không có viewer SSE trên staging, **không phải thiếu instrumentation**.
   2. **Cổng DEC-02 = CHƯA ĐẠT**: ngày hợp lệ theo `token==0 ∧ ws_ticket>=3 ∧ sse_ticket>=2` (DEC-03 staging) = **0 ngày liên tiếp** (yêu cầu 7 ngày liên tiếp); `WS_ALLOW_QUERY_TOKEN_COMPAT` giữ **true** (len=4 trong container, env file chưa có dòng override); **đặt false sớm nhất sau 7 ngày hợp lệ liên tiếp** + đủ 3 cổng AND của DEC-02 (cả 2 slice FE/Mobile ship).
   3. **Pepper rotation = ĐÃ BẮT ĐẦU / chờ soak**: `2026-12-24T16:20:39+07:00`, các kết quả verify đếm theo số (len 96, SET/DIFFERENT, `len(_pat_peppers())=2`, current PASS / previous PASS + rehash PASS, legacy metric=1, PAT tạm đã xóa), dormant baseline 5, không revoke hôm nay, giữ `PREVIOUS` tới **≥2026-12-31** hoặc `dormant==0`, gỡ sau revoke tường minh dormant nội bộ còn lại. Không in giá trị pepper.
   4. **Bảng 7 điều kiện đóng master plan (audit §5 :271–281)** với trạng thái từng điều kiện kèm bằng chứng:
      | # | Điều kiện | Trạng thái | Bằng chứng / lý do |
      |---|---|---|---|
-     | 1 | Provenance & Dedup sạch (Slice 1) | **PASS** | Entry 781 / PR #748 (`15ab612f0` + compose `4c429e5a2`): gỡ nhãn giả, RED→GREEN 9/9 + regression 125, mutation đỏ, xóa 287 row trùng, dọn 25.131 consumer; env trong container đúng mẫu |
+     | 1 | Provenance & Dedup sạch (Slice 1) | **PASS** | Entry 781 / PR #748 (`15ab612f0` + compose `4c429e5a2`): gỡ nhãn giả, RED→GREEN 9/9 + regression 125, mutation đỏ, xóa 287 row trùng, dọn 25.131 consumer; env trong container đúng mẫu. Lưu ý: 2.298 dòng `dnse_ws` ngày 22/12 còn lại sau dọn vẫn mang nhãn ô nhiễm theo CONTRA-1 → **KHÔNG dùng làm bằng chứng AC3** (Entry 781). |
      | 2 | WS Live thật & Soak (Slice 2) | **PASS** | Entry 785 / `docs/evidence/dnse-live-soak-1224/gates.md`: `frames_trade` +147992, 146.439 tick `dnse_ws`/VN30, dedup=0, AC2 `subscriptions_max=100`, AC12 soak trọn phiên, AC10 p95 0,447ms |
      | 3 | Depth Chart AC9 (Slice 2) | **PASS** | Entry 785: `DEPTH_CHART_WS_ENABLED=true`, khớp hash trong phiên, fail-closed ngoài phiên |
      | 4 | Backfill 14–18/12 SSOT & Enrichment | **PASS** | Entry 785 / CONTRA-5 đóng: SQL SSOT 304827/294875/323096/306268(+17)/342202(+1); bars 1H đủ 5 ngày; whale 1579/1359/1396/1110/1613; facts 4111/4274 cặp, 163 cặp thiếu đã liệt kê (lớp skip của `session_facts_engine`) |
@@ -140,31 +152,48 @@ $f = 'docs\evidence\credential-hardening-0122\pepper-rotation-runbook.md'
      | 7 | Ledger & Closeout PR (Slice 5) | **ĐANG THỰC THI (PR này)** | Entry 787 + gộp/sửa `776/780/782/786/766` + FINAL_REPORT + 2 file handoff; chưa merge |
   5. Dòng kết luận đậm: **Master Plan CHƯA `CLOSED`** (5/7 PASS, điều kiện 6 CHƯA ĐỦ, điều kiện 7 chưa merge); không được tuyên bố đóng toàn master plan trong PR này.
   6. Mục **CHƯA CHẠY / ngoài scope**: Entry 386 duplicate pre-existing; AC4 rolling 7 ngày; gỡ PREVIOUS; flip compat; VPS/revoke PAT.
-- **Then:** đủ bảng telemetry, DEC-02 CHƯA ĐẠT, pepper ĐÃ BẮT ĐẦU, 7 điều kiện, không CLOSED, 0 secret.
-- **Lệnh verify:** `Select-String -Path docs\evidence\s5b-ops-closeout-1222\gates.md -Pattern 'CHƯA ĐẠT|ĐÃ BẮT ĐẦU|CHƯA `CLOSED`|2026-12-31|39|69'` + secret-scan chung §4.
+  7. **Phạm vi sắp xếp ledger (trích dẫn plan §2.1):** chỉ region `Entry >= 766` (head 22 entry, đã khử trùng `776/780/782` và đưa `766` về đúng chỗ); out-of-order lịch sử từ khoảng `Entry 733` (hiện tại `docs/CODE_CHANGE_AUDIT_LEDGER.md:346`, audit `:22/:34`) trở xuống **ngoài phạm vi**, không sắp xếp lại.
+- **Then:** đủ bảng telemetry (5 dòng ngày), DEC-02 CHƯA ĐẠT, pepper ĐÃ BẮT ĐẦU, đúng 7 dòng điều kiện, không CLOSED, 0 secret.
+- **Lệnh verify:**
+```powershell
+$f = 'docs\evidence\s5b-ops-closeout-1222\gates.md'
+"telemetry_days=$(@(Select-String -Path $f -Pattern '^\|\s*2026-12-(20|21|22|23|24)\s*\|').Count)"   # 5
+"conditions=$(@(Select-String -Path $f -Pattern '^\|\s*[1-7]\s*\|').Count)"                         # 7
+"dec02=$(@(Select-String -Path $f -Pattern 'CHƯA ĐẠT').Count)"                                      # >=1
+"rotation=$(@(Select-String -Path $f -Pattern 'ĐÃ BẮT ĐẦU').Count)"                                 # >=1
+"not_closed=$(@(Select-String -Path $f -Pattern 'CHƯA `CLOSED`').Count)"                            # >=1
+"prepop=$(@(Select-String -Path $f -Pattern '2026-12-31').Count)"                                   # >=1
+"scope_note=$(@(Select-String -Path $f -Pattern 'Entry >= 766|Entry 733').Count)"                   # >=1
+```
+  + secret-scan chung §4 (= 0 hit).
 
 ### Task 4 — Cập nhật `docs/handoffs/MASTER_PLAN_FINAL_REPORT_2026-12-22.md`
 
 - **File chạm:** `docs/handoffs/MASTER_PLAN_FINAL_REPORT_2026-12-22.md` (file untracked có sẵn trong worktree; **giữ nguyên nội dung có giá trị, sửa phần lỗi thời**).
-- **Given:** bản nháp 111 dòng có số liệu lỗi thời (§2.2); audit `:17` nhắc bổ sung PR #746 (và sau đó #747/#748/#750/#751/#752).
+- **Given:** bản nháp 111 dòng có số liệu lỗi thời (§2.2); audit `:17` nhắc bổ sung PR #746 (và sau đó #747/#748/#750/#751/#752/#755). Tip `origin/dev de9de7329` = merge **PR #755**; FINAL_REPORT `:105` còn ghi range lỗi thời `PR #735…#747`.
 - **When:** Cập nhật:
   1. §1 kết luận một dòng: bỏ khẳng định "đã chảy xuống DB thật trong phiên 22/12" (bị CONTRA-1 bác), thay bằng chuỗi bằng chứng sạch 24/12 (Entry 785) + trạng thái **CONDITIONAL / CHƯA CLOSED** do DEC-02 chưa đạt.
-  2. §2 bổ sung kết quả **Slice 1–4** của văn bản audit kèm PR/Entry: Slice 1 `DNSE-WS-PROVENANCE-FIX-1222` PR #748 / Entry 781 (+ compose `4c429e5a2`); Slice 2 `DNSE-LIVE-SOAK-1224` Entry 785 (+ nêu rõ `DNSE-WS-LIVE-FIX-1221` vòng 2 PR #746 `1d8f96ba2`, live-fix PR #747 `dd706d35e`, vòng 3 PR #751 `11a86503b` / Entry 783); Slice 3 `S9-QUEUE-ALLOWLIST-REROUTE-1222` PR #750 `810db78ce` / Entry 782; Slice 4A `MOBILE-WS-TICKET-1222` PR #752 `90ee2c764` / Entry 784 (+ ghi Slice 4B widget cần đối chiếu repo widget). Sửa dòng 64 bỏ "2.585 tick" làm bằng chứng AC3, ghi rõ bị ô nhiễm bởi PR #747 và đã dọn 287 row / 25.131 consumer.
+  2. §2 bổ sung kết quả **Slice 1–4** của văn bản audit kèm PR/Entry: Slice 1 `DNSE-WS-PROVENANCE-FIX-1222` PR #748 / Entry 781 (+ compose `4c429e5a2`); Slice 2 `DNSE-LIVE-SOAK-1224` **PR #755** / Entry 785 (+ nêu rõ `DNSE-WS-LIVE-FIX-1221` vòng 2 PR #746 `1d8f96ba2`, live-fix PR #747 `dd706d35e`, vòng 3 PR #751 `11a86503b` / Entry 783); Slice 3 `S9-QUEUE-ALLOWLIST-REROUTE-1222` PR #750 `810db78ce` / Entry 782; Slice 4A `MOBILE-WS-TICKET-1222` PR #752 `90ee2c764` / Entry 784 (+ ghi Slice 4B widget cần đối chiếu repo widget). Sửa dòng 64 bỏ "2.585 tick" làm bằng chứng AC3, ghi rõ bị ô nhiễm bởi PR #747 và đã dọn 287 row / 25.131 consumer (2.298 dòng 22/12 còn lại không dùng làm bằng chứng AC3).
   3. §3 bảng **SSOT backfill 14–18/12** duy nhất từ Entry 785: `14/12 304827 · 15/12 294875 · 16/12 323096 · 17/12 306268 (+17) · 18/12 342202 (+1)`; bars 1H đủ 5 ngày; whale `1579/1359/1396/1110/1613`; facts `4111/4274` cặp, 163 cặp thiếu (lớp skip, đã liệt kê ở `dnse-live-soak-1224/gates.md §7.3`); bỏ mâu thuẫn "~128k/ngày" của handoff cũ.
   4. Ghi rõ **S10 = `NO-GO`** chính thức (DEC-05, giữ `VCI → KBS`, điều kiện mở lại ≥5 phiên thỏa 3 cổng).
   5. Bảng **trạng thái 7 điều kiện đóng** copy từ gates.md Task 3 (1–5 PASS, 6 CHƯA ĐỦ, 7 PR này), khẳng định **CHƯA CLOSED**.
   6. Liên kết tới văn bản audit `docs/handoffs/HANDOFF_DNSE_MASTER_PLAN_AUDIT_DECISIONS_AND_EXECUTION_2026-12-22.md` và DEC-01..DEC-09; thay §6 "6 điểm chờ Owner" bằng bảng DEC-01..DEC-09 đã chốt + phần còn treo (DEC-02/DEC-04 soak, KBS IP).
-  7. §7 đổi "Đọc Entry 768–780" thành "vùng Entry 766–787 (đã khử trùng `776/780/782`, `live-fix-2 → 786`, entry slice này = 787)".
-- **Then:** không còn "2.585 tick" làm bằng chứng, không còn "49 task"/"AC2/AC12 treo"/"ngưỡng chốt sau", có PR #746, DEC-05 NO-GO, 7 điều kiện, link audit.
+  7. §7 đổi "Đọc Entry 768–780" thành "vùng Entry 766–787 (đã khử trùng `776/780/782`, `live-fix-2 → 786`, entry slice này = 787)"; **đồng thời đổi range `PR #735…#747` ở dòng 105 thành `PR #735…#755`** cho khớp tip `origin/dev de9de7329` = merge PR #755.
+- **Then:** không còn "2.585 tick" làm bằng chứng, không còn "49 task"/"AC2/AC12 soak còn treo"/"chốt sau số đo đầu tiên", có PR #746 và **PR #755**, range §7 cập nhật `#735…#755`, DEC-05 NO-GO, 7 điều kiện, link audit.
 - **Lệnh verify:**
 ```powershell
 $f = 'docs\handoffs\MASTER_PLAN_FINAL_REPORT_2026-12-22.md'
 "PR746=$(@(Select-String -Path $f -Pattern 'PR #746').Count)"                    # >=1
+"PR755=$(@(Select-String -Path $f -Pattern 'PR #755').Count)"                    # >=1
+"pr_range_new=$(@(Select-String -Path $f -Pattern 'PR #735.{0,3}#755').Count)"   # >=1
+"stale_pr_range=$(@(Select-String -Path $f -Pattern 'PR #735.{0,3}#747').Count)" # 0
 "DEC05=$(@(Select-String -Path $f -Pattern 'DEC-05|NO-GO').Count)"               # >=1
 "audit_link=$(@(Select-String -Path $f -Pattern 'HANDOFF_DNSE_MASTER_PLAN_AUDIT_DECISIONS_AND_EXECUTION_2026-12-22\.md').Count)" # >=1
 "ssot_14_18=$(@(Select-String -Path $f -Pattern '304827|294875|323096|306268|342202').Count)" # >=5
 "stale_2585_as_proof=$(@(Select-String -Path $f -Pattern '2\.585 tick `dnse_ws`').Count)" # 0 (nếu còn nhắc thì phải có chữ "bị ô nhiễm/không dùng làm bằng chứng")
 "stale_49=$(@(Select-String -Path $f -Pattern '49 task').Count)"                 # 0
+"stale_ac2_ac12=$(@(Select-String -Path $f -Pattern 'AC2/AC12 soak còn treo|AC12 soak một phiên trọn|đo ở các phiên tới').Count)" # 0
+"stale_threshold=$(@(Select-String -Path $f -Pattern 'chốt sau số đo đầu tiên').Count)" # 0
 ```
 
 ### Task 5 — Tạo `docs/handoffs/HANDOFF_2026-12-24_S5B-OPS-CLOSEOUT-1222.md` (đủ 6 mục Rule 19)
@@ -182,9 +211,18 @@ $f = 'docs\handoffs\MASTER_PLAN_FINAL_REPORT_2026-12-22.md'
   - **(e) Danh sách file/branch/worktree còn lại + trạng thái claim:** liệt kê 6 file doc chạm, branch `feat/s5b-ops-closeout-1222`, worktree path, claim `S5B-OPS-CLOSEOUT-1222` (đóng sau merge bởi coordinator), 2 file untracked gốc (audit + FINAL_REPORT) đã được xử lý trong PR này.
   - **(f) Cổng đã chạy với exit code:** bảng từng lệnh verify (P/FAIL/CHƯA CHẠY + exit code + lý do), B3 2 auditor `deepseek#max` + `mimo` (khai báo trước vòng), B8 2 auditor độc lập; ghi rõ `CHƯA CHẠY: VPS telemetry/rotation/PAT revoke (ngoài scope, theo lịch)`; `GBrain writeback: none` nếu không có durable fact mới.
 - **Then:** đủ 6 mục + 3 lệnh tái hiện + 0 secret.
+- **Lệnh verify:**
+```powershell
+$f = 'docs\handoffs\HANDOFF_2026-12-24_S5B-OPS-CLOSEOUT-1222.md'
+"sections=$(@(Select-String -Path $f -Pattern '^\s*-\s+\*\*\([a-f]\)').Count)"                 # 6
+"repro_cmds=$(@(Select-String -Path $f -Pattern 'TZ=Asia/Ho_Chi_Minh|2026-12-31|WS_ALLOW_QUERY_TOKEN_COMPAT=false').Count)" # >=3
+"secret_like=$(@(Select-String -Path $f -Pattern 'vni1\.[A-Za-z0-9_-]{20,}|(?i)bearer\s+[A-Za-z0-9._-]{30,}|CORE_PAT_PEPPER(_PREVIOUS)?=\$?[A-Za-z0-9_-]{16,}').Count)" # 0 (secret-scan §4)
+```
+  (Trong đó 3 lệnh tái hiện bắt buộc: kiểm telemetry hằng ngày, mốc ≥2026-12-31 gỡ PREVIOUS, điều kiện đặt `WS_ALLOW_QUERY_TOKEN_COMPAT=false`.)
 
 ### Task 6 — B3/B8 audit + commit/đóng (coordinator chỉ đạo, coder không push)
 
+- Trước khi commit: chạy `npm run claim:sync` (kiểm `origin/vnsc-claims:S5B-OPS-CLOSEOUT-1222.json` còn active đúng agent), đặt `$env:VNSC_AGENT='s5b-ops-closeout-1222'`; nếu lease stale thì báo coordinator renew, không commit ngoài claim/worktree.
 - B3 trước code: 2 auditor `opencode/deepseek-v4.1-flash-free#max` + `opencode/mimo-v2.6-flash-free` (không trùng coordinator/planner/coder), cả hai `PASS`/`AGREE` mới cho code. B8 trên revision cuối: lại đúng 2 auditor độc lập, 0 blocker + 0 major; tự kiểm lại mọi số liệu bằng `file:line`.
 - Coder nộp: `git diff --stat`, exit code từng verify, AC pass/fail từng dòng, `CHƯA CHẠY` kèm lý do. Không push, không merge (coordinator xử lý sau B8).
 ---
@@ -196,7 +234,8 @@ $f = 'docs\handoffs\MASTER_PLAN_FINAL_REPORT_2026-12-22.md'
 | Scope docs-only | `git diff --name-only` | Chỉ 6 file trong `docs/`; `git diff --name-only \| Select-String -NotMatch '^docs/'` → **0 dòng** |
 | Heading duy nhất + giảm dần vùng head | Xem lệnh Task 1 | `head=22 unique=22 descending=True max=787` |
 | Ngưỡng DEC-03 / AC4 / mốc | Xem lệnh Task 2 | `old_threshold=0`, `dec03>=4`, `ac4_keys>=1`, `tz>=1`, `rotation_ts>=1`, `prepop>=1` |
-| FINAL_REPORT không lỗi thời | Xem lệnh Task 4 | `PR746>=1`, `DEC05>=1`, `audit_link>=1`, `ssot_14_18>=5`, `stale_49=0` |
+| FINAL_REPORT không lỗi thời | Xem lệnh Task 4 | `PR746>=1`, `PR755>=1`, `pr_range_new>=1`, `stale_pr_range=0`, `DEC05>=1`, `audit_link>=1`, `ssot_14_18>=5`, `stale_49=0`, `stale_ac2_ac12=0`, `stale_threshold=0` |
+| Handoff đủ 6 mục + 3 lệnh tái hiện | Xem lệnh Task 5 | `sections=6`, `repro_cmds>=3`, `secret_like=0` |
 | **Secret-scan mẫu an toàn (không in giá trị pepper/token)** | Xem lệnh dưới | `secret_like_hits=0` |
 | VPS / rotate / revoke / flip compat | — | **CHƯA CHẠY** (ngoài scope; không suy diễn PASS) |
 
