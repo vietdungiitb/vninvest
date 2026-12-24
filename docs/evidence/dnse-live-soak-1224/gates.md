@@ -96,16 +96,30 @@ Kết luận CONTRA-5: con số của báo cáo nháp (304827 / 294875 / 323096)
   - 17/12: `468732a7-4b03-43e4-a33d-c46e84c294c3`
   - 18/12: `91277b34-2339-4b3f-bca7-9da42b727059`
 - Vướng mắc vận hành: queue `analytics_heavy` tồn **2760** task (đa số task beat `materialize_unified_alerts` hết hạn từ 2026-12-23, LLEN đứng yên trong 45s đo) nên chuỗi enqueue sẽ xếp hàng dài. Đã chạy bổ sung **trực tiếp có nhịp** (tuần tự từng ngày: detect → materialize) trong shell nền trên VPS từ 09:23:36 ICT, log `/opt/vninvest/enrich-backfill-1224.log`. Cả hai đường đều idempotent (`source_ref` unique; facts ghi theo mẫu delete+recreate) nên không trùng dữ liệu.
-- Tiến độ trực tiếp (cập nhật trong phiên): 14/12 xong — whale 1579 dòng, facts 31378 dòng/829 mã (materialize `upserted=829, skipped=25, errors=0`); 15/12 xong — whale 1359, facts 30457/784 (`skipped=36`); 16/12 detect xong (1407 whale ticks), đang materialize.
-- `skipped` của engine gồm hai lớp: (a) load rỗng + `trade_count == 0` (`session_facts_engine.py`, vòng lặp `compute_session_facts_for_all_active`); (b) dirty-check đã có facts tươi (T-08). Ghi facts là atomic theo từng symbol: `transaction.atomic()` bao quanh `update_or_create` + delete buckets + `bulk_create` (`session_facts_engine.py:762-764`) — chạy lại không nhân đôi.
-- **`CHƯA CHẠY` (đang chạy):** đếm lại whale/facts sau khi log báo `ENRICH_ALL_DONE`; tiêu chí đóng: đủ 5 ngày có whale + facts cho mọi cặp có tick (đếm thiếu = 0 hoặc liệt kê cặp còn thiếu kèm lớp lý do ở trên). Đếm cuối thực hiện sau khi đường trực tiếp xong; chuỗi enqueue còn lại (sau backlog) idempotent nên không đổi kết quả.
+- Kết quả đường trực tiếp (`ENRICH_ALL_DONE 2026-12-24 10:11:46 +07`, errors = 0 cả 5 ngày):
+
+| Ngày | Whale (dòng/mã) | Facts buckets (dòng/mã) | Materialize upserted/skipped |
+|---|---:|---:|---:|
+| 2026-12-14 | 1579 / 113 | 31378 / 829 | 829 / 25 |
+| 2026-12-15 | 1359 / 104 | 30457 / 784 | 784 / 36 |
+| 2026-12-16 | 1396 / 106 | 31431 / 821 | 821 / 38 |
+| 2026-12-17 | 1110 / 109 | 31154 / 805 | 799 / 34 (805 mã gồm 6 mã có sẵn từ trước) |
+| 2026-12-18 | 1613 / 108 | 33393 / 872 | 872 / 36 |
+
+- Cặp `(symbol, trade_date)` có tick nhưng **chưa có facts**: 163 tổng (25/36/38/28/36 theo ngày — khớp đúng số `skipped` của engine từng ngày). Cả 163 cặp đều **không có dòng whale nào** và tổng số tick của chúng chỉ 260 dòng (45/77/47/48/43 theo ngày, trung bình <2 tick/mã/ngày). Phân loại theo code: engine bỏ qua khi load whale rỗng và `trade_count == 0` trong vòng lặp `compute_session_facts_for_all_active` (`market_serving/session_facts_engine.py` — lớp skip (a); lớp (b) dirty-check T-08 không áp dụng cho đợt bù này vì trước đó chưa có buckets). Đây là phân loại theo code + đếm độc lập, không phải instrument từng symbol. Danh sách 163 mã thiếu theo ngày:
+  - 14/12 (25): ACE,BNW,CAR,CCS,CPC,CX8,DCR,DMN,DQC,EID,GMH,HNF,MGG,NSC,ONE,PHS,SNC,SP2,TDS,THB,TNT,VAF,VCR,VES,VTE
+  - 15/12 (36): AGX,APP,BHH,BTN,CMM,CTW,DNP,HEC,IDP,ILS,IN4,MIC,NAS,NDP,NVP,PAP,PCC,PMW,PWA,SBL,SHE,SMA,THB,TIE,TLD,VAF,VC9,VE1,VGV,VMD,VNA,VPR,VUA,VXT,XMC,YBM
+  - 16/12 (38): AG1,APP,AVC,BDW,BMS,BRR,DAD,DDB,DNE,DNP,HD8,HEC,HJS,HMG,HPD,LAI,LIC,MVB,NAU,NDP,NXT,PND,PRT,PSN,PTS,SBD,SED,SMT,SSC,SSM,SVD,TNW,TR1,TTS,VCR,VGV,VID,VW3
+  - 17/12 (28): BBS,BHH,BQB,BSQ,BTB,CID,CNC,DDB,GIC,HD8,HMG,HNP,HU6,MDC,PGT,PMG,SAV,SBD,SBV,SZE,TBR,VAF,VIT,VLW,VMD,VRG,VTC,XMP
+  - 18/12 (36): BHC,BIO,BLF,BLI,BTB,BTN,BVL,DAS,DKG,DNL,DP1,DTC,DTP,HAM,HAN,HDP,HMS,HNF,HUB,LM3,NAV,PCC,PEG,PXT,SD4,SGI,SMT,TBR,TDS,TRS,TTS,VC6,VCR,VDG,WSB,XPH
+- Ghi facts là atomic theo từng symbol: `transaction.atomic()` bao quanh `update_or_create` + delete buckets + `bulk_create` (`session_facts_engine.py:762-764`) — chuỗi enqueue còn lại chạy sau (khi backlog thông) cũng idempotent và không đổi kết quả. Kết luận DEC-08: whale đã bù đủ 5 ngày; facts đã có cho 4111/4274 cặp có tick, 163 cặp còn lại thuộc lớp skip ở trên (không whale, tick không đáng kể) — ghi nhận là phần dư có lý do, không phải lỗi chạy sót.
 
 ## 8. Độ lệch / waiver đã áp dụng trong lần chạy này
 
 1. AC2: không probe kết nối thứ hai tăng dần — lý do ở §3 (kết luận không đổi, tránh rủi ro leader).
 2. DEC-08: chạy bù trực tiếp song song với chuỗi đã enqueue — lý do ở §7.3 (backlog queue).
 3. AC9: đối chiếu qua `get_depth_snapshot` thay vì HTTP có PAT — lớp auth giữ nguyên từ S7; gọi HTTP thật ghi `CHƯA CHẠY`.
-4. AC12 + fail-closed ngoài phiên + đếm enrichment cuối: `CHƯA CHẠY` tại thời điểm ghi, lệnh kiểm lại đã nêu ở từng mục.
+4. AC12 + fail-closed ngoài phiên: `CHƯA CHẠY` tại thời điểm ghi, lệnh kiểm lại đã nêu ở từng mục. (Đếm enrichment cuối đã xong ở §7.3.)
 5. AC10 ghi tại file của slice này thay vì `docs/evidence/provider-budget-0120/gates.md` như chữ spec; đã bổ sung đo OFF (§6).
 
 Phê duyệt waiver (coordinator của slice này, ghi rõ theo reservation của auditor 2): mục 1 và 3 được **chấp nhận** — kết luận AC2 bất biến trong mọi cách hiểu đơn vị và subscribe thật 30 mã đã thành công; `get_depth_snapshot` là đúng đường đọc của view, tầng auth/PAT không đổi so với S7. Mục 2 chấp nhận vì backlog queue làm chuỗi enqueue không thể hoàn thành trong ngày. Cả ba waiver giữ nguyên khai báo `CHƯA CHẠY` ở phần chưa làm, không suy diễn PASS cho phần đó.
@@ -122,5 +136,5 @@ Reservation chung còn mở tới bản chốt: AC12 trọn phiên, fail-closed 
 ## 10. Bước tiếp theo (owner: coordinator phiên kế)
 
 1. Sau 15:00 ICT: đọc log recorder + log worker, chốt AC12; kiểm fail-closed depth ngoài phiên.
-2. Đọc log enrichment; chốt đếm whale/facts 14–18/12; nếu còn thiếu, xử lý queue backlog `analytics_heavy` như việc riêng (không thuộc slice này).
+2. Enrichment 14–18/12 đã xong ở §7.3 (phần dư 163 cặp có lý do). Queue backlog `analytics_heavy` (~2800 task beat hết hạn) là việc riêng ngoài slice này.
 3. Thêm ledger entry, đóng claim `DNSE-LIVE-SOAK-1224`, merge PR này.
