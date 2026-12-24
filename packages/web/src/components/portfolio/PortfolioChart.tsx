@@ -7,7 +7,7 @@
  *   node --input-type=module -e "import('vninvestcharts-widget').then(m=>console.log(Object.keys(m).length))"
  *   → 29
  *   → BaseAdapter, DjangoVnstockAdapter, MeasurementOverlay, MockAdapter,
- *     PaperTradePanel, SettingsModal, UDFDataAdapter, VNInvestCharts,
+ *     SettingsModal, UDFDataAdapter, VNInvestCharts,
  *     VNInvestMultiCharts, WidgetEmptyState, WidgetErrorBoundary,
  *     WidgetI18nContext, WidgetI18nProvider, WorkspaceSerializer,
  *     createLocalStorageAdapter, createMockBars, createRestAdapter,

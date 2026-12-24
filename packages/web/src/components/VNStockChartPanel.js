@@ -97,7 +97,6 @@ export default function VNStockChartPanel({
     ?? serverTier;
   const isPro = tier === 'pro' || tier === 'enterprise';
   const isEnterprise = tier === 'enterprise';
-  const showPaperTrade = enablePaperTrade || isEnterprise;
   const showSettings = enableSettings || isPro;
 
   const [widgetModule, setWidgetModule] = useState(null);
@@ -183,7 +182,6 @@ export default function VNStockChartPanel({
   const widgetMessagesVi = widgetModule?.widgetMessagesVi;
   const WidgetI18nProvider = widgetModule?.WidgetI18nProvider;
   const SaaSFeatureProvider = widgetModule?.SaaSFeatureProvider;
-  const PaperTradePanel = widgetModule?.PaperTradePanel;
   const SettingsModal = widgetModule?.SettingsModal;
   // W-I: KHONG destructure `DrawingDock` standalone nua. Widget 0.4.4 render
   // drawing dock qua prop `showDrawingDock` (dts VNInvestChartsProps.d.ts:256);
@@ -623,11 +621,6 @@ onSymbolChange: (sym) => {
   const panels = [];
   // W-I: bo mount `<DrawingDock>` standalone (luon render null — thieu `isOpen`).
   // Drawing dock that render THAT do widget qua prop `showDrawingDock` ben tren.
-  // Paper trading is owned by the widget (dock tab gated by tier). Mounting a
-  // second standalone <PaperTradePanel> with only `symbol` crashes the widget:
-  // it requires `journal`/`positions` arrays. Do not duplicate widget UI.
-  void showPaperTrade;
-  void PaperTradePanel;
   if (showSettings && SettingsModal) {
     panels.push(e(SettingsModal, { key: 'settings', open: false }));
   }
