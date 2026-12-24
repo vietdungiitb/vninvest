@@ -38,7 +38,7 @@ Hệ thống đã vận hành đúng thiết kế rev2 ở mức code/deploy: **
 ### S3 — DNSE-WS-REALTIME-0121 ✅ code (PR #741, Entry 775) + live verify tiếp diễn
 - WS qua celery task trên queue `realtime_stream`, leader lock Redis có fencing + self-stop, trần subscriptions cấu hình được, proactive reconnect 7.5h, fanout Redis Streams đúng schema hiện hữu, bridge consumer-group ghi `IntradayTick` dedupe theo entry ID, gap catch-up qua REST trong budget/circuit/routing.
 - **Live 21/12 phát hiện sự cố thật** — đã có slice fix riêng bên dưới và **đã verify lại live 22/12**: bridge pending 200→0, DB có tick nguồn dnse_ws (bị ô nhiễm theo CONTRA-1, không dùng làm bằng chứng AC3).
-- Còn treo: AC2 đơn vị/trần `subscriptions_max` thật, AC12 soak theo DEC-02 (7 ngày hợp lệ) — đo theo lịch.
+- AC2 đã chốt `subscriptions_max=100` ở Slice 2 (Entry 785, PR #755); AC12 soak theo DEC-02 (7 ngày hợp lệ).
 
 ### S7 — DEPTH-CHART-0122 ✅ code (PR #742, Entry 776)
 - `RealtimeDepthChartView` đọc hash `vninvest:depth:{symbol}` do S3 ghi, decode repr fail-closed, level `{price, volume, size}` khớp cả hai consumer (web + enterprise tarball 0.4.7-ent đòi `size`), `data_quality` realtime/partial/unavailable, stale 60s, taxonomy unavailable 4 loại — không bao giờ trả dữ liệu giả.
@@ -46,7 +46,7 @@ Hệ thống đã vận hành đúng thiết kế rev2 ở mức code/deploy: **
 
 ### S5b — CREDENTIAL-HARDENING-0122 ✅ phần BE (PR #744 + compose `a4ad396b7`, Entry 778)
 - Telemetry `auth_method` chỉ đếm auth thành công ở đủ 5 điểm WS/SSE (khóa ngày TTL 14 ngày); ticket consume nguyên tử bằng GETDEL (đã chứng minh Redis thật 2 process chỉ 1 thắng); dual-pepper PAT tại cả 2 đường verify với rehash-on-use fail-open; dormant query tính cả PAT `expires_at=NULL` và trạng thái `rotating`.
-- Flag compat mặc định `true` — **chưa tắt `?token=`**; điều kiện tắt: đo 7 ngày hợp lệ token=0 + widget/mobile đã ticket-only (slice FE riêng chưa mở).
+- Flag compat mặc định `true` — **chưa tắt `?token=`**; điều kiện tắt: đo 7 ngày hợp lệ token=0 + Slice 4A mobile đã ship PR #752; Slice 4B widget SSE ticket-only PR #389 (repo vninvestcharts-widget) đã merge+deploy staging.
 - Coordinator đã thêm passthrough compose cho 2 env mới và verify trong container không lộ giá trị (previous rỗng, flag `true` tường minh).
 
 ### S9 — BACKPRESSURE-OBS-0122 ✅ (PR #745, Entry 779)
