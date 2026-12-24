@@ -124,7 +124,7 @@ Kết luận CONTRA-5: con số của báo cáo nháp (304827 / 294875 / 323096)
 1. AC2: không probe kết nối thứ hai tăng dần — lý do ở §3 (kết luận không đổi, tránh rủi ro leader).
 2. DEC-08: chạy bù trực tiếp song song với chuỗi đã enqueue — lý do ở §7.3 (backlog queue).
 3. AC9: đối chiếu qua `get_depth_snapshot` thay vì HTTP có PAT — lớp auth giữ nguyên từ S7; gọi HTTP thật ghi `CHƯA CHẠY`.
-4. (Đã đóng sau phiên: AC12 §5 PASS, fail-closed §2 PASS, đếm enrichment cuối §7.3 xong — không còn mục `CHƯA CHẠY` nào trong slice này.)
+4. (Đã đóng sau phiên: AC12 §5 PASS, fail-closed §2 PASS, đếm enrichment cuối §7.3 xong — không còn mục `CHƯA CHẠY` nào ngoài waiver AC9-HTTP ở mục 3.)
 5. AC10 ghi tại file của slice này thay vì `docs/evidence/provider-budget-0120/gates.md` như chữ spec; đã bổ sung đo OFF (§6).
 
 Phê duyệt waiver (coordinator của slice này, ghi rõ theo reservation của auditor 2): mục 1 và 3 được **chấp nhận** — kết luận AC2 bất biến trong mọi cách hiểu đơn vị và subscribe thật 30 mã đã thành công; `get_depth_snapshot` là đúng đường đọc của view, tầng auth/PAT không đổi so với S7. Mục 2 chấp nhận vì backlog queue làm chuỗi enqueue không thể hoàn thành trong ngày. Cả ba waiver giữ nguyên khai báo `CHƯA CHẠY` ở phần chưa làm, không suy diễn PASS cho phần đó.
