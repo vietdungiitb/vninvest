@@ -29,7 +29,7 @@
   - `2026-12-23 14:16:25` → `rate_limit={'messages_per_second': 100, 'subscriptions_max': 100}`
   - `2026-12-24 08:30:49` → như trên
   - `2026-12-24 09:18:07` → như trên
-- Đơn vị: vnbroker 3.12.0 kiểm tra phía client theo số **kênh** (`vnbroker/connector/dnse/websocket.py:672-677`, `len(wire) > limit`) — không phải cặp symbol×kênh. Server-side enforcement với VN30 đã được chứng minh trực tiếp bằng lần subscribe thật (dưới đây) nên quyết định mở rộng không phụ thuộc cách hiểu đơn vị: tệ nhất 30 mã × 2 kênh = 60 < 100.
+- Đơn vị: vnbroker 3.12.0 (bản cài trong container staging) kiểm tra phía client theo số **kênh** (`vnbroker/connector/dnse/websocket.py:650-655`, `len(wire) > limit`) — không phải cặp symbol×kênh. Server-side enforcement với VN30 đã được chứng minh trực tiếp bằng lần subscribe thật (dưới đây) nên quyết định mở rộng không phụ thuộc cách hiểu đơn vị: tệ nhất 30 mã × 2 kênh = 60 < 100. Câu hỏi thực nghiệm "100 hay 200 theo đơn vị nào" vẫn để ngỏ (xem waiver §8).
 - Không mở kết nối probe thứ hai: việc tăng dần tới trần sẽ rủi ro đụng leader đang chạy và không đổi kết luận (60 < 100 trong mọi cách hiểu). Ghi nhận là độ lệch có chủ đích so với chữ của audit.
 - Cập nhật cấu hình: `VnbrokerRuntimeConfig` (pk 1) `extra.dnse_ws.hot_symbols`: `None` (dùng mặc định 3 mã) → danh sách VN30 trong `market_data/default_groups.py` (nhóm VN30, 30 mã). Chỉ sửa key `hot_symbols`, giữ nguyên `enabled=true` và các key khác.
 - Áp cấu hình: recreate `core-worker-realtime-stream` lúc 09:17:29. Log mới:
@@ -51,13 +51,14 @@
 
 - Recorder trên VPS: `/opt/vninvest/soak-recorder-1224.sh` (pid 3795811 lúc khởi động 08:55:39), snapshot mỗi 15 phút vào `/opt/vninvest/dnse-live-soak-20261224.log` gồm frames_trade/quote, last_frame_age, connections, reconnects, subscriptions, redis memory, số key `vninvest:ticks:*`, XLEN VNM, bridge pending/lag, depth updated_at.
 - Đã có: 08:55:39 (trước phiên), 09:10:41 (ATO, quote 59053, depth cập nhật 09:10:29, bridge pending/lag 0).
-- **`CHƯA CHẠY` (đang chạy):** verdict cuối sau 15:00 ICT. Lệnh chốt: `tail /opt/vninvest/dnse-live-soak-20261224.log` + đếm `DNSE_WS_CONNECTED`/`task end reason=` trong log worker + đối chiếu reconnect storm.
+- **`CHƯA CHẠY` (đang chạy):** verdict cuối sau 15:00 ICT. Lệnh chốt: `tail /opt/vninvest/dnse-live-soak-20261224.log` + đếm `DNSE_WS_CONNECTED`/`task end reason=` trong log worker + đối chiếu reconnect storm. Lưu ý (auditor 1): các field `connections`/`reconnects` trong snapshot đang rỗng/0 không dùng làm bằng chứng được — tiêu chí đóng AC12 dựa trên đếm reason trong log worker.
 
 ## 6. S1 AC10 — Overhead budget
 
 - Đo trên staging bằng `market_data.provider_budget.acquire('VCI','daily')`, 200 lượt sau 20 lượt warmup (tránh số lạnh lần đầu nạp Lua):
   - p50 = 0,320 ms; p95 = 0,447 ms; p99 = 0,634 ms; max = 0,981 ms. Ngưỡng audit < 5 ms → **PASS**.
 - Lần đo trước (lạnh, gồm lượt đầu): p50 0,29 ms / p95 0,43 ms / max 1100,67 ms (điểm lạnh nạp script) — ghi nhận để minh bạch, không dùng để kết luận.
+- Đối chiếu OFF (kill-switch `PROVIDER_BUDGET_ENABLED=false` đặt trong tiến trình đo, 200 lượt): p50 = 0,0017 ms, p95 = 0,0017 ms, max = 0,0245 ms. Overhead của budget ON ≈ 0,32 ms (p50) — không đáng kể so ngưỡng 5 ms. (Số liệu này ghi tại evidence của slice này thay vì file của slice PROVIDER-BUDGET-0120 — lệch chữ spec đã khai ở §8.)
 
 ## 7. CONTRA-5 / DEC-08 — Đối soát 14–18/12 và bù enrichment
 
@@ -95,7 +96,9 @@ Kết luận CONTRA-5: con số của báo cáo nháp (304827 / 294875 / 323096)
   - 17/12: `468732a7-4b03-43e4-a33d-c46e84c294c3`
   - 18/12: `91277b34-2339-4b3f-bca7-9da42b727059`
 - Vướng mắc vận hành: queue `analytics_heavy` tồn **2760** task (đa số task beat `materialize_unified_alerts` hết hạn từ 2026-12-23, LLEN đứng yên trong 45s đo) nên chuỗi enqueue sẽ xếp hàng dài. Đã chạy bổ sung **trực tiếp có nhịp** (tuần tự từng ngày: detect → materialize) trong shell nền trên VPS từ 09:23:36 ICT, log `/opt/vninvest/enrich-backfill-1224.log`. Cả hai đường đều idempotent (`source_ref` unique; facts ghi theo mẫu delete+recreate) nên không trùng dữ liệu.
-- **`CHƯA CHẠY` (đang chạy):** đếm lại whale/facts sau khi log báo `ENRICH_ALL_DONE`; tiêu chí đóng: đủ 5 ngày có whale + facts cho mọi cặp có tick (đếm thiếu = 0 hoặc ghi rõ cặp nào không thể tính và lý do).
+- Tiến độ trực tiếp (cập nhật trong phiên): 14/12 xong — whale 1579 dòng, facts 31378 dòng/829 mã (materialize `upserted=829, skipped=25, errors=0`); 15/12 xong — whale 1359, facts 30457/784 (`skipped=36`); 16/12 detect xong (1407 whale ticks), đang materialize.
+- `skipped` của engine gồm hai lớp: (a) load rỗng + `trade_count == 0` (`session_facts_engine.py`, vòng lặp `compute_session_facts_for_all_active`); (b) dirty-check đã có facts tươi (T-08). Ghi facts là atomic theo từng symbol: `transaction.atomic()` bao quanh `update_or_create` + delete buckets + `bulk_create` (`session_facts_engine.py:762-764`) — chạy lại không nhân đôi.
+- **`CHƯA CHẠY` (đang chạy):** đếm lại whale/facts sau khi log báo `ENRICH_ALL_DONE`; tiêu chí đóng: đủ 5 ngày có whale + facts cho mọi cặp có tick (đếm thiếu = 0 hoặc liệt kê cặp còn thiếu kèm lớp lý do ở trên). Đếm cuối thực hiện sau khi đường trực tiếp xong; chuỗi enqueue còn lại (sau backlog) idempotent nên không đổi kết quả.
 
 ## 8. Độ lệch / waiver đã áp dụng trong lần chạy này
 
@@ -103,8 +106,20 @@ Kết luận CONTRA-5: con số của báo cáo nháp (304827 / 294875 / 323096)
 2. DEC-08: chạy bù trực tiếp song song với chuỗi đã enqueue — lý do ở §7.3 (backlog queue).
 3. AC9: đối chiếu qua `get_depth_snapshot` thay vì HTTP có PAT — lớp auth giữ nguyên từ S7; gọi HTTP thật ghi `CHƯA CHẠY`.
 4. AC12 + fail-closed ngoài phiên + đếm enrichment cuối: `CHƯA CHẠY` tại thời điểm ghi, lệnh kiểm lại đã nêu ở từng mục.
+5. AC10 ghi tại file của slice này thay vì `docs/evidence/provider-budget-0120/gates.md` như chữ spec; đã bổ sung đo OFF (§6).
 
-## 9. Bước tiếp theo (owner: coordinator phiên kế)
+Phê duyệt waiver (coordinator của slice này, ghi rõ theo reservation của auditor 2): mục 1 và 3 được **chấp nhận** — kết luận AC2 bất biến trong mọi cách hiểu đơn vị và subscribe thật 30 mã đã thành công; `get_depth_snapshot` là đúng đường đọc của view, tầng auth/PAT không đổi so với S7. Mục 2 chấp nhận vì backlog queue làm chuỗi enqueue không thể hoàn thành trong ngày. Cả ba waiver giữ nguyên khai báo `CHƯA CHẠY` ở phần chưa làm, không suy diễn PASS cho phần đó.
+
+## 9. Audit độc lập (B8 interim trên revision này)
+
+Cả hai auditor chỉ đọc, tự đo lại trên staging, không sửa file:
+
+- Auditor 1 `opencode-go/subq-savant-1.4#max`: **AGREE kèm reservation** — không mâu thuẫn; đã kiểm AC9/AC2/CONTRA-5 (16/12 khớp tuyệt đối 323096), soak log 4 snapshot, enrichment đang chạy.
+- Auditor 2 `opencode/deepseek-v4.1-flash-free#max`: **AGREE kèm reservation** — tự đo live WS tăng, DB hôm nay `dnse_ws` dedup groups = 0, AC9/AC2 khớp, CONTRA-5 15/12 khớp; reservation về citation dòng vnbroker đã sửa ở §3.
+
+Reservation chung còn mở tới bản chốt: AC12 trọn phiên, fail-closed ngoài phiên, đếm enrichment cuối + lý do cặp thiếu, đối chiếu reason-count trong log worker.
+
+## 10. Bước tiếp theo (owner: coordinator phiên kế)
 
 1. Sau 15:00 ICT: đọc log recorder + log worker, chốt AC12; kiểm fail-closed depth ngoài phiên.
 2. Đọc log enrichment; chốt đếm whale/facts 14–18/12; nếu còn thiếu, xử lý queue backlog `analytics_heavy` như việc riêng (không thuộc slice này).
