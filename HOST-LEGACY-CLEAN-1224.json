@@ -1,18 +1,23 @@
 {
   "slice": "HOST-LEGACY-CLEAN-1224",
   "agent": "muse-oc-host",
-  "branch": "feat/host-legacy-clean-1224",
+  "branch": "feat/host-ledger-1224",
   "worktrees": {
     "repo": "D:\\Mujoco Projects\\wt\\host-legacy-clean-1224"
   },
   "files": [
     "packages/web/src/components/VNStockChartPanel.js",
     "packages/web/src/components/portfolio/PortfolioChart.tsx",
-    "packages/web/src/components/__tests__/vnstock-chart-panel-error.component.test.tsx"
+    "packages/web/src/components/__tests__/vnstock-chart-panel-error.component.test.tsx",
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md"
   ],
-  "denyExemptions": [],
+  "denyExemptions": [
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md"
+  ],
   "startedAt": "2026-12-24T08:17:46.347Z",
-  "heartbeat": "2026-12-24T09:31:25.689Z",
+  "heartbeat": "2026-12-24T09:38:34.247Z",
   "ttlMinutes": 120,
-  "status": "in-progress"
+  "status": "in-progress",
+  "expiresAt": "2026-12-24T13:38:34.248Z",
+  "renewals": 1
 }
