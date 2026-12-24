@@ -2,7 +2,7 @@
 
 - Ngày chạy thật: 2026-12-24 (phiên giao dịch, ICT), staging VPS `14.225.255.47` (`/opt/vninvest`, image `vninvest-core-api:cutover`)
 - Đặc tả: `docs/handoffs/HANDOFF_DNSE_MASTER_PLAN_AUDIT_DECISIONS_AND_EXECUTION_2026-12-22.md` §Slice 2 (dòng 188-208)
-- Trạng thái: **bản cuối sau đóng phiên 15:00 ICT** — AC9 (kể cả fail-closed), AC2, AC12, AC10, CONTRA-5/DEC-08 đều đã chốt bằng số đo thật trong phiên 2026-12-24; không còn mục `CHƯA CHẠY`.
+- Trạng thái: **bản cuối sau đóng phiên 15:00 ICT** — AC9 (kể cả fail-closed), AC2, AC12, AC10, CONTRA-5/DEC-08 đều đã chốt bằng số đo thật trong phiên 2026-12-24; không còn mục `CHƯA CHẠY` nào ngoài các waiver đã phê duyệt ở §8 (AC9 không gọi HTTP có PAT).
 
 ## 1. Baseline trước phiên (08:50–08:55 ICT)
 
