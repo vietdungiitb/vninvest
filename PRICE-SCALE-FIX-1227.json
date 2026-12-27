@@ -1,0 +1,24 @@
+{
+  "slice": "PRICE-SCALE-FIX-1227",
+  "agent": "price-scale-fix-1227",
+  "branch": "feat/price-scale-fix-1227",
+  "worktrees": {
+    "repo": "D:\\Mujoco Projects\\wt\\vninvest-price-scale-fix-1227"
+  },
+  "files": [
+    "packages/core/backend/src/market_data/pricing.py",
+    "packages/core/backend/src/market_data/dnse_ws_stream.py",
+    "packages/core/backend/src/market_data/vnbroker_adapter.py",
+    "packages/core/backend/src/data_ingest/tasks.py",
+    "packages/core/backend/src/data_ingest/intraday_bar_recompute.py",
+    "packages/core/backend/src/market_data/tests/test_price_scale_guard_1227.py",
+    "packages/core/backend/src/market_data/tests/test_dnse_ws_stream_runtime.py",
+    "docs/evidence/price-scale-fix-1227/**",
+    "docs/CODE_CHANGE_AUDIT_LEDGER.md"
+  ],
+  "denyExemptions": [],
+  "startedAt": "2026-12-27T14:40:12.695Z",
+  "heartbeat": "2026-12-27T14:40:12.696Z",
+  "ttlMinutes": 480,
+  "status": "in-progress"
+}
