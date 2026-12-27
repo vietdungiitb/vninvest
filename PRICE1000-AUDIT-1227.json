@@ -1,0 +1,17 @@
+{
+  "slice": "PRICE1000-AUDIT-1227",
+  "agent": "price1000-audit-1227",
+  "branch": "feat/price1000-audit-1227",
+  "worktrees": {
+    "repo": "D:\\Mujoco Projects\\wt\\vninvest-price1000-audit-1227"
+  },
+  "files": [
+    "docs/AUDIT_PRICE_SCALE_MISMATCH_2026-12-27.md",
+    "docs/evidence/price1000-audit-1227/**"
+  ],
+  "denyExemptions": [],
+  "startedAt": "2026-12-27T13:22:34.007Z",
+  "heartbeat": "2026-12-27T13:22:34.009Z",
+  "ttlMinutes": 480,
+  "status": "in-progress"
+}
