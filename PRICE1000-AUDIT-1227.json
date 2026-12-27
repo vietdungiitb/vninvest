@@ -11,7 +11,8 @@
   ],
   "denyExemptions": [],
   "startedAt": "2026-12-27T13:22:34.007Z",
-  "heartbeat": "2026-12-27T13:56:37.260Z",
+  "heartbeat": "2026-12-27T13:56:52.216Z",
   "ttlMinutes": 480,
-  "status": "in-progress"
+  "status": "done",
+  "closedAt": "2026-12-27T13:56:52.214Z"
 }
