@@ -1,0 +1,1365 @@
+134 objects imported automatically (use -v 2 for details).
+
+REPAIR_MODE=ticks dates=['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-28']
+DATE 2026-12-21 candidate_symbols=141
+ SYM AAA ref=6000.0 cand=1203 by_src={'rest': 1203} rest_rekey=1203 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED AAA 2026-12-21
+ SYM ABW ref=14600.0 cand=464 by_src={'rest': 464} rest_rekey=464 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED ABW 2026-12-21
+ SYM ACB ref=19250.0 cand=1212 by_src={'rest': 1212} rest_rekey=1212 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED ACB 2026-12-21
+ SYM ANV ref=17300.0 cand=1243 by_src={'rest': 1243} rest_rekey=1243 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED ANV 2026-12-21
+ SYM AVG ref=10100.0 cand=324 by_src={'rest': 324} rest_rekey=324 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED AVG 2026-12-21
+ SYM BAF ref=30600.0 cand=226 by_src={'rest': 226} rest_rekey=226 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BAF 2026-12-21
+ SYM BCM ref=29800.0 cand=1002 by_src={'rest': 1002} rest_rekey=1002 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BCM 2026-12-21
+ SYM BFC ref=70000.0 cand=408 by_src={'rest': 408} rest_rekey=408 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BFC 2026-12-21
+ SYM BID ref=24100.0 cand=1332 by_src={'rest': 1332} rest_rekey=1332 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BID 2026-12-21
+ SYM BMP ref=128200.0 cand=219 by_src={'rest': 219} rest_rekey=219 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BMP 2026-12-21
+ SYM BSI ref=26400.0 cand=1063 by_src={'rest': 1063} rest_rekey=1063 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BSI 2026-12-21
+ SYM BSR ref=21300.0 cand=1547 by_src={'rest': 1547} rest_rekey=1547 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BSR 2026-12-21
+ SYM BVH ref=51600.0 cand=1103 by_src={'rest': 1103} rest_rekey=1103 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BVH 2026-12-21
+ SYM BVS ref=22500.0 cand=502 by_src={'rest': 502} rest_rekey=502 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BVS 2026-12-21
+ SYM BWE ref=41000.0 cand=134 by_src={'rest': 134} rest_rekey=134 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BWE 2026-12-21
+ SYM CAP ref=33200.0 cand=42 by_src={'rest': 42} rest_rekey=42 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CAP 2026-12-21
+ SYM CAR ref=62400.0 cand=46 by_src={'rest': 46} rest_rekey=46 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CAR 2026-12-21
+ SYM CEO ref=10000.0 cand=1799 by_src={'rest': 1799} rest_rekey=1799 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CEO 2026-12-21
+ SYM CII ref=10950.0 cand=1779 by_src={'rest': 1779} rest_rekey=1779 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CII 2026-12-21
+ SYM CMG ref=19182.01 cand=1256 by_src={'rest': 1256} rest_rekey=1256 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CMG 2026-12-21
+ SYM CTD ref=65000.0 cand=777 by_src={'rest': 777} rest_rekey=777 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTD 2026-12-21
+ SYM CTG ref=28800.0 cand=1031 by_src={'rest': 1031} rest_rekey=1031 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTG 2026-12-21
+ SYM CTR ref=57800.0 cand=876 by_src={'rest': 876} rest_rekey=876 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTR 2026-12-21
+ SYM CTS ref=20800.0 cand=1324 by_src={'rest': 1324} rest_rekey=1324 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTS 2026-12-21
+ SYM DBC ref=14700.0 cand=1244 by_src={'rest': 1244} rest_rekey=1244 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DBC 2026-12-21
+ SYM DCM ref=27750.0 cand=1405 by_src={'rest': 1405} rest_rekey=1405 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DCM 2026-12-21
+ SYM DGC ref=33150.0 cand=1201 by_src={'rest': 1201} rest_rekey=1201 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DGC 2026-12-21
+ SYM DGW ref=36350.0 cand=880 by_src={'rest': 880} rest_rekey=880 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DGW 2026-12-21
+ SYM DIG ref=8410.0 cand=1072 by_src={'rest': 1072} rest_rekey=1072 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DIG 2026-12-21
+ SYM DPM ref=17000.0 cand=1367 by_src={'rest': 1367} rest_rekey=1367 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DPM 2026-12-21
+ SYM DPR ref=17200.0 cand=583 by_src={'rest': 583} rest_rekey=583 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DPR 2026-12-21
+ SYM DSE ref=18500.0 cand=96 by_src={'rest': 96} rest_rekey=96 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DSE 2026-12-21
+ SYM DTD ref=8800.0 cand=89 by_src={'rest': 89} rest_rekey=89 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DTD 2026-12-21
+ SYM DXG ref=9210.0 cand=1183 by_src={'rest': 1183} rest_rekey=1183 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DXG 2026-12-21
+ SYM DXP ref=11500.0 cand=235 by_src={'rest': 235} rest_rekey=235 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DXP 2026-12-21
+ SYM EIB ref=14800.0 cand=1234 by_src={'rest': 1234} rest_rekey=1234 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED EIB 2026-12-21
+ SYM EVF ref=10350.0 cand=669 by_src={'rest': 669} rest_rekey=669 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED EVF 2026-12-21
+ SYM FPT ref=47050.0 cand=1832 by_src={'rest': 1832} rest_rekey=1832 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED FPT 2026-12-21
+ SYM FRT ref=146800.0 cand=1341 by_src={'rest': 1341} rest_rekey=1341 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED FRT 2026-12-21
+ SYM FTS ref=15650.0 cand=1358 by_src={'rest': 1358} rest_rekey=1358 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED FTS 2026-12-21
+ SYM GAS ref=69600.0 cand=1086 by_src={'rest': 1086} rest_rekey=1086 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GAS 2026-12-21
+ SYM GEE ref=62000.0 cand=1148 by_src={'rest': 1148} rest_rekey=1148 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GEE 2026-12-21
+ SYM GEX ref=18000.0 cand=1172 by_src={'rest': 1172} rest_rekey=1172 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GEX 2026-12-21
+ SYM GMD ref=47500.0 cand=1271 by_src={'rest': 1271} rest_rekey=1271 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GMD 2026-12-21
+ SYM GVR ref=27350.0 cand=1357 by_src={'rest': 1357} rest_rekey=1357 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GVR 2026-12-21
+ SYM HAG ref=13750.0 cand=1358 by_src={'rest': 1358} rest_rekey=1358 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HAG 2026-12-21
+ SYM HAM ref=31500.0 cand=79 by_src={'rest': 79} rest_rekey=79 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HAM 2026-12-21
+ SYM HAS ref=7820.0 cand=55 by_src={'rest': 55} rest_rekey=55 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HAS 2026-12-21
+ SYM HBH ref=5600.0 cand=34 by_src={'rest': 34} rest_rekey=34 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HBH 2026-12-21
+ SYM HCM ref=22250.0 cand=979 by_src={'rest': 979} rest_rekey=979 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HCM 2026-12-21
+ SYM HDB ref=20250.0 cand=1771 by_src={'rest': 1771} rest_rekey=1771 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HDB 2026-12-21
+ SYM HDC ref=9600.0 cand=1359 by_src={'rest': 1359} rest_rekey=1359 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HDC 2026-12-21
+ SYM HDG ref=15800.0 cand=1318 by_src={'rest': 1318} rest_rekey=1318 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HDG 2026-12-21
+ SYM HHV ref=8680.0 cand=1428 by_src={'rest': 1428} rest_rekey=1428 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HHV 2026-12-21
+ SYM HPG ref=19350.0 cand=1518 by_src={'rest': 1518} rest_rekey=1518 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HPG 2026-12-21
+ SYM HSG ref=10100.0 cand=1345 by_src={'rest': 1345} rest_rekey=1345 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HSG 2026-12-21
+ SYM HUT ref=12200.0 cand=261 by_src={'rest': 261} rest_rekey=261 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HUT 2026-12-21
+ SYM IDC ref=33900.0 cand=1007 by_src={'rest': 1007} rest_rekey=1007 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED IDC 2026-12-21
+ SYM IDV ref=19900.0 cand=13 by_src={'rest': 13} rest_rekey=13 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED IDV 2026-12-21
+ SYM IMP ref=27000.0 cand=174 by_src={'rest': 174} rest_rekey=174 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED IMP 2026-12-21
+ SYM KBC ref=25700.0 cand=1059 by_src={'rest': 1059} rest_rekey=1059 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED KBC 2026-12-21
+ SYM KDC ref=50000.0 cand=83 by_src={'rest': 83} rest_rekey=83 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED KDC 2026-12-21
+ SYM KDH ref=12450.0 cand=1114 by_src={'rest': 1114} rest_rekey=1114 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED KDH 2026-12-21
+ SYM LAS ref=10000.0 cand=341 by_src={'rest': 341} rest_rekey=341 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED LAS 2026-12-21
+ SYM LHC ref=46000.0 cand=14 by_src={'rest': 14} rest_rekey=14 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED LHC 2026-12-21
+ SYM LPB ref=33000.0 cand=617 by_src={'rest': 617} rest_rekey=717 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED LPB 2026-12-21
+ SYM MBB ref=17350.0 cand=2058 by_src={'rest': 2058} rest_rekey=2058 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MBB 2026-12-21
+ SYM MBS ref=14200.0 cand=1278 by_src={'rest': 1278} rest_rekey=1278 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MBS 2026-12-21
+ SYM MIG ref=13050.0 cand=451 by_src={'rest': 451} rest_rekey=451 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MIG 2026-12-21
+ SYM MSB ref=15950.0 cand=746 by_src={'rest': 746} rest_rekey=846 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MSB 2026-12-21
+ SYM MSH ref=28650.0 cand=499 by_src={'rest': 499} rest_rekey=499 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MSH 2026-12-21
+ SYM MSN ref=63000.0 cand=1778 by_src={'rest': 1778} rest_rekey=1778 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MSN 2026-12-21
+ SYM MWG ref=67300.0 cand=1871 by_src={'rest': 1871} rest_rekey=1871 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MWG 2026-12-21
+ SYM NAB ref=11850.0 cand=689 by_src={'rest': 689} rest_rekey=689 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NAB 2026-12-21
+ SYM NDN ref=7100.0 cand=74 by_src={'rest': 74} rest_rekey=74 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NDN 2026-12-21
+ SYM NKG ref=10200.0 cand=1245 by_src={'rest': 1245} rest_rekey=1245 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NKG 2026-12-21
+ SYM NLG ref=18000.0 cand=1028 by_src={'rest': 1028} rest_rekey=1028 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NLG 2026-12-21
+ SYM NTL ref=10800.0 cand=545 by_src={'rest': 545} rest_rekey=545 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NTL 2026-12-21
+ SYM NTP ref=54600.0 cand=374 by_src={'rest': 374} rest_rekey=374 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NTP 2026-12-21
+ SYM NVL ref=9700.0 cand=1621 by_src={'rest': 1621} rest_rekey=1621 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NVL 2026-12-21
+ SYM OCB ref=10000.0 cand=719 by_src={'rest': 719} rest_rekey=719 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED OCB 2026-12-21
+ SYM PAN ref=16350.0 cand=990 by_src={'rest': 990} rest_rekey=990 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PAN 2026-12-21
+ SYM PDR ref=10000.0 cand=1138 by_src={'rest': 1138} rest_rekey=1138 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PDR 2026-12-21
+ SYM PHR ref=27350.0 cand=399 by_src={'rest': 399} rest_rekey=399 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PHR 2026-12-21
+ SYM PLC ref=18200.0 cand=227 by_src={'rest': 227} rest_rekey=227 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PLC 2026-12-21
+ SYM PLX ref=28200.0 cand=1103 by_src={'rest': 1103} rest_rekey=1103 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PLX 2026-12-21
+ SYM PND ref=8000.0 cand=17 by_src={'rest': 17} rest_rekey=17 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PND 2026-12-21
+ SYM PNJ ref=13300.0 cand=1835 by_src={'rest': 1835} rest_rekey=1835 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PNJ 2026-12-21
+ SYM POW ref=12550.0 cand=1425 by_src={'rest': 1425} rest_rekey=1425 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED POW 2026-12-21
+ SYM PSD ref=12300.0 cand=90 by_src={'rest': 90} rest_rekey=90 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PSD 2026-12-21
+ SYM PVB ref=15100.0 cand=200 by_src={'rest': 200} rest_rekey=200 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVB 2026-12-21
+ SYM PVC ref=9300.0 cand=306 by_src={'rest': 306} rest_rekey=306 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVC 2026-12-21
+ SYM PVD ref=15750.0 cand=1076 by_src={'rest': 1076} rest_rekey=1076 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVD 2026-12-21
+ SYM PVS ref=26200.0 cand=1360 by_src={'rest': 1360} rest_rekey=1360 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVS 2026-12-21
+ SYM PVT ref=19300.0 cand=1627 by_src={'rest': 1627} rest_rekey=1627 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVT 2026-12-21
+ SYM QNS ref=49400.0 cand=496 by_src={'rest': 496} rest_rekey=496 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED QNS 2026-12-21
+ SYM REE ref=43850.0 cand=914 by_src={'rest': 914} rest_rekey=914 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED REE 2026-12-21
+ SYM SAB ref=43400.0 cand=787 by_src={'rest': 787} rest_rekey=787 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SAB 2026-12-21
+ SYM SBT ref=21450.0 cand=683 by_src={'rest': 683} rest_rekey=683 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SBT 2026-12-21
+ SYM SCS ref=38400.0 cand=273 by_src={'rest': 273} rest_rekey=273 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SCS 2026-12-21
+ SYM SHB ref=10300.0 cand=1681 by_src={'rest': 1681} rest_rekey=1681 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SHB 2026-12-21
+ SYM SHS ref=11500.0 cand=1597 by_src={'rest': 1597} rest_rekey=1597 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SHS 2026-12-21
+ SYM SIP ref=42050.0 cand=107 by_src={'rest': 107} rest_rekey=107 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SIP 2026-12-21
+ SYM SJS ref=31800.0 cand=185 by_src={'rest': 185} rest_rekey=185 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SJS 2026-12-21
+ SYM SLS ref=115100.0 cand=18 by_src={'rest': 18} rest_rekey=18 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SLS 2026-12-21
+ SYM SSB ref=14600.0 cand=948 by_src={'rest': 948} rest_rekey=948 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SSB 2026-12-21
+ SYM SSI ref=17900.0 cand=1142 by_src={'rest': 1142} rest_rekey=1142 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SSI 2026-12-21
+ SYM STB ref=67500.0 cand=1150 by_src={'rest': 1150} rest_rekey=1150 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED STB 2026-12-21
+ SYM SZC ref=17800.0 cand=1039 by_src={'rest': 1039} rest_rekey=1039 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SZC 2026-12-21
+ SYM TCB ref=19450.0 cand=1327 by_src={'rest': 1327} rest_rekey=1327 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TCB 2026-12-21
+ SYM TCH ref=11200.0 cand=1035 by_src={'rest': 1035} rest_rekey=1035 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TCH 2026-12-21
+ SYM TDS ref=7900.0 cand=22 by_src={'rest': 22} rest_rekey=22 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TDS 2026-12-21
+ SYM THP ref=8000.0 cand=147 by_src={'rest': 147} rest_rekey=147 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED THP 2026-12-21
+ SYM TMB ref=21505.0 cand=679 by_src={'rest': 679} rest_rekey=679 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TMB 2026-12-21
+ SYM TNG ref=16400.0 cand=603 by_src={'rest': 603} rest_rekey=603 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TNG 2026-12-21
+ SYM TPB ref=12000.0 cand=998 by_src={'rest': 998} rest_rekey=1198 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TPB 2026-12-21
+ SYM TVD ref=9100.0 cand=75 by_src={'rest': 75} rest_rekey=75 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TVD 2026-12-21
+ SYM TVN ref=8700.0 cand=454 by_src={'rest': 454} rest_rekey=454 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TVN 2026-12-21
+ SYM VBB ref=11650.0 cand=324 by_src={'rest': 324} rest_rekey=324 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VBB 2026-12-21
+ SYM VCB ref=45300.0 cand=900 by_src={'rest': 900} rest_rekey=900 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCB 2026-12-21
+ SYM VCG ref=12900.0 cand=1086 by_src={'rest': 1086} rest_rekey=1086 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCG 2026-12-21
+ SYM VCI ref=16500.0 cand=1210 by_src={'rest': 1210} rest_rekey=1210 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCI 2026-12-21
+ SYM VCS ref=27800.0 cand=24 by_src={'rest': 24} rest_rekey=24 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCS 2026-12-21
+ SYM VFS ref=7900.0 cand=132 by_src={'rest': 132} rest_rekey=132 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VFS 2026-12-21
+ SYM VGC ref=37500.0 cand=384 by_src={'rest': 384} rest_rekey=384 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VGC 2026-12-21
+ SYM VHC ref=45450.0 cand=301 by_src={'rest': 301} rest_rekey=301 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VHC 2026-12-21
+ SYM VHM ref=53400.0 cand=1333 by_src={'rest': 1333} rest_rekey=1333 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VHM 2026-12-21
+ SYM VIB ref=13100.0 cand=1561 by_src={'rest': 1561} rest_rekey=1561 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIB 2026-12-21
+ SYM VIC ref=243500.0 cand=1356 by_src={'rest': 1356} rest_rekey=1356 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIC 2026-12-21
+ SYM VIX ref=11500.0 cand=1659 by_src={'rest': 1659} rest_rekey=1659 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIX 2026-12-21
+ SYM VJC ref=137500.0 cand=1425 by_src={'rest': 1425} rest_rekey=1425 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VJC 2026-12-21
+ SYM VND ref=12800.0 cand=1674 by_src={'rest': 1674} rest_rekey=1674 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VND 2026-12-21
+ SYM VNM ref=53700.0 cand=578 by_src={'rest': 578} rest_rekey=578 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VNM 2026-12-21
+ SYM VNZ ref=588000.0 cand=187 by_src={'rest': 187} rest_rekey=187 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VNZ 2026-12-21
+ SYM VPB ref=18900.0 cand=1197 by_src={'rest': 1197} rest_rekey=1197 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPB 2026-12-21
+ SYM VPI ref=61300.0 cand=1027 by_src={'rest': 1027} rest_rekey=1027 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPI 2026-12-21
+ SYM VPL ref=88800.0 cand=1243 by_src={'rest': 1243} rest_rekey=1243 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPL 2026-12-21
+ SYM VRE ref=21950.0 cand=1030 by_src={'rest': 1030} rest_rekey=1030 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VRE 2026-12-21
+ SYM VSC ref=11400.0 cand=1692 by_src={'rest': 1692} rest_rekey=1692 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VSC 2026-12-21
+ SYM VTP ref=41000.0 cand=983 by_src={'rest': 983} rest_rekey=983 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VTP 2026-12-21
+ SYM WSB ref=50000.0 cand=18 by_src={'rest': 18} rest_rekey=18 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED WSB 2026-12-21
+DATE 2026-12-22 candidate_symbols=143
+ SYM AAA ref=6080.0 cand=829 by_src={'rest': 829} rest_rekey=829 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED AAA 2026-12-22
+ SYM ABW ref=14500.0 cand=270 by_src={'rest': 270} rest_rekey=270 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED ABW 2026-12-22
+ SYM ACB ref=19300.0 cand=3562 by_src={'rest': 3562} rest_rekey=3562 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED ACB 2026-12-22
+ SYM ANV ref=17800.0 cand=1734 by_src={'rest': 1734} rest_rekey=1734 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED ANV 2026-12-22
+ SYM AVG ref=10000.0 cand=143 by_src={'rest': 143} rest_rekey=143 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED AVG 2026-12-22
+ SYM BAF ref=30600.0 cand=231 by_src={'rest': 231} rest_rekey=231 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BAF 2026-12-22
+ SYM BCM ref=30050.0 cand=851 by_src={'rest': 851} rest_rekey=851 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BCM 2026-12-22
+ SYM BFC ref=69800.0 cand=367 by_src={'rest': 367} rest_rekey=367 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BFC 2026-12-22
+ SYM BID ref=23650.0 cand=3200 by_src={'rest': 3200} rest_rekey=3200 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BID 2026-12-22
+ SYM BMP ref=125100.0 cand=585 by_src={'rest': 585} rest_rekey=585 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BMP 2026-12-22
+ SYM BSI ref=28200.0 cand=2130 by_src={'rest': 2130} rest_rekey=2130 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BSI 2026-12-22
+ SYM BSR ref=20450.0 cand=4193 by_src={'rest': 4193} rest_rekey=4193 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BSR 2026-12-22
+ SYM BVH ref=52000.0 cand=1185 by_src={'rest': 1185} rest_rekey=1185 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BVH 2026-12-22
+ SYM BVS ref=22700.0 cand=612 by_src={'rest': 612} rest_rekey=612 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BVS 2026-12-22
+ SYM BWE ref=41000.0 cand=46 by_src={'rest': 46} rest_rekey=95 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BWE 2026-12-22
+ SYM CAP ref=33100.0 cand=28 by_src={'rest': 28} rest_rekey=28 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CAP 2026-12-22
+ SYM CAR ref=56200.0 cand=129 by_src={'rest': 129} rest_rekey=129 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CAR 2026-12-22
+ SYM CEO ref=10100.0 cand=2631 by_src={'rest': 2631} rest_rekey=2631 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CEO 2026-12-22
+ SYM CII ref=10950.0 cand=3283 by_src={'rest': 3283} rest_rekey=3383 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CII 2026-12-22
+ SYM CMG ref=20500.21 cand=1556 by_src={'rest': 1556} rest_rekey=1556 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CMG 2026-12-22
+ SYM CTD ref=64400.0 cand=656 by_src={'rest': 656} rest_rekey=656 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTD 2026-12-22
+ SYM CTG ref=28650.0 cand=3042 by_src={'rest': 3042} rest_rekey=3042 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTG 2026-12-22
+ SYM CTR ref=57000.0 cand=715 by_src={'rest': 715} rest_rekey=715 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTR 2026-12-22
+ SYM CTS ref=21950.0 cand=2601 by_src={'rest': 2601} rest_rekey=2601 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTS 2026-12-22
+ SYM DBC ref=14500.0 cand=1695 by_src={'rest': 1695} rest_rekey=1695 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DBC 2026-12-22
+ SYM DCM ref=26800.0 cand=2071 by_src={'rest': 2071} rest_rekey=2071 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DCM 2026-12-22
+ SYM DGC ref=32850.0 cand=996 by_src={'rest': 996} rest_rekey=996 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DGC 2026-12-22
+ SYM DGW ref=36350.0 cand=1476 by_src={'rest': 1476} rest_rekey=1476 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DGW 2026-12-22
+ SYM DIG ref=8440.0 cand=2530 by_src={'rest': 2530} rest_rekey=2530 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DIG 2026-12-22
+ SYM DPM ref=16900.0 cand=1663 by_src={'rest': 1663} rest_rekey=1663 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DPM 2026-12-22
+ SYM DPR ref=17600.0 cand=644 by_src={'rest': 644} rest_rekey=644 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DPR 2026-12-22
+ SYM DSE ref=18600.0 cand=137 by_src={'rest': 137} rest_rekey=137 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DSE 2026-12-22
+ SYM DTD ref=8700.0 cand=37 by_src={'rest': 37} rest_rekey=37 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DTD 2026-12-22
+ SYM DXG ref=9480.0 cand=3540 by_src={'rest': 3540} rest_rekey=3540 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DXG 2026-12-22
+ SYM DXP ref=11500.0 cand=220 by_src={'rest': 220} rest_rekey=220 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DXP 2026-12-22
+ SYM EIB ref=14850.0 cand=1478 by_src={'rest': 1478} rest_rekey=1478 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED EIB 2026-12-22
+ SYM EVF ref=10450.0 cand=650 by_src={'rest': 650} rest_rekey=650 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED EVF 2026-12-22
+ SYM FPT ref=47800.0 cand=519 by_src={'rest': 519} rest_rekey=2598 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED FPT 2026-12-22
+ SYM FRT ref=148000.0 cand=1224 by_src={'rest': 1224} rest_rekey=1224 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED FRT 2026-12-22
+ SYM FTS ref=16700.0 cand=1950 by_src={'rest': 1950} rest_rekey=1950 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED FTS 2026-12-22
+ SYM GAS ref=70700.0 cand=1860 by_src={'rest': 1860} rest_rekey=1860 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GAS 2026-12-22
+ SYM GEE ref=62000.0 cand=1637 by_src={'rest': 1637} rest_rekey=1637 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GEE 2026-12-22
+ SYM GEX ref=18000.0 cand=3324 by_src={'rest': 3324} rest_rekey=3324 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GEX 2026-12-22
+ SYM GMD ref=47000.0 cand=2293 by_src={'rest': 2293} rest_rekey=2293 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GMD 2026-12-22
+ SYM GVR ref=27000.0 cand=1181 by_src={'rest': 1181} rest_rekey=1181 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GVR 2026-12-22
+ SYM HAG ref=13800.0 cand=1142 by_src={'rest': 1142} rest_rekey=1142 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HAG 2026-12-22
+ SYM HAM ref=29000.0 cand=12 by_src={'rest': 12} rest_rekey=12 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HAM 2026-12-22
+ SYM HAS ref=7510.0 cand=20 by_src={'rest': 20} rest_rekey=20 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HAS 2026-12-22
+ SYM HCM ref=22050.0 cand=1380 by_src={'rest': 1380} rest_rekey=1380 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HCM 2026-12-22
+ SYM HDB ref=20200.0 cand=1000 by_src={'rest': 1000} rest_rekey=1277 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HDB 2026-12-22
+ SYM HDC ref=9900.0 cand=1536 by_src={'rest': 1536} rest_rekey=1536 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HDC 2026-12-22
+ SYM HDG ref=15550.0 cand=1269 by_src={'rest': 1269} rest_rekey=1269 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HDG 2026-12-22
+ SYM HFB ref=9000.0 cand=13 by_src={'rest': 13} rest_rekey=13 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HFB 2026-12-22
+ SYM HHV ref=8560.0 cand=1641 by_src={'rest': 1641} rest_rekey=1641 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HHV 2026-12-22
+ SYM HPG ref=19250.0 cand=4787 by_src={'rest': 3842, 'dnse_ws': 945} rest_rekey=3941 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HPG 2026-12-22
+ SYM HSG ref=9980.0 cand=1467 by_src={'rest': 1467} rest_rekey=1467 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HSG 2026-12-22
+ SYM HUT ref=12500.0 cand=573 by_src={'rest': 573} rest_rekey=573 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HUT 2026-12-22
+ SYM IDC ref=34000.0 cand=907 by_src={'rest': 907} rest_rekey=907 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED IDC 2026-12-22
+ SYM IDV ref=19400.0 cand=67 by_src={'rest': 67} rest_rekey=67 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED IDV 2026-12-22
+ SYM IMP ref=26800.0 cand=115 by_src={'rest': 115} rest_rekey=115 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED IMP 2026-12-22
+ SYM KBC ref=25700.0 cand=748 by_src={'rest': 748} rest_rekey=748 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED KBC 2026-12-22
+ SYM KDC ref=50000.0 cand=40 by_src={'rest': 40} rest_rekey=40 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED KDC 2026-12-22
+ SYM KDH ref=12450.0 cand=2083 by_src={'rest': 2083} rest_rekey=2083 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED KDH 2026-12-22
+ SYM LAS ref=10000.0 cand=403 by_src={'rest': 403} rest_rekey=403 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED LAS 2026-12-22
+ SYM LHC ref=46500.0 cand=11 by_src={'rest': 11} rest_rekey=11 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED LHC 2026-12-22
+ SYM LPB ref=32450.0 cand=1377 by_src={'rest': 1377} rest_rekey=1538 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED LPB 2026-12-22
+ SYM MBB ref=17500.0 cand=4588 by_src={'rest': 4588} rest_rekey=4588 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MBB 2026-12-22
+ SYM MBS ref=14500.0 cand=1443 by_src={'rest': 1443} rest_rekey=1443 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MBS 2026-12-22
+ SYM MIG ref=12900.0 cand=566 by_src={'rest': 566} rest_rekey=566 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MIG 2026-12-22
+ SYM MSB ref=16000.0 cand=346 by_src={'rest': 346} rest_rekey=561 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MSB 2026-12-22
+ SYM MSH ref=28500.0 cand=613 by_src={'rest': 613} rest_rekey=713 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MSH 2026-12-22
+ SYM MSN ref=63100.0 cand=2342 by_src={'rest': 2342} rest_rekey=2342 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MSN 2026-12-22
+ SYM MWG ref=68000.0 cand=2679 by_src={'rest': 2679} rest_rekey=3390 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MWG 2026-12-22
+ SYM NAB ref=11950.0 cand=685 by_src={'rest': 685} rest_rekey=685 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NAB 2026-12-22
+ SYM NDN ref=7100.0 cand=153 by_src={'rest': 153} rest_rekey=153 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NDN 2026-12-22
+ SYM NKG ref=10200.0 cand=1598 by_src={'rest': 1598} rest_rekey=1598 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NKG 2026-12-22
+ SYM NLG ref=18200.0 cand=2056 by_src={'rest': 2056} rest_rekey=2056 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NLG 2026-12-22
+ SYM NTL ref=10950.0 cand=478 by_src={'rest': 478} rest_rekey=478 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NTL 2026-12-22
+ SYM NTP ref=54700.0 cand=390 by_src={'rest': 390} rest_rekey=390 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NTP 2026-12-22
+ SYM NTW ref=17200.0 cand=5 by_src={'rest': 5} rest_rekey=5 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NTW 2026-12-22
+ SYM NVL ref=9800.0 cand=2450 by_src={'rest': 2450} rest_rekey=2450 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NVL 2026-12-22
+ SYM OCB ref=10100.0 cand=701 by_src={'rest': 701} rest_rekey=701 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED OCB 2026-12-22
+ SYM PAN ref=16700.0 cand=1025 by_src={'rest': 1025} rest_rekey=1025 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PAN 2026-12-22
+ SYM PDR ref=9980.0 cand=2417 by_src={'rest': 2417} rest_rekey=2417 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PDR 2026-12-22
+ SYM PHR ref=27050.0 cand=505 by_src={'rest': 505} rest_rekey=505 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PHR 2026-12-22
+ SYM PLC ref=18200.0 cand=297 by_src={'rest': 297} rest_rekey=297 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PLC 2026-12-22
+ SYM PLX ref=27800.0 cand=2353 by_src={'rest': 2353} rest_rekey=2353 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PLX 2026-12-22
+ SYM PND ref=8000.0 cand=5 by_src={'rest': 5} rest_rekey=5 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PND 2026-12-22
+ SYM PNJ ref=13700.0 cand=3442 by_src={'rest': 3442} rest_rekey=3442 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PNJ 2026-12-22
+ SYM POB ref=60000.0 cand=5 by_src={'rest': 5} rest_rekey=5 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED POB 2026-12-22
+ SYM POW ref=12700.0 cand=1946 by_src={'rest': 1946} rest_rekey=1946 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED POW 2026-12-22
+ SYM PSD ref=12100.0 cand=122 by_src={'rest': 122} rest_rekey=122 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PSD 2026-12-22
+ SYM PVB ref=14900.0 cand=127 by_src={'rest': 127} rest_rekey=127 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVB 2026-12-22
+ SYM PVC ref=9100.0 cand=441 by_src={'rest': 441} rest_rekey=441 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVC 2026-12-22
+ SYM PVD ref=15600.0 cand=1775 by_src={'rest': 1775} rest_rekey=1775 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVD 2026-12-22
+ SYM PVS ref=26100.0 cand=2097 by_src={'rest': 2097} rest_rekey=2097 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVS 2026-12-22
+ SYM PVT ref=18600.0 cand=1823 by_src={'rest': 1823} rest_rekey=1823 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVT 2026-12-22
+ SYM QNS ref=49500.0 cand=675 by_src={'rest': 675} rest_rekey=675 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED QNS 2026-12-22
+ SYM REE ref=43950.0 cand=461 by_src={'rest': 461} rest_rekey=461 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED REE 2026-12-22
+ SYM SAB ref=43850.0 cand=973 by_src={'rest': 973} rest_rekey=973 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SAB 2026-12-22
+ SYM SBT ref=21400.0 cand=782 by_src={'rest': 782} rest_rekey=782 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SBT 2026-12-22
+ SYM SCS ref=38350.0 cand=255 by_src={'rest': 255} rest_rekey=255 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SCS 2026-12-22
+ SYM SHB ref=10350.0 cand=2943 by_src={'rest': 2943} rest_rekey=2943 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SHB 2026-12-22
+ SYM SHS ref=11800.0 cand=2211 by_src={'rest': 2211} rest_rekey=2211 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SHS 2026-12-22
+ SYM SIP ref=42000.0 cand=246 by_src={'rest': 246} rest_rekey=246 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SIP 2026-12-22
+ SYM SJM ref=7200.0 cand=9 by_src={'rest': 9} rest_rekey=9 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SJM 2026-12-22
+ SYM SLS ref=116000.0 cand=19 by_src={'rest': 19} rest_rekey=19 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SLS 2026-12-22
+ SYM SSB ref=14800.0 cand=983 by_src={'rest': 983} rest_rekey=983 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SSB 2026-12-22
+ SYM SSI ref=18200.0 cand=4511 by_src={'rest': 4511} rest_rekey=4511 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SSI 2026-12-22
+ SYM STB ref=67300.0 cand=897 by_src={'rest': 897} rest_rekey=897 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED STB 2026-12-22
+ SYM SZC ref=18100.0 cand=781 by_src={'rest': 781} rest_rekey=781 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SZC 2026-12-22
+ SYM TCB ref=19400.0 cand=2691 by_src={'rest': 2691} rest_rekey=2691 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TCB 2026-12-22
+ SYM TCH ref=11250.0 cand=2086 by_src={'rest': 2086} rest_rekey=2086 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TCH 2026-12-22
+ SYM TDS ref=8000.0 cand=6 by_src={'rest': 6} rest_rekey=6 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TDS 2026-12-22
+ SYM THP ref=7700.0 cand=18 by_src={'rest': 18} rest_rekey=18 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED THP 2026-12-22
+ SYM TMB ref=23600.0 cand=280 by_src={'rest': 280} rest_rekey=280 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TMB 2026-12-22
+ SYM TNG ref=16000.0 cand=866 by_src={'rest': 866} rest_rekey=866 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TNG 2026-12-22
+ SYM TPB ref=12000.0 cand=2082 by_src={'rest': 2082} rest_rekey=2082 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TPB 2026-12-22
+ SYM TVD ref=9400.0 cand=253 by_src={'rest': 253} rest_rekey=253 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TVD 2026-12-22
+ SYM TVN ref=8700.0 cand=448 by_src={'rest': 448} rest_rekey=448 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TVN 2026-12-22
+ SYM VBB ref=11350.0 cand=205 by_src={'rest': 205} rest_rekey=205 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VBB 2026-12-22
+ SYM VCB ref=45400.0 cand=3627 by_src={'rest': 2525, 'dnse_ws': 1102} rest_rekey=2525 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCB 2026-12-22
+ SYM VCG ref=12600.0 cand=1921 by_src={'rest': 1921} rest_rekey=2021 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCG 2026-12-22
+ SYM VCI ref=16500.0 cand=2782 by_src={'rest': 2782} rest_rekey=2782 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCI 2026-12-22
+ SYM VCS ref=27700.0 cand=72 by_src={'rest': 72} rest_rekey=72 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCS 2026-12-22
+ SYM VFS ref=7700.0 cand=511 by_src={'rest': 511} rest_rekey=511 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VFS 2026-12-22
+ SYM VGC ref=38200.0 cand=467 by_src={'rest': 467} rest_rekey=467 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VGC 2026-12-22
+ SYM VHC ref=45300.0 cand=286 by_src={'rest': 286} rest_rekey=286 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VHC 2026-12-22
+ SYM VHM ref=53400.0 cand=3042 by_src={'rest': 3042} rest_rekey=3042 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VHM 2026-12-22
+ SYM VIB ref=13050.0 cand=1729 by_src={'rest': 1729} rest_rekey=1729 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIB 2026-12-22
+ SYM VIC ref=243500.0 cand=2424 by_src={'rest': 2424} rest_rekey=2424 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIC 2026-12-22
+ SYM VIX ref=11700.0 cand=2964 by_src={'rest': 2964} rest_rekey=2964 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIX 2026-12-22
+ SYM VJC ref=135400.0 cand=899 by_src={'rest': 899} rest_rekey=899 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VJC 2026-12-22
+ SYM VND ref=13000.0 cand=2786 by_src={'rest': 2786} rest_rekey=2786 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VND 2026-12-22
+ SYM VNM ref=53900.0 cand=2121 by_src={'rest': 1870, 'dnse_ws': 251} rest_rekey=1870 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VNM 2026-12-22
+ SYM VNZ ref=585000.0 cand=66 by_src={'rest': 66} rest_rekey=66 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VNZ 2026-12-22
+ SYM VPB ref=19050.0 cand=2438 by_src={'rest': 2438} rest_rekey=2438 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPB 2026-12-22
+ SYM VPI ref=61300.0 cand=749 by_src={'rest': 749} rest_rekey=749 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPI 2026-12-22
+ SYM VPL ref=90500.0 cand=1045 by_src={'rest': 1045} rest_rekey=1045 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPL 2026-12-22
+ SYM VRE ref=22100.0 cand=2720 by_src={'rest': 2720} rest_rekey=2720 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VRE 2026-12-22
+ SYM VSC ref=11400.0 cand=2437 by_src={'rest': 2437} rest_rekey=2437 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VSC 2026-12-22
+ SYM VTP ref=40000.0 cand=1232 by_src={'rest': 1232} rest_rekey=1232 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VTP 2026-12-22
+ SYM WSB ref=49900.0 cand=13 by_src={'rest': 13} rest_rekey=13 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED WSB 2026-12-22
+DATE 2026-12-23 candidate_symbols=138
+ SYM ABW ref=14700.0 cand=272 by_src={'rest_dnse': 272} rest_rekey=272 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED ABW 2026-12-23
+ SYM ACB ref=18900.0 cand=4217 by_src={'rest_dnse': 4217} rest_rekey=4217 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED ACB 2026-12-23
+ SYM ANV ref=17250.0 cand=1653 by_src={'rest_dnse': 1653} rest_rekey=1753 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED ANV 2026-12-23
+ SYM AVG ref=9800.0 cand=67 by_src={'rest_dnse': 67} rest_rekey=69 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED AVG 2026-12-23
+ SYM BAF ref=30600.0 cand=317 by_src={'rest_dnse': 317} rest_rekey=317 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BAF 2026-12-23
+ SYM BCM ref=29250.0 cand=710 by_src={'rest_dnse': 710} rest_rekey=710 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BCM 2026-12-23
+ SYM BFC ref=67800.0 cand=387 by_src={'rest_dnse': 387} rest_rekey=387 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BFC 2026-12-23
+ SYM BID ref=23150.0 cand=6515 by_src={'rest_dnse': 6515} rest_rekey=6515 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BID 2026-12-23
+ SYM BMP ref=121000.0 cand=1125 by_src={'rest_dnse': 1125} rest_rekey=1125 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BMP 2026-12-23
+ SYM BSI ref=27850.0 cand=1565 by_src={'rest_dnse': 1565} rest_rekey=1565 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BSI 2026-12-23
+ SYM BSR ref=19750.0 cand=5646 by_src={'rest_dnse': 5646} rest_rekey=5646 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BSR 2026-12-23
+ SYM BVH ref=50500.0 cand=1307 by_src={'rest_dnse': 1307} rest_rekey=1307 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BVH 2026-12-23
+ SYM BVS ref=22700.0 cand=497 by_src={'rest_dnse': 497} rest_rekey=497 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BVS 2026-12-23
+ SYM BWE ref=41000.0 cand=101 by_src={'rest_dnse': 101} rest_rekey=106 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BWE 2026-12-23
+ SYM CAP ref=33100.0 cand=41 by_src={'rest_dnse': 41} rest_rekey=41 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CAP 2026-12-23
+ SYM CAR ref=50600.0 cand=50 by_src={'rest_dnse': 50} rest_rekey=50 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CAR 2026-12-23
+ SYM CEO ref=10100.0 cand=2565 by_src={'rest_dnse': 2565} rest_rekey=2565 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CEO 2026-12-23
+ SYM CMG ref=21850.0 cand=2852 by_src={'rest_dnse': 2852} rest_rekey=2852 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CMG 2026-12-23
+ SYM CPC ref=15900.0 cand=4 by_src={'rest_dnse': 4} rest_rekey=4 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CPC 2026-12-23
+ SYM CTD ref=64800.0 cand=826 by_src={'rest_dnse': 826} rest_rekey=826 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTD 2026-12-23
+ SYM CTG ref=28500.0 cand=4670 by_src={'rest_dnse': 4670} rest_rekey=4670 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTG 2026-12-23
+ SYM CTR ref=56900.0 cand=627 by_src={'rest_dnse': 627} rest_rekey=627 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTR 2026-12-23
+ SYM CTS ref=21300.0 cand=1645 by_src={'rest_dnse': 1645} rest_rekey=1645 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTS 2026-12-23
+ SYM DBC ref=14050.0 cand=1863 by_src={'rest_dnse': 1863} rest_rekey=1863 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DBC 2026-12-23
+ SYM DCM ref=26750.0 cand=1953 by_src={'rest_dnse': 1953} rest_rekey=1953 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DCM 2026-12-23
+ SYM DGC ref=31950.0 cand=1988 by_src={'rest_dnse': 1988} rest_rekey=1988 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DGC 2026-12-23
+ SYM DGW ref=36000.0 cand=1214 by_src={'rest_dnse': 1214} rest_rekey=1214 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DGW 2026-12-23
+ SYM DIG ref=8440.0 cand=3483 by_src={'rest_dnse': 3483} rest_rekey=3483 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DIG 2026-12-23
+ SYM DNW ref=30000.0 cand=23 by_src={'rest_dnse': 23} rest_rekey=23 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DNW 2026-12-23
+ SYM DPM ref=16550.0 cand=2068 by_src={'rest_dnse': 2068} rest_rekey=2068 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DPM 2026-12-23
+ SYM DPR ref=17050.0 cand=794 by_src={'rest_dnse': 794} rest_rekey=794 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DPR 2026-12-23
+ SYM DSE ref=18650.0 cand=135 by_src={'rest_dnse': 135} rest_rekey=135 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DSE 2026-12-23
+ SYM DTD ref=8700.0 cand=173 by_src={'rest_dnse': 173} rest_rekey=173 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DTD 2026-12-23
+ SYM DXG ref=9660.0 cand=5127 by_src={'rest_dnse': 5127} rest_rekey=5127 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DXG 2026-12-23
+ SYM DXP ref=11500.0 cand=399 by_src={'rest_dnse': 399} rest_rekey=399 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DXP 2026-12-23
+ SYM EIB ref=14500.0 cand=397 by_src={'rest_dnse': 397} rest_rekey=783 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED EIB 2026-12-23
+ SYM EVF ref=10450.0 cand=832 by_src={'rest_dnse': 832} rest_rekey=832 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED EVF 2026-12-23
+ SYM FPT ref=47350.0 cand=5062 by_src={'rest_dnse': 5062} rest_rekey=7096 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED FPT 2026-12-23
+ SYM FRT ref=146900.0 cand=1970 by_src={'rest_dnse': 1970} rest_rekey=1970 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED FRT 2026-12-23
+ SYM FTS ref=16550.0 cand=1715 by_src={'rest_dnse': 1715} rest_rekey=1715 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED FTS 2026-12-23
+ SYM GAS ref=71700.0 cand=2684 by_src={'rest_dnse': 2684} rest_rekey=2684 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GAS 2026-12-23
+ SYM GEE ref=62400.0 cand=1527 by_src={'rest_dnse': 1527} rest_rekey=1527 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GEE 2026-12-23
+ SYM GEX ref=17400.0 cand=4037 by_src={'rest_dnse': 4037} rest_rekey=4037 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GEX 2026-12-23
+ SYM GMD ref=46550.0 cand=2341 by_src={'rest_dnse': 2341} rest_rekey=2341 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GMD 2026-12-23
+ SYM GVR ref=26500.0 cand=2109 by_src={'rest_dnse': 2109} rest_rekey=2209 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GVR 2026-12-23
+ SYM HAG ref=13750.0 cand=985 by_src={'rest_dnse': 985} rest_rekey=985 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HAG 2026-12-23
+ SYM HCM ref=21697.78 cand=1317 by_src={'rest_dnse': 1317} rest_rekey=1317 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HCM 2026-12-23
+ SYM HDB ref=20150.0 cand=1000 by_src={'rest_dnse': 1000} rest_rekey=2099 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HDB 2026-12-23
+ SYM HDC ref=9700.0 cand=1615 by_src={'rest_dnse': 1615} rest_rekey=1615 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HDC 2026-12-23
+ SYM HDG ref=15200.0 cand=2413 by_src={'rest_dnse': 2413} rest_rekey=2413 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HDG 2026-12-23
+ SYM HFB ref=9000.0 cand=5 by_src={'rest_dnse': 5} rest_rekey=5 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HFB 2026-12-23
+ SYM HHV ref=8440.0 cand=2045 by_src={'rest_dnse': 2045} rest_rekey=2045 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HHV 2026-12-23
+ SYM HPG ref=18900.0 cand=11914 by_src={'dnse_ws': 4271, 'rest_dnse': 7643} rest_rekey=7643 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HPG 2026-12-23
+ SYM HSG ref=9850.0 cand=2098 by_src={'rest_dnse': 2098} rest_rekey=2098 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HSG 2026-12-23
+ SYM HUT ref=12500.0 cand=1357 by_src={'rest_dnse': 1357} rest_rekey=1357 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HUT 2026-12-23
+ SYM IDC ref=34000.0 cand=1285 by_src={'rest_dnse': 1285} rest_rekey=1285 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED IDC 2026-12-23
+ SYM IDP ref=256800.0 cand=4 by_src={'rest_dnse': 4} rest_rekey=4 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED IDP 2026-12-23
+ SYM IDV ref=19400.0 cand=6 by_src={'rest_dnse': 6} rest_rekey=6 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED IDV 2026-12-23
+ SYM IMP ref=25500.0 cand=192 by_src={'rest_dnse': 192} rest_rekey=192 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED IMP 2026-12-23
+ SYM KBC ref=25700.0 cand=1050 by_src={'rest_dnse': 1050} rest_rekey=1050 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED KBC 2026-12-23
+ SYM KDC ref=50000.0 cand=3 by_src={'rest_dnse': 3} rest_rekey=31 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED KDC 2026-12-23
+ SYM KDH ref=12450.0 cand=2381 by_src={'rest_dnse': 2381} rest_rekey=2381 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED KDH 2026-12-23
+ SYM LAS ref=10000.0 cand=268 by_src={'rest_dnse': 268} rest_rekey=268 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED LAS 2026-12-23
+ SYM LHC ref=46500.0 cand=11 by_src={'rest_dnse': 11} rest_rekey=11 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED LHC 2026-12-23
+ SYM MBB ref=17600.0 cand=7251 by_src={'rest_dnse': 7251} rest_rekey=7351 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MBB 2026-12-23
+ SYM MBS ref=14500.0 cand=1661 by_src={'rest_dnse': 1661} rest_rekey=1661 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MBS 2026-12-23
+ SYM MIG ref=12800.0 cand=291 by_src={'rest_dnse': 291} rest_rekey=291 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MIG 2026-12-23
+ SYM MSH ref=28450.0 cand=443 by_src={'rest_dnse': 443} rest_rekey=443 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MSH 2026-12-23
+ SYM MSN ref=63100.0 cand=3557 by_src={'rest_dnse': 3557} rest_rekey=3557 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MSN 2026-12-23
+ SYM MWG ref=67500.0 cand=2899 by_src={'rest_dnse': 2899} rest_rekey=2899 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MWG 2026-12-23
+ SYM NAB ref=11850.0 cand=624 by_src={'rest_dnse': 624} rest_rekey=686 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NAB 2026-12-23
+ SYM NDN ref=7100.0 cand=123 by_src={'rest_dnse': 123} rest_rekey=123 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NDN 2026-12-23
+ SYM NKG ref=9960.0 cand=2128 by_src={'rest_dnse': 2128} rest_rekey=2128 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NKG 2026-12-23
+ SYM NLG ref=18250.0 cand=2548 by_src={'rest_dnse': 2548} rest_rekey=2548 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NLG 2026-12-23
+ SYM NTL ref=10550.0 cand=469 by_src={'rest_dnse': 469} rest_rekey=469 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NTL 2026-12-23
+ SYM NTP ref=54700.0 cand=511 by_src={'rest_dnse': 511} rest_rekey=511 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NTP 2026-12-23
+ SYM NVL ref=9900.0 cand=2493 by_src={'rest_dnse': 2493} rest_rekey=2493 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NVL 2026-12-23
+ SYM OCB ref=10100.0 cand=1036 by_src={'rest_dnse': 1036} rest_rekey=1036 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED OCB 2026-12-23
+ SYM PAN ref=16450.0 cand=1018 by_src={'rest_dnse': 1018} rest_rekey=1118 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PAN 2026-12-23
+ SYM PDR ref=9930.0 cand=3305 by_src={'rest_dnse': 3305} rest_rekey=3305 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PDR 2026-12-23
+ SYM PHR ref=26000.0 cand=1217 by_src={'rest_dnse': 1217} rest_rekey=1217 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PHR 2026-12-23
+ SYM PLC ref=18200.0 cand=303 by_src={'rest_dnse': 303} rest_rekey=303 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PLC 2026-12-23
+ SYM PLX ref=27100.0 cand=2436 by_src={'rest_dnse': 2436} rest_rekey=2436 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PLX 2026-12-23
+ SYM PND ref=7500.0 cand=9 by_src={'rest_dnse': 9} rest_rekey=9 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PND 2026-12-23
+ SYM PNJ ref=12750.0 cand=5839 by_src={'rest_dnse': 5839} rest_rekey=5839 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PNJ 2026-12-23
+ SYM POB ref=69000.0 cand=18 by_src={'rest_dnse': 18} rest_rekey=18 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED POB 2026-12-23
+ SYM POW ref=12550.0 cand=2193 by_src={'rest_dnse': 2193} rest_rekey=2193 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED POW 2026-12-23
+ SYM PSD ref=12100.0 cand=144 by_src={'rest_dnse': 144} rest_rekey=144 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PSD 2026-12-23
+ SYM PVB ref=14900.0 cand=191 by_src={'rest_dnse': 191} rest_rekey=191 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVB 2026-12-23
+ SYM PVC ref=9100.0 cand=823 by_src={'rest_dnse': 823} rest_rekey=823 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVC 2026-12-23
+ SYM PVD ref=15250.0 cand=2055 by_src={'rest_dnse': 2055} rest_rekey=2055 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVD 2026-12-23
+ SYM PVS ref=25300.0 cand=2886 by_src={'rest_dnse': 2886} rest_rekey=2986 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVS 2026-12-23
+ SYM PVT ref=18400.0 cand=2677 by_src={'rest_dnse': 2677} rest_rekey=2677 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVT 2026-12-23
+ SYM QNS ref=49700.0 cand=362 by_src={'rest_dnse': 362} rest_rekey=362 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED QNS 2026-12-23
+ SYM REE ref=43150.0 cand=1927 by_src={'rest_dnse': 1927} rest_rekey=1927 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED REE 2026-12-23
+ SYM SAB ref=42206.01 cand=2314 by_src={'rest_dnse': 2314} rest_rekey=2414 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SAB 2026-12-23
+ SYM SBT ref=21350.0 cand=901 by_src={'rest_dnse': 901} rest_rekey=901 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SBT 2026-12-23
+ SYM SCS ref=38000.0 cand=322 by_src={'rest_dnse': 322} rest_rekey=322 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SCS 2026-12-23
+ SYM SHB ref=10400.0 cand=4473 by_src={'rest_dnse': 4473} rest_rekey=4473 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SHB 2026-12-23
+ SYM SHS ref=11500.0 cand=2225 by_src={'rest_dnse': 2225} rest_rekey=2225 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SHS 2026-12-23
+ SYM SIP ref=41950.0 cand=182 by_src={'rest_dnse': 182} rest_rekey=182 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SIP 2026-12-23
+ SYM SJS ref=32200.0 cand=68 by_src={'rest_dnse': 68} rest_rekey=97 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SJS 2026-12-23
+ SYM SLS ref=116000.0 cand=14 by_src={'rest_dnse': 14} rest_rekey=14 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SLS 2026-12-23
+ SYM SSB ref=14650.0 cand=293 by_src={'rest_dnse': 293} rest_rekey=610 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SSB 2026-12-23
+ SYM SSI ref=17800.0 cand=7150 by_src={'rest_dnse': 7150} rest_rekey=7150 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SSI 2026-12-23
+ SYM STB ref=66800.0 cand=2077 by_src={'rest_dnse': 2077} rest_rekey=2077 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED STB 2026-12-23
+ SYM SZC ref=17550.0 cand=690 by_src={'rest_dnse': 690} rest_rekey=690 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SZC 2026-12-23
+ SYM TCB ref=19150.0 cand=6145 by_src={'rest_dnse': 6145} rest_rekey=6145 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TCB 2026-12-23
+ SYM TCH ref=11200.0 cand=2275 by_src={'rest_dnse': 2275} rest_rekey=2275 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TCH 2026-12-23
+ SYM THP ref=7700.0 cand=7 by_src={'rest_dnse': 7} rest_rekey=7 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED THP 2026-12-23
+ SYM TMB ref=25900.0 cand=828 by_src={'rest_dnse': 828} rest_rekey=828 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TMB 2026-12-23
+ SYM TNG ref=16000.0 cand=1311 by_src={'rest_dnse': 1311} rest_rekey=1311 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TNG 2026-12-23
+ SYM TPB ref=12000.0 cand=2452 by_src={'rest_dnse': 2452} rest_rekey=2452 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TPB 2026-12-23
+ SYM TVD ref=9400.0 cand=61 by_src={'rest_dnse': 61} rest_rekey=61 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TVD 2026-12-23
+ SYM TVN ref=8500.0 cand=307 by_src={'rest_dnse': 307} rest_rekey=307 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TVN 2026-12-23
+ SYM VBB ref=11300.0 cand=155 by_src={'rest_dnse': 155} rest_rekey=155 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VBB 2026-12-23
+ SYM VCB ref=45000.0 cand=10558 by_src={'dnse_ws': 3816, 'rest_dnse': 6742} rest_rekey=6742 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCB 2026-12-23
+ SYM VCG ref=12250.0 cand=1899 by_src={'rest_dnse': 1899} rest_rekey=1899 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCG 2026-12-23
+ SYM VCI ref=16350.0 cand=3628 by_src={'rest_dnse': 3628} rest_rekey=3628 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCI 2026-12-23
+ SYM VCS ref=27700.0 cand=61 by_src={'rest_dnse': 61} rest_rekey=61 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCS 2026-12-23
+ SYM VFS ref=7700.0 cand=435 by_src={'rest_dnse': 435} rest_rekey=435 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VFS 2026-12-23
+ SYM VGC ref=37350.0 cand=221 by_src={'rest_dnse': 221} rest_rekey=221 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VGC 2026-12-23
+ SYM VHC ref=44650.0 cand=527 by_src={'rest_dnse': 527} rest_rekey=527 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VHC 2026-12-23
+ SYM VHM ref=51700.0 cand=4747 by_src={'rest_dnse': 4747} rest_rekey=4747 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VHM 2026-12-23
+ SYM VIB ref=12900.0 cand=1865 by_src={'rest_dnse': 1865} rest_rekey=1865 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIB 2026-12-23
+ SYM VIC ref=240200.0 cand=3072 by_src={'rest_dnse': 3072} rest_rekey=3072 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIC 2026-12-23
+ SYM VIX ref=11450.0 cand=5269 by_src={'rest_dnse': 5269} rest_rekey=5269 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIX 2026-12-23
+ SYM VJC ref=136600.0 cand=1495 by_src={'rest_dnse': 1495} rest_rekey=1495 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VJC 2026-12-23
+ SYM VND ref=12800.0 cand=3035 by_src={'rest_dnse': 3035} rest_rekey=3035 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VND 2026-12-23
+ SYM VNM ref=54500.0 cand=5242 by_src={'dnse_ws': 1693, 'rest_dnse': 3549} rest_rekey=3549 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VNM 2026-12-23
+ SYM VNZ ref=569000.0 cand=46 by_src={'rest_dnse': 46} rest_rekey=46 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VNZ 2026-12-23
+ SYM VPB ref=18900.0 cand=4990 by_src={'rest_dnse': 4990} rest_rekey=4990 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPB 2026-12-23
+ SYM VPI ref=61000.0 cand=1123 by_src={'rest_dnse': 1123} rest_rekey=1123 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPI 2026-12-23
+ SYM VPL ref=94000.0 cand=1817 by_src={'rest_dnse': 1817} rest_rekey=1817 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPL 2026-12-23
+ SYM VRE ref=22900.0 cand=3337 by_src={'rest_dnse': 3337} rest_rekey=3337 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VRE 2026-12-23
+ SYM VSC ref=10900.0 cand=3503 by_src={'rest_dnse': 3503} rest_rekey=3503 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VSC 2026-12-23
+ SYM VTP ref=39550.0 cand=1095 by_src={'rest_dnse': 1095} rest_rekey=1195 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VTP 2026-12-23
+ SYM WSB ref=50000.0 cand=4 by_src={'rest_dnse': 4} rest_rekey=4 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED WSB 2026-12-23
+DATE 2026-12-24 candidate_symbols=109
+ SYM AAA ref=5980.0 cand=269 by_src={'rest_dnse': 269} rest_rekey=269 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED AAA 2026-12-24
+ SYM ABW ref=14600.0 cand=16 by_src={'rest_dnse': 16} rest_rekey=16 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED ABW 2026-12-24
+ SYM ACB ref=18350.0 cand=8087 by_src={'dnse_ws': 6726, 'rest_dnse': 1361} rest_rekey=1361 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED ACB 2026-12-24
+ SYM ANV ref=17000.0 cand=1315 by_src={'rest_dnse': 1315} rest_rekey=1315 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED ANV 2026-12-24
+ SYM AVG ref=9800.0 cand=32 by_src={'rest_dnse': 32} rest_rekey=32 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED AVG 2026-12-24
+ SYM BAF ref=30300.0 cand=172 by_src={'rest_dnse': 172} rest_rekey=172 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BAF 2026-12-24
+ SYM BCM ref=27500.0 cand=1116 by_src={'rest_dnse': 1116} rest_rekey=1116 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BCM 2026-12-24
+ SYM BFC ref=65100.0 cand=133 by_src={'rest_dnse': 133} rest_rekey=133 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BFC 2026-12-24
+ SYM BID ref=23050.0 cand=6223 by_src={'dnse_ws': 4827, 'rest_dnse': 1396} rest_rekey=1396 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BID 2026-12-24
+ SYM BMP ref=121100.0 cand=409 by_src={'rest_dnse': 409} rest_rekey=409 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BMP 2026-12-24
+ SYM BSI ref=26350.0 cand=1751 by_src={'rest_dnse': 1751} rest_rekey=1751 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BSI 2026-12-24
+ SYM BSR ref=18650.0 cand=3452 by_src={'rest_dnse': 3452} rest_rekey=3452 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BSR 2026-12-24
+ SYM BVH ref=48600.0 cand=1601 by_src={'rest_dnse': 1601} rest_rekey=1601 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BVH 2026-12-24
+ SYM BWE ref=40700.0 cand=72 by_src={'rest_dnse': 72} rest_rekey=72 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BWE 2026-12-24
+ SYM CII ref=10050.0 cand=3315 by_src={'rest_dnse': 3315} rest_rekey=3315 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CII 2026-12-24
+ SYM CMG ref=21500.0 cand=1852 by_src={'rest_dnse': 1852} rest_rekey=1852 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CMG 2026-12-24
+ SYM CTD ref=64400.0 cand=1054 by_src={'rest_dnse': 1054} rest_rekey=1054 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTD 2026-12-24
+ SYM CTG ref=27800.0 cand=5621 by_src={'dnse_ws': 4539, 'rest_dnse': 1082} rest_rekey=1082 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTG 2026-12-24
+ SYM CTR ref=54800.0 cand=1553 by_src={'rest_dnse': 1553} rest_rekey=1553 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTR 2026-12-24
+ SYM CTS ref=21350.0 cand=1755 by_src={'rest_dnse': 1755} rest_rekey=1755 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTS 2026-12-24
+ SYM DBC ref=13250.0 cand=1516 by_src={'rest_dnse': 1516} rest_rekey=1516 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DBC 2026-12-24
+ SYM DCM ref=25550.0 cand=2117 by_src={'rest_dnse': 2117} rest_rekey=2117 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DCM 2026-12-24
+ SYM DGC ref=31600.0 cand=1178 by_src={'dnse_ws': 662, 'rest_dnse': 516} rest_rekey=516 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DGC 2026-12-24
+ SYM DGW ref=34550.0 cand=2625 by_src={'rest_dnse': 2625} rest_rekey=2625 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DGW 2026-12-24
+ SYM DIG ref=7850.0 cand=839 by_src={'rest_dnse': 839} rest_rekey=839 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DIG 2026-12-24
+ SYM DPM ref=15800.0 cand=1969 by_src={'rest_dnse': 1969} rest_rekey=1969 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DPM 2026-12-24
+ SYM DPR ref=16700.0 cand=284 by_src={'rest_dnse': 284} rest_rekey=284 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DPR 2026-12-24
+ SYM DSE ref=18400.0 cand=63 by_src={'rest_dnse': 63} rest_rekey=63 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DSE 2026-12-24
+ SYM DXG ref=8990.0 cand=1008 by_src={'rest_dnse': 1008} rest_rekey=1008 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DXG 2026-12-24
+ SYM EIB ref=13950.0 cand=716 by_src={'rest_dnse': 716} rest_rekey=1035 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED EIB 2026-12-24
+ SYM EVF ref=10350.0 cand=492 by_src={'rest_dnse': 492} rest_rekey=492 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED EVF 2026-12-24
+ SYM FPT ref=45500.0 cand=8224 by_src={'dnse_ws': 6966, 'rest_dnse': 1258} rest_rekey=1258 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED FPT 2026-12-24
+ SYM FRT ref=144000.0 cand=991 by_src={'rest_dnse': 991} rest_rekey=991 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED FRT 2026-12-24
+ SYM FTS ref=17000.0 cand=2542 by_src={'rest_dnse': 2542} rest_rekey=2542 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED FTS 2026-12-24
+ SYM GAS ref=68000.0 cand=2579 by_src={'dnse_ws': 1179, 'rest_dnse': 1400} rest_rekey=1400 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GAS 2026-12-24
+ SYM GEE ref=62300.0 cand=1161 by_src={'rest_dnse': 1161} rest_rekey=1161 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GEE 2026-12-24
+ SYM GEX ref=16500.0 cand=707 by_src={'rest_dnse': 707} rest_rekey=707 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GEX 2026-12-24
+ SYM GMD ref=46500.0 cand=2641 by_src={'rest_dnse': 2641} rest_rekey=2641 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GMD 2026-12-24
+ SYM GVR ref=25150.0 cand=2508 by_src={'dnse_ws': 1796, 'rest_dnse': 712} rest_rekey=712 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GVR 2026-12-24
+ SYM HAG ref=13600.0 cand=787 by_src={'rest_dnse': 787} rest_rekey=787 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HAG 2026-12-24
+ SYM HAM ref=31000.0 cand=1 by_src={'rest_dnse': 1} rest_rekey=1 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HAM 2026-12-24
+ SYM HBH ref=5600.0 cand=2 by_src={'rest_dnse': 2} rest_rekey=2 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HBH 2026-12-24
+ SYM HCM ref=21697.78 cand=1769 by_src={'rest_dnse': 1769} rest_rekey=1769 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HCM 2026-12-24
+ SYM HDB ref=20250.0 cand=7708 by_src={'dnse_ws': 4726, 'rest_dnse': 2982} rest_rekey=2982 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HDB 2026-12-24
+ SYM HDC ref=9600.0 cand=1485 by_src={'rest_dnse': 1485} rest_rekey=1485 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HDC 2026-12-24
+ SYM HDG ref=14850.0 cand=2151 by_src={'rest_dnse': 2151} rest_rekey=2151 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HDG 2026-12-24
+ SYM HHV ref=8360.0 cand=2088 by_src={'rest_dnse': 2088} rest_rekey=2088 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HHV 2026-12-24
+ SYM HPG ref=18300.0 cand=15448 by_src={'dnse_ws': 13522, 'rest_dnse': 1926} rest_rekey=1926 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HPG 2026-12-24
+ SYM HSG ref=9350.0 cand=2866 by_src={'rest_dnse': 2866} rest_rekey=2866 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HSG 2026-12-24
+ SYM IMP ref=25000.0 cand=100 by_src={'rest_dnse': 100} rest_rekey=100 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED IMP 2026-12-24
+ SYM KBC ref=25650.0 cand=995 by_src={'rest_dnse': 995} rest_rekey=995 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED KBC 2026-12-24
+ SYM KDC ref=50200.0 cand=15 by_src={'rest_dnse': 15} rest_rekey=32 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED KDC 2026-12-24
+ SYM KDH ref=12050.0 cand=906 by_src={'rest_dnse': 906} rest_rekey=906 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED KDH 2026-12-24
+ SYM LPB ref=31600.0 cand=3090 by_src={'dnse_ws': 1491, 'rest_dnse': 1599} rest_rekey=1599 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED LPB 2026-12-24
+ SYM MBB ref=17200.0 cand=8897 by_src={'dnse_ws': 8010, 'rest_dnse': 887} rest_rekey=887 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MBB 2026-12-24
+ SYM MIG ref=12600.0 cand=107 by_src={'rest_dnse': 107} rest_rekey=107 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MIG 2026-12-24
+ SYM MSH ref=28350.0 cand=163 by_src={'rest_dnse': 163} rest_rekey=163 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MSH 2026-12-24
+ SYM MSN ref=60500.0 cand=5959 by_src={'dnse_ws': 3812, 'rest_dnse': 2147} rest_rekey=2147 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MSN 2026-12-24
+ SYM MWG ref=64200.0 cand=7384 by_src={'dnse_ws': 5727, 'rest_dnse': 1657} rest_rekey=1657 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MWG 2026-12-24
+ SYM NAB ref=11850.0 cand=621 by_src={'rest_dnse': 621} rest_rekey=621 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NAB 2026-12-24
+ SYM NKG ref=10000.0 cand=2140 by_src={'rest_dnse': 2140} rest_rekey=2140 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NKG 2026-12-24
+ SYM NLG ref=17450.0 cand=1158 by_src={'rest_dnse': 1158} rest_rekey=1158 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NLG 2026-12-24
+ SYM NTL ref=9850.0 cand=295 by_src={'rest_dnse': 295} rest_rekey=295 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NTL 2026-12-24
+ SYM NVL ref=9470.0 cand=1997 by_src={'rest_dnse': 1997} rest_rekey=1997 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NVL 2026-12-24
+ SYM OCB ref=10050.0 cand=512 by_src={'rest_dnse': 512} rest_rekey=512 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED OCB 2026-12-24
+ SYM PDR ref=9500.0 cand=2495 by_src={'rest_dnse': 2495} rest_rekey=2495 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PDR 2026-12-24
+ SYM PHR ref=25100.0 cand=532 by_src={'rest_dnse': 532} rest_rekey=532 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PHR 2026-12-24
+ SYM PLX ref=25700.0 cand=5102 by_src={'dnse_ws': 2741, 'rest_dnse': 2361} rest_rekey=2361 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PLX 2026-12-24
+ SYM PNJ ref=12200.0 cand=1358 by_src={'rest_dnse': 1358} rest_rekey=1358 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PNJ 2026-12-24
+ SYM POB ref=79200.0 cand=10 by_src={'rest_dnse': 10} rest_rekey=10 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED POB 2026-12-24
+ SYM POW ref=12000.0 cand=2152 by_src={'rest_dnse': 2152} rest_rekey=2152 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED POW 2026-12-24
+ SYM PVD ref=15000.0 cand=2199 by_src={'rest_dnse': 2199} rest_rekey=2199 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVD 2026-12-24
+ SYM PVT ref=17850.0 cand=1724 by_src={'rest_dnse': 1724} rest_rekey=1724 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVT 2026-12-24
+ SYM QNS ref=49400.0 cand=217 by_src={'rest_dnse': 217} rest_rekey=217 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED QNS 2026-12-24
+ SYM REE ref=43000.0 cand=938 by_src={'rest_dnse': 938} rest_rekey=938 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED REE 2026-12-24
+ SYM SAB ref=41274.31 cand=2591 by_src={'dnse_ws': 1330, 'rest_dnse': 1261} rest_rekey=1261 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SAB 2026-12-24
+ SYM SBT ref=21300.0 cand=494 by_src={'rest_dnse': 494} rest_rekey=494 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SBT 2026-12-24
+ SYM SCS ref=37350.0 cand=305 by_src={'rest_dnse': 305} rest_rekey=305 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SCS 2026-12-24
+ SYM SHB ref=10300.0 cand=8087 by_src={'dnse_ws': 5186, 'rest_dnse': 2901} rest_rekey=2901 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SHB 2026-12-24
+ SYM SIP ref=41900.0 cand=138 by_src={'rest_dnse': 138} rest_rekey=138 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SIP 2026-12-24
+ SYM SJS ref=31900.0 cand=25 by_src={'rest_dnse': 25} rest_rekey=25 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SJS 2026-12-24
+ SYM SSB ref=14350.0 cand=1626 by_src={'dnse_ws': 1107, 'rest_dnse': 519} rest_rekey=828 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SSB 2026-12-24
+ SYM SSI ref=17000.0 cand=25377 by_src={'dnse_ws': 17437, 'rest_dnse': 7940} rest_rekey=7940 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SSI 2026-12-24
+ SYM STB ref=66000.0 cand=1221 by_src={'dnse_ws': 771, 'rest_dnse': 450} rest_rekey=450 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED STB 2026-12-24
+ SYM SZC ref=17400.0 cand=481 by_src={'rest_dnse': 481} rest_rekey=481 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SZC 2026-12-24
+ SYM TCB ref=18750.0 cand=10249 by_src={'dnse_ws': 8272, 'rest_dnse': 1977} rest_rekey=1977 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TCB 2026-12-24
+ SYM TCH ref=10500.0 cand=1549 by_src={'rest_dnse': 1549} rest_rekey=1549 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TCH 2026-12-24
+ SYM TPB ref=11750.0 cand=4441 by_src={'dnse_ws': 2346, 'rest_dnse': 2095} rest_rekey=2095 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TPB 2026-12-24
+ SYM TVN ref=8500.0 cand=273 by_src={'rest_dnse': 273} rest_rekey=273 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TVN 2026-12-24
+ SYM VBB ref=10850.0 cand=104 by_src={'rest_dnse': 104} rest_rekey=104 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VBB 2026-12-24
+ SYM VCB ref=44050.0 cand=9920 by_src={'dnse_ws': 7933, 'rest_dnse': 1987} rest_rekey=2087 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCB 2026-12-24
+ SYM VCG ref=12000.0 cand=2531 by_src={'rest_dnse': 2531} rest_rekey=2531 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCG 2026-12-24
+ SYM VCI ref=15600.0 cand=990 by_src={'rest_dnse': 990} rest_rekey=990 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCI 2026-12-24
+ SYM VGC ref=36950.0 cand=281 by_src={'rest_dnse': 281} rest_rekey=281 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VGC 2026-12-24
+ SYM VHC ref=44350.0 cand=242 by_src={'rest_dnse': 242} rest_rekey=242 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VHC 2026-12-24
+ SYM VHM ref=50000.0 cand=14433 by_src={'dnse_ws': 11930, 'rest_dnse': 2503} rest_rekey=2503 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VHM 2026-12-24
+ SYM VIB ref=12650.0 cand=3014 by_src={'dnse_ws': 1508, 'rest_dnse': 1506} rest_rekey=1506 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIB 2026-12-24
+ SYM VIC ref=236000.0 cand=5410 by_src={'dnse_ws': 3647, 'rest_dnse': 1763} rest_rekey=1763 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIC 2026-12-24
+ SYM VIX ref=11050.0 cand=3442 by_src={'rest_dnse': 3442} rest_rekey=3442 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIX 2026-12-24
+ SYM VJC ref=139500.0 cand=3278 by_src={'dnse_ws': 1739, 'rest_dnse': 1539} rest_rekey=1539 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VJC 2026-12-24
+ SYM VND ref=12100.0 cand=3593 by_src={'rest_dnse': 3593} rest_rekey=3593 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VND 2026-12-24
+ SYM VNM ref=53900.0 cand=4099 by_src={'dnse_ws': 3009, 'rest_dnse': 1090} rest_rekey=1190 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VNM 2026-12-24
+ SYM VNZ ref=546000.0 cand=23 by_src={'rest_dnse': 23} rest_rekey=23 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VNZ 2026-12-24
+ SYM VPB ref=18300.0 cand=8910 by_src={'dnse_ws': 7216, 'rest_dnse': 1694} rest_rekey=1694 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPB 2026-12-24
+ SYM VPI ref=60700.0 cand=534 by_src={'rest_dnse': 534} rest_rekey=534 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPI 2026-12-24
+ SYM VPL ref=94700.0 cand=1827 by_src={'dnse_ws': 899, 'rest_dnse': 928} rest_rekey=928 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPL 2026-12-24
+ SYM VRE ref=22100.0 cand=6830 by_src={'dnse_ws': 5385, 'rest_dnse': 1445} rest_rekey=1445 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VRE 2026-12-24
+ SYM VSC ref=10550.0 cand=2789 by_src={'rest_dnse': 2789} rest_rekey=2789 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VSC 2026-12-24
+ SYM VTP ref=37000.0 cand=1600 by_src={'rest_dnse': 1600} rest_rekey=1600 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VTP 2026-12-24
+DATE 2026-12-25 candidate_symbols=116
+ SYM AAA ref=5970.0 cand=614 by_src={'rest_dnse': 614} rest_rekey=614 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED AAA 2026-12-25
+ SYM ABW ref=14600.0 cand=76 by_src={'rest_dnse': 76} rest_rekey=76 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED ABW 2026-12-25
+ SYM ACB ref=18550.0 cand=5705 by_src={'dnse_ws': 2703, 'rest_dnse': 3002} rest_rekey=3002 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED ACB 2026-12-25
+ SYM ANV ref=17000.0 cand=1305 by_src={'rest_dnse': 1305} rest_rekey=1305 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED ANV 2026-12-25
+ SYM AVG ref=9800.0 cand=35 by_src={'rest_dnse': 35} rest_rekey=35 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED AVG 2026-12-25
+ SYM BAF ref=30250.0 cand=388 by_src={'rest_dnse': 388} rest_rekey=388 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BAF 2026-12-25
+ SYM BCM ref=27200.0 cand=983 by_src={'rest_dnse': 983} rest_rekey=983 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BCM 2026-12-25
+ SYM BFC ref=65000.0 cand=110 by_src={'rest_dnse': 110} rest_rekey=110 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BFC 2026-12-25
+ SYM BID ref=23000.0 cand=8604 by_src={'dnse_ws': 4099, 'rest_dnse': 4505} rest_rekey=4505 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BID 2026-12-25
+ SYM BMP ref=122500.0 cand=250 by_src={'rest_dnse': 250} rest_rekey=250 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BMP 2026-12-25
+ SYM BSI ref=27200.0 cand=1068 by_src={'rest_dnse': 1068} rest_rekey=1068 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BSI 2026-12-25
+ SYM BSR ref=18900.0 cand=2870 by_src={'rest_dnse': 2870} rest_rekey=2870 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BSR 2026-12-25
+ SYM BVH ref=49500.0 cand=890 by_src={'rest_dnse': 890} rest_rekey=890 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BVH 2026-12-25
+ SYM BWE ref=41000.0 cand=65 by_src={'rest_dnse': 65} rest_rekey=65 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BWE 2026-12-25
+ SYM CHS ref=9200.0 cand=1 by_src={'rest_dnse': 1} rest_rekey=1 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CHS 2026-12-25
+ SYM CII ref=10050.0 cand=2915 by_src={'rest_dnse': 2915} rest_rekey=2915 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CII 2026-12-25
+ SYM CMF ref=355000.0 cand=4 by_src={'rest_dnse': 4} rest_rekey=4 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CMF 2026-12-25
+ SYM CMG ref=21500.0 cand=2252 by_src={'rest_dnse': 2252} rest_rekey=2252 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CMG 2026-12-25
+ SYM CTD ref=67500.0 cand=1299 by_src={'rest_dnse': 1299} rest_rekey=1299 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTD 2026-12-25
+ SYM CTG ref=28400.0 cand=10489 by_src={'dnse_ws': 5329, 'rest_dnse': 5160} rest_rekey=5160 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTG 2026-12-25
+ SYM CTR ref=54800.0 cand=831 by_src={'rest_dnse': 831} rest_rekey=831 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTR 2026-12-25
+ SYM CTS ref=21350.0 cand=1497 by_src={'rest_dnse': 1497} rest_rekey=1497 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTS 2026-12-25
+ SYM DBC ref=13300.0 cand=1262 by_src={'rest_dnse': 1262} rest_rekey=1262 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DBC 2026-12-25
+ SYM DCM ref=25850.0 cand=1713 by_src={'rest_dnse': 1713} rest_rekey=1713 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DCM 2026-12-25
+ SYM DGC ref=31700.0 cand=1850 by_src={'dnse_ws': 863, 'rest_dnse': 987} rest_rekey=987 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DGC 2026-12-25
+ SYM DGW ref=34550.0 cand=1257 by_src={'rest_dnse': 1257} rest_rekey=1257 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DGW 2026-12-25
+ SYM DIG ref=8100.0 cand=3763 by_src={'rest_dnse': 3763} rest_rekey=3763 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DIG 2026-12-25
+ SYM DNW ref=28400.0 cand=2 by_src={'rest_dnse': 2} rest_rekey=2 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DNW 2026-12-25
+ SYM DPM ref=16000.0 cand=1864 by_src={'rest_dnse': 1864} rest_rekey=1864 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DPM 2026-12-25
+ SYM DPR ref=16950.0 cand=248 by_src={'rest_dnse': 248} rest_rekey=248 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DPR 2026-12-25
+ SYM DSE ref=18550.0 cand=69 by_src={'rest_dnse': 69} rest_rekey=69 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DSE 2026-12-25
+ SYM DXG ref=9200.0 cand=4286 by_src={'rest_dnse': 4286} rest_rekey=4286 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DXG 2026-12-25
+ SYM EIB ref=14150.0 cand=1687 by_src={'rest_dnse': 1687} rest_rekey=1687 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED EIB 2026-12-25
+ SYM EVF ref=10350.0 cand=731 by_src={'rest_dnse': 731} rest_rekey=731 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED EVF 2026-12-25
+ SYM FPT ref=47100.0 cand=15328 by_src={'dnse_ws': 8462, 'rest_dnse': 6866} rest_rekey=6866 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED FPT 2026-12-25
+ SYM FRT ref=144000.0 cand=908 by_src={'rest_dnse': 908} rest_rekey=908 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED FRT 2026-12-25
+ SYM FTS ref=17000.0 cand=1716 by_src={'rest_dnse': 1716} rest_rekey=1716 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED FTS 2026-12-25
+ SYM GAS ref=67300.0 cand=2930 by_src={'dnse_ws': 1357, 'rest_dnse': 1573} rest_rekey=1573 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GAS 2026-12-25
+ SYM GEE ref=64700.0 cand=1003 by_src={'rest_dnse': 1003} rest_rekey=1003 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GEE 2026-12-25
+ SYM GEX ref=16500.0 cand=2530 by_src={'rest_dnse': 2530} rest_rekey=2530 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GEX 2026-12-25
+ SYM GMD ref=46500.0 cand=1461 by_src={'rest_dnse': 1461} rest_rekey=1461 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GMD 2026-12-25
+ SYM GVR ref=25100.0 cand=3290 by_src={'dnse_ws': 1572, 'rest_dnse': 1718} rest_rekey=1718 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GVR 2026-12-25
+ SYM HAG ref=13600.0 cand=876 by_src={'rest_dnse': 876} rest_rekey=876 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HAG 2026-12-25
+ SYM HAS ref=8580.0 cand=1 by_src={'rest_dnse': 1} rest_rekey=1 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HAS 2026-12-25
+ SYM HCM ref=21550.51 cand=1068 by_src={'rest_dnse': 1068} rest_rekey=1068 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HCM 2026-12-25
+ SYM HDB ref=20200.0 cand=4605 by_src={'dnse_ws': 2519, 'rest_dnse': 2086} rest_rekey=2086 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HDB 2026-12-25
+ SYM HDC ref=9600.0 cand=1342 by_src={'rest_dnse': 1342} rest_rekey=1342 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HDC 2026-12-25
+ SYM HDG ref=14850.0 cand=1644 by_src={'rest_dnse': 1644} rest_rekey=1644 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HDG 2026-12-25
+ SYM HHV ref=8360.0 cand=2743 by_src={'rest_dnse': 2743} rest_rekey=2743 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HHV 2026-12-25
+ SYM HPG ref=18350.0 cand=17335 by_src={'dnse_ws': 11860, 'rest_dnse': 5475} rest_rekey=6233 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HPG 2026-12-25
+ SYM HSG ref=9620.0 cand=771 by_src={'rest_dnse': 771} rest_rekey=771 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HSG 2026-12-25
+ SYM IMP ref=24350.0 cand=89 by_src={'rest_dnse': 89} rest_rekey=89 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED IMP 2026-12-25
+ SYM KBC ref=25800.0 cand=760 by_src={'rest_dnse': 760} rest_rekey=828 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED KBC 2026-12-25
+ SYM KDC ref=50200.0 cand=28 by_src={'rest_dnse': 28} rest_rekey=28 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED KDC 2026-12-25
+ SYM KDH ref=12200.0 cand=1417 by_src={'rest_dnse': 1417} rest_rekey=1417 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED KDH 2026-12-25
+ SYM LPB ref=31800.0 cand=4200 by_src={'dnse_ws': 2070, 'rest_dnse': 2130} rest_rekey=2130 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED LPB 2026-12-25
+ SYM MBB ref=17250.0 cand=16539 by_src={'dnse_ws': 10031, 'rest_dnse': 6508} rest_rekey=7244 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MBB 2026-12-25
+ SYM MIG ref=12900.0 cand=145 by_src={'rest_dnse': 145} rest_rekey=145 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MIG 2026-12-25
+ SYM MSB ref=15850.0 cand=1292 by_src={'rest_dnse': 1292} rest_rekey=1392 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MSB 2026-12-25
+ SYM MSH ref=28650.0 cand=179 by_src={'rest_dnse': 179} rest_rekey=179 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MSH 2026-12-25
+ SYM MSN ref=61100.0 cand=6968 by_src={'dnse_ws': 3951, 'rest_dnse': 3017} rest_rekey=3017 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MSN 2026-12-25
+ SYM MWG ref=65000.0 cand=5359 by_src={'dnse_ws': 3466, 'rest_dnse': 1893} rest_rekey=2598 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MWG 2026-12-25
+ SYM NAB ref=11850.0 cand=601 by_src={'rest_dnse': 601} rest_rekey=601 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NAB 2026-12-25
+ SYM NKG ref=10000.0 cand=1986 by_src={'rest_dnse': 1986} rest_rekey=1986 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NKG 2026-12-25
+ SYM NLG ref=17600.0 cand=1774 by_src={'rest_dnse': 1774} rest_rekey=1774 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NLG 2026-12-25
+ SYM NTL ref=10050.0 cand=159 by_src={'rest_dnse': 159} rest_rekey=159 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NTL 2026-12-25
+ SYM NVL ref=9140.0 cand=3375 by_src={'rest_dnse': 3375} rest_rekey=3375 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED NVL 2026-12-25
+ SYM OCB ref=10200.0 cand=622 by_src={'rest_dnse': 622} rest_rekey=622 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED OCB 2026-12-25
+ SYM PAN ref=16400.0 cand=956 by_src={'rest_dnse': 956} rest_rekey=956 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PAN 2026-12-25
+ SYM PDR ref=9400.0 cand=542 by_src={'rest_dnse': 542} rest_rekey=542 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PDR 2026-12-25
+ SYM PHR ref=25800.0 cand=375 by_src={'rest_dnse': 375} rest_rekey=375 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PHR 2026-12-25
+ SYM PLX ref=25850.0 cand=4855 by_src={'dnse_ws': 2371, 'rest_dnse': 2484} rest_rekey=2484 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PLX 2026-12-25
+ SYM PND ref=6900.0 cand=2 by_src={'rest_dnse': 2} rest_rekey=2 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PND 2026-12-25
+ SYM PNJ ref=12050.0 cand=3823 by_src={'rest_dnse': 3823} rest_rekey=3823 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PNJ 2026-12-25
+ SYM POB ref=89400.0 cand=5 by_src={'rest_dnse': 5} rest_rekey=5 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED POB 2026-12-25
+ SYM POW ref=12400.0 cand=2092 by_src={'rest_dnse': 2092} rest_rekey=2192 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED POW 2026-12-25
+ SYM PVD ref=14950.0 cand=1313 by_src={'rest_dnse': 1313} rest_rekey=1313 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVD 2026-12-25
+ SYM PVT ref=17850.0 cand=1355 by_src={'rest_dnse': 1355} rest_rekey=1355 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PVT 2026-12-25
+ SYM QNS ref=49400.0 cand=6 by_src={'rest_dnse': 6} rest_rekey=66 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED QNS 2026-12-25
+ SYM REE ref=43000.0 cand=928 by_src={'rest_dnse': 928} rest_rekey=928 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED REE 2026-12-25
+ SYM SAB ref=40901.63 cand=3504 by_src={'dnse_ws': 2021, 'rest_dnse': 1483} rest_rekey=1483 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SAB 2026-12-25
+ SYM SBT ref=21300.0 cand=578 by_src={'rest_dnse': 578} rest_rekey=578 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SBT 2026-12-25
+ SYM SCS ref=37350.0 cand=148 by_src={'rest_dnse': 148} rest_rekey=148 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SCS 2026-12-25
+ SYM SHB ref=10200.0 cand=7951 by_src={'dnse_ws': 5735, 'rest_dnse': 2216} rest_rekey=2316 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SHB 2026-12-25
+ SYM SIP ref=41900.0 cand=109 by_src={'rest_dnse': 109} rest_rekey=109 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SIP 2026-12-25
+ SYM SJM ref=7200.0 cand=3 by_src={'rest_dnse': 3} rest_rekey=3 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SJM 2026-12-25
+ SYM SJS ref=31900.0 cand=42 by_src={'rest_dnse': 42} rest_rekey=42 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SJS 2026-12-25
+ SYM SSB ref=14400.0 cand=1895 by_src={'dnse_ws': 1009, 'rest_dnse': 886} rest_rekey=886 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SSB 2026-12-25
+ SYM SSI ref=16900.0 cand=15819 by_src={'dnse_ws': 12110, 'rest_dnse': 3709} rest_rekey=3709 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SSI 2026-12-25
+ SYM STB ref=68000.0 cand=3975 by_src={'dnse_ws': 1949, 'rest_dnse': 2026} rest_rekey=2026 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED STB 2026-12-25
+ SYM SZC ref=17400.0 cand=462 by_src={'rest_dnse': 462} rest_rekey=462 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SZC 2026-12-25
+ SYM TCB ref=18300.0 cand=19561 by_src={'dnse_ws': 11365, 'rest_dnse': 8196} rest_rekey=8196 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TCB 2026-12-25
+ SYM TCH ref=10650.0 cand=3315 by_src={'rest_dnse': 3315} rest_rekey=3315 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TCH 2026-12-25
+ SYM TDS ref=7600.0 cand=4 by_src={'rest_dnse': 4} rest_rekey=4 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TDS 2026-12-25
+ SYM TPB ref=11600.0 cand=4833 by_src={'dnse_ws': 2745, 'rest_dnse': 2088} rest_rekey=2088 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TPB 2026-12-25
+ SYM TVN ref=8500.0 cand=242 by_src={'rest_dnse': 242} rest_rekey=242 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TVN 2026-12-25
+ SYM VBB ref=10850.0 cand=54 by_src={'rest_dnse': 54} rest_rekey=54 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VBB 2026-12-25
+ SYM VCB ref=43950.0 cand=13326 by_src={'dnse_ws': 6746, 'rest_dnse': 6580} rest_rekey=6679 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCB 2026-12-25
+ SYM VCG ref=11800.0 cand=1894 by_src={'rest_dnse': 1894} rest_rekey=1894 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCG 2026-12-25
+ SYM VCI ref=15700.0 cand=4598 by_src={'rest_dnse': 4598} rest_rekey=4598 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCI 2026-12-25
+ SYM VGC ref=36950.0 cand=209 by_src={'rest_dnse': 209} rest_rekey=209 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VGC 2026-12-25
+ SYM VHC ref=44350.0 cand=277 by_src={'rest_dnse': 277} rest_rekey=277 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VHC 2026-12-25
+ SYM VHM ref=50500.0 cand=11907 by_src={'dnse_ws': 5845, 'rest_dnse': 6062} rest_rekey=6062 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VHM 2026-12-25
+ SYM VIB ref=12950.0 cand=5091 by_src={'dnse_ws': 3251, 'rest_dnse': 1840} rest_rekey=1940 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIB 2026-12-25
+ SYM VIC ref=236800.0 cand=6069 by_src={'dnse_ws': 2665, 'rest_dnse': 3404} rest_rekey=3404 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIC 2026-12-25
+ SYM VIX ref=10950.0 cand=3784 by_src={'rest_dnse': 3784} rest_rekey=3784 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIX 2026-12-25
+ SYM VJC ref=139800.0 cand=3531 by_src={'dnse_ws': 1872, 'rest_dnse': 1659} rest_rekey=1659 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VJC 2026-12-25
+ SYM VND ref=11900.0 cand=2998 by_src={'rest_dnse': 2998} rest_rekey=2998 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VND 2026-12-25
+ SYM VNM ref=53200.0 cand=3751 by_src={'dnse_ws': 1618, 'rest_dnse': 2133} rest_rekey=2133 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VNM 2026-12-25
+ SYM VNZ ref=546000.0 cand=22 by_src={'rest_dnse': 22} rest_rekey=22 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VNZ 2026-12-25
+ SYM VPB ref=18000.0 cand=10887 by_src={'dnse_ws': 5803, 'rest_dnse': 5084} rest_rekey=5284 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPB 2026-12-25
+ SYM VPI ref=61800.0 cand=493 by_src={'rest_dnse': 493} rest_rekey=493 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPI 2026-12-25
+ SYM VPL ref=91100.0 cand=1635 by_src={'dnse_ws': 925, 'rest_dnse': 710} rest_rekey=710 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPL 2026-12-25
+ SYM VRE ref=22250.0 cand=6303 by_src={'dnse_ws': 3055, 'rest_dnse': 3248} rest_rekey=3248 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VRE 2026-12-25
+ SYM VSC ref=10550.0 cand=2195 by_src={'rest_dnse': 2195} rest_rekey=2195 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VSC 2026-12-25
+ SYM VTP ref=37000.0 cand=1585 by_src={'rest_dnse': 1585} rest_rekey=1585 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VTP 2026-12-25
+DATE 2026-12-28 candidate_symbols=30
+ SYM ACB ref=18750.0 cand=424 by_src={'dnse_ws': 424} rest_rekey=1094 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED ACB 2026-12-28
+ SYM BID ref=23050.0 cand=724 by_src={'dnse_ws': 724} rest_rekey=1723 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED BID 2026-12-28
+ SYM CTG ref=28150.0 cand=529 by_src={'dnse_ws': 529} rest_rekey=1334 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED CTG 2026-12-28
+ SYM DGC ref=31300.0 cand=110 by_src={'dnse_ws': 110} rest_rekey=295 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED DGC 2026-12-28
+ SYM FPT ref=46850.0 cand=1135 by_src={'dnse_ws': 1135} rest_rekey=2204 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED FPT 2026-12-28
+ SYM GAS ref=68000.0 cand=153 by_src={'dnse_ws': 153} rest_rekey=373 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GAS 2026-12-28
+ SYM GVR ref=25450.0 cand=234 by_src={'dnse_ws': 234} rest_rekey=411 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED GVR 2026-12-28
+ SYM HDB ref=20200.0 cand=342 by_src={'dnse_ws': 342} rest_rekey=531 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HDB 2026-12-28
+ SYM HPG ref=18450.0 cand=1731 by_src={'dnse_ws': 1731} rest_rekey=1962 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED HPG 2026-12-28
+ SYM LPB ref=31900.0 cand=170 by_src={'dnse_ws': 170} rest_rekey=375 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED LPB 2026-12-28
+ SYM MBB ref=17200.0 cand=943 by_src={'dnse_ws': 943} rest_rekey=1681 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MBB 2026-12-28
+ SYM MSN ref=60600.0 cand=384 by_src={'dnse_ws': 384} rest_rekey=515 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MSN 2026-12-28
+ SYM MWG ref=64900.0 cand=304 by_src={'dnse_ws': 304} rest_rekey=793 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED MWG 2026-12-28
+ SYM PLX ref=25950.0 cand=198 by_src={'dnse_ws': 198} rest_rekey=364 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED PLX 2026-12-28
+ SYM SAB ref=40950.0 cand=219 by_src={'dnse_ws': 219} rest_rekey=434 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SAB 2026-12-28
+ SYM SHB ref=10250.0 cand=927 by_src={'dnse_ws': 927} rest_rekey=520 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SHB 2026-12-28
+ SYM SSB ref=14350.0 cand=98 by_src={'dnse_ws': 98} rest_rekey=317 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SSB 2026-12-28
+ SYM SSI ref=16900.0 cand=1979 by_src={'dnse_ws': 1979} rest_rekey=2120 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED SSI 2026-12-28
+ SYM STB ref=68000.0 cand=166 by_src={'dnse_ws': 166} rest_rekey=502 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED STB 2026-12-28
+ SYM TCB ref=18300.0 cand=2625 by_src={'dnse_ws': 2625} rest_rekey=1721 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TCB 2026-12-28
+ SYM TPB ref=11700.0 cand=446 by_src={'dnse_ws': 446} rest_rekey=711 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED TPB 2026-12-28
+ SYM VCB ref=44200.0 cand=1135 by_src={'dnse_ws': 1135} rest_rekey=1548 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VCB 2026-12-28
+ SYM VHM ref=51000.0 cand=993 by_src={'dnse_ws': 993} rest_rekey=1014 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VHM 2026-12-28
+ SYM VIB ref=13100.0 cand=628 by_src={'dnse_ws': 628} rest_rekey=522 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIB 2026-12-28
+ SYM VIC ref=240900.0 cand=424 by_src={'dnse_ws': 424} rest_rekey=938 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VIC 2026-12-28
+ SYM VJC ref=140600.0 cand=269 by_src={'dnse_ws': 269} rest_rekey=573 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VJC 2026-12-28
+ SYM VNM ref=53200.0 cand=278 by_src={'dnse_ws': 278} rest_rekey=970 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VNM 2026-12-28
+ SYM VPB ref=17950.0 cand=961 by_src={'dnse_ws': 961} rest_rekey=1476 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPB 2026-12-28
+ SYM VPL ref=93400.0 cand=142 by_src={'dnse_ws': 142} rest_rekey=347 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VPL 2026-12-28
+ SYM VRE ref=22000.0 cand=390 by_src={'dnse_ws': 390} rest_rekey=689 collisions_vs_existing=0 dup_newkey_groups=0
+  APPLIED VRE 2026-12-28
+TICKS_DONE mode=ticks total_candidates=1199479 collisions_vs_existing=0 rest_rekeyed=933415
+REPAIR_SCRIPT_END ticks
