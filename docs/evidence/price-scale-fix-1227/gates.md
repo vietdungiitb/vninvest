@@ -54,8 +54,14 @@ docker run --rm --name price1000-test --network vninvest-staging_vninvest_networ
 | `rm -rf /tmp/price1000_src /tmp/price1000_test.env` | 0 |
 | `docker ps --filter name=price1000-test` (rỗng) | 0 |
 
-## 6. CHƯA CHẠY (thuộc OPS sau deploy, ngoài scope code)
+## 6. Repair dữ liệu lịch sử (OPS sau deploy — coordinator thực thi 2026-12-28 sáng ICT)
 
-- **Sửa dữ liệu lịch sử 21–25/12 (§4 plan) CHƯA CHẠY**: không thao tác DB thật trên staging; chỉ chạy test trên `vninvest_test_price1000` tạm rồi DROP. Repair do coordinator ops thực hiện sau deploy (`OPS-1..OPS-7`).
-- Verify truy vấn §1 sau repair trả 0, spot-check VIC/VHM/FPT, chụp chart staging: **CHƯA CHẠY** (chờ repair).
+- **Deploy:** PR #760 merged `96a5d048e`; dừng beat + 2 realtime worker (OPS-1) lúc 09:59 ICT, `deploy-staging.sh` exit 0 (~10:05), stack healthy, VPS HEAD `96a5d048e`. Probe sau deploy: tick `dnse_ws` mới nhất 10:08 ICT đã ở thang VND đầy đủ (VIC max 240500) — bridge mới normalize cả stream backlog tồn đọng lúc dừng worker (XINFO group: pending 0, lag 0).
+- **Backup (OPS-3):** `CREATE TABLE AS` các bảng `*_bak_20261228` — tick 2.508.140 dòng (từ 21/12), bar 81.934, facts bucket 83.710, whale canonical 3.191. Giữ ≥7 ngày làm rollback.
+- **Dry-run:** 677 symbol-days ứng viên (21/12: 141 mã, 22/12: 143, 23/12: 138, 24/12: 109, 25/12: 116, 28/12: 30), tổng ứng viên 1.199.479 tick, va chạm `dedup_key` mới với row hiện có = **0**, nhóm trùng key mới = **0** (`repair-dry-1228.log`).
+- **Chuẩn hoá tick (OPS-4):** 1.199.479 tick ×1000 theo guard (`effective_close` mới nhất ≤ ngày tick), 933.415 key REST tính lại bằng `assign_rest_dedup_keys` (seq theo id), **0 dòng phải xoá vì va chạm** (`repair-ticks-1228.log`, 677 symbol-days APPLIED, 0 IntegrityError/traceback).
+- **Whale/facts sửa lớp (ngoài plan gốc, phát hiện khi chạy):** materialize lần đầu bị dirty-check skip toàn bộ (facts cũ "tươi" hơn tick theo timestamp dù giá đã sửa) và detect ghi thiếu vì dòng whale cũ mang `matched_value` thang nghìn. Đã xoá whale canonical + unified alert thang sai cho các mã bị ảnh hưởng (21/12: 1.611+1.460, 22/12: 1.665+1.466, 23–25/12: 0 dòng) và đánh dấu `SessionFacts.stale=True` cho 675 cặp (symbol,date) trước khi detect/materialize lại. Kết quả detect lại: whale ticks 21/12: 1.472 (trước sửa chỉ ghi thêm 98), 22/12: 1.408, 23/12: 1.105, 24/12: 55, 25/12: 118; materialize errors=0 mọi ngày, upserted 145/146/152/113/127 (`repair-facts-1228.log`). Whale canonical cuối: 21/12: 1.494, 22/12: 1.436, 23/12: 1.070, 24/12: 36, 25/12: 91 — 24–25/12 thấp vì độ phủ tick backfill `dnse_system` của hai ngày này vốn chưa đầy đủ từ trước repair (không phải do sửa thang).
+- **Tính lại bar (OPS-5):** xoá 30.135 bar thang nghìn, synthesize lại 281 symbol-days `ok` (`repair-bars-1228.log`); gồm cả 3 mã hôm 28/12 buổi sáng trước deploy.
+- **Verify (OPS-6):** truy vấn LATERAL §1 trả **0 tick lỗi và 0 bar lỗi** cho cả 6 ngày 21,22,23,24,25,28/12. Spot-check bar 1H liền mạch một thang: VIC 23/12: 240200–242400, 25/12: 236700–238100; VHM 23/12: 52000–52700; FPT 23/12: 46900–47600.
+- **Còn lại:** facts/whale buổi sáng 28/12 trước deploy tự lành dần trong phiên (beat materialize/detect chạy lại trên tick đã sửa; dirty-check so theo timestamp mới nhất đang tiến). Ảnh chụp chart đối chứng: **CHƯA CHẠY** (phiên hôm nay đang mở, kiểm tra tay sau giờ đóng cửa hoặc qua API bars spot-check ở trên).
 
