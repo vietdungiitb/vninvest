@@ -620,13 +620,22 @@ def _hydrate_intraday_symbols(
                             timestamp__lt=range_end,
                         ).values('timestamp', 'price', 'volume', 'source').order_by('timestamp')
                     )
+                    from zoneinfo import ZoneInfo
+
                     from data_ingest.intraday_bar_recompute import recompute_bar_payloads_from_ticks
+                    from market_data.pricing import resolve_ref_close_for_symbol_date
+
+                    # PRICE-SCALE-FIX-1227: ref 1 lần theo ngày ICT của bucket cuối (nhất quán
+                    # với _build_intraday_bar_payloads dùng max trade date).
+                    max_bucket_date_ict = max(bucket_starts).astimezone(ZoneInfo('Asia/Ho_Chi_Minh')).date()
+                    recompute_ref_close = resolve_ref_close_for_symbol_date(symbol, max_bucket_date_ict)
                     bar_payloads = recompute_bar_payloads_from_ticks(
                         symbol,
                         db_tick_rows,
                         affected_keys,
                         _floor_intraday_bucket,
                         _INTRADAY_BAR_TIMEFRAMES,
+                        ref_close=recompute_ref_close,
                     )
                 existing_bars_by_key = {
                     (row['timeframe'], row['datetime']): row

@@ -33,12 +33,15 @@ def recompute_bar_payloads_from_ticks(
     affected_keys: set[_BucketKey],
     floor_bucket: Callable[[datetime, str], datetime],
     timeframes: tuple[str, ...],
+    *,
+    ref_close: float | None = None,
 ) -> dict[_BucketKey, dict[str, Any]]:
     """Trả về payload OHLCV chỉ cho các `(timeframe, bucket_ts)` trong `affected_keys`.
 
     - `tick_rows`: dict có `timestamp`, `price`, `volume`, tuỳ chọn `source`.
     - Mọi tick trong cùng bucket đều được cộng dồn — không phải batch partial.
     - Những bucket không nằm trong `affected_keys` bị bỏ qua (tránh ghi đè bucket khác).
+    - `ref_close` (tuỳ chọn): giá tham chiếu DailyPrice để chuẩn hoá tick lệch thang nghìn đồng.
     """
     buckets: dict[_BucketKey, dict[str, Any]] = {}
     materialized = list(tick_rows)
@@ -50,6 +53,10 @@ def recompute_bar_payloads_from_ticks(
         if timestamp.tzinfo is None:
             timestamp = timestamp.replace(tzinfo=dt_timezone.utc)
         price = Decimal(str(row['price']))
+        if ref_close is not None:
+            from market_data.pricing import normalize_thousand_vnd_price
+
+            price, _ = normalize_thousand_vnd_price(price, ref_close)
         volume = int(row.get('volume') or 0)
         source = str(row.get('source') or '')
 
