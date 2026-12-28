@@ -227,14 +227,27 @@ def _build_intraday_source_candidates(preferred_source: str | None) -> list[str]
     return candidates
 
 
-def _normalize_intraday_trade_rows(frame: pd.DataFrame, symbol_upper: str) -> list[dict[str, Any]]:
+def _normalize_intraday_trade_rows(frame: pd.DataFrame, symbol_upper: str, *,
+                                   ref_close: float | None = None) -> list[dict[str, Any]]:
     if frame is None or frame.empty:
         return []
+
+    from market_data.pricing import normalize_thousand_vnd_price, resolve_ref_close_for_symbol_date
 
     normalized_rows: list[dict[str, Any]] = []
     ordered_frame = frame.copy()
     if 'time' in ordered_frame.columns:
         ordered_frame = ordered_frame.sort_values('time')
+
+    if ref_close is None:
+        time_col = next((c for c in ('time', 'timestamp', 'datetime') if c in ordered_frame.columns), None)
+        if time_col is not None:
+            try:
+                max_ts = pd.to_datetime(ordered_frame[time_col], errors='coerce').max()
+                if pd.notna(max_ts):
+                    ref_close = resolve_ref_close_for_symbol_date(symbol_upper, max_ts.date())
+            except Exception:
+                ref_close = None
 
     for row in ordered_frame.to_dict('records'):
         timestamp_value = row.get('time') or row.get('timestamp') or row.get('datetime')
@@ -247,10 +260,12 @@ def _normalize_intraday_trade_rows(frame: pd.DataFrame, symbol_upper: str) -> li
         match_type_raw = row.get('match_type')
         ts_value = timestamp.to_pydatetime() if hasattr(timestamp, 'to_pydatetime') else timestamp
         side, _phase = normalize_tick_side(row.get('side'), ts_value, match_type_raw)
+        price = float(row.get('price') or 0)
+        price, _ = normalize_thousand_vnd_price(price, ref_close)
         normalized_rows.append({
             'timestamp': timestamp.isoformat(),
             'time': timestamp.strftime('%H:%M:%S'),
-            'price': float(row.get('price') or 0),
+            'price': price,
             'volume': int(row.get('volume') or 0),
             'side': side.lower(),
             'match_type': match_type_raw or 'NormalMatch',

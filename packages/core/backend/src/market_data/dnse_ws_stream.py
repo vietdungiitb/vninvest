@@ -576,7 +576,37 @@ def _stream_symbol_from_key(stream_key: str) -> str:
     return stream_key.rsplit(':', 1)[-1].upper()
 
 
-def _build_tick_row_from_stream(symbol: str, entry_id: str, fields: dict[str, str], *, fence_filter: int | None = None):
+# PRICE-SCALE-FIX-1227: ref DailyPrice cache cho bridge (key=(symbol, ngày ICT), TTL 300s).
+_REF_CLOSE_CACHE: dict[tuple[str, str], tuple[float | None, float]] = {}
+_REF_CLOSE_CACHE_TTL_SECONDS = 300
+
+
+def _clear_ref_close_cache() -> None:
+    _REF_CLOSE_CACHE.clear()
+
+
+def _get_ref_close_cached(symbol: str, ts: datetime | None) -> float | None:
+    from market_data.pricing import resolve_ref_close_for_symbol_date
+
+    try:
+        trade_date = ts.astimezone(VN_TZ).date().isoformat() if ts is not None else None
+    except Exception:
+        trade_date = ts.date().isoformat() if ts is not None else None
+    if trade_date is None:
+        return None
+    key = (str(symbol).strip().upper(), trade_date)
+    cached = _REF_CLOSE_CACHE.get(key)
+    now = time.monotonic()
+    if cached is not None and (now - cached[1]) <= _REF_CLOSE_CACHE_TTL_SECONDS:
+        return cached[0]
+    ref = resolve_ref_close_for_symbol_date(key[0], trade_date)
+    _REF_CLOSE_CACHE[key] = (ref, now)
+    return ref
+
+
+def _build_tick_row_from_stream(symbol: str, entry_id: str, fields: dict[str, str], *,
+                                fence_filter: int | None = None,
+                                ref_close: float | None = None):
     """Return IntradayTick-ready dict or None if dropped."""
     source = str(fields.get('source') or 'rest')
     leader_fence = _safe_int(fields.get('leader_fence'), 0)
@@ -585,7 +615,10 @@ def _build_tick_row_from_stream(symbol: str, entry_id: str, fields: dict[str, st
     ts = _parse_iso_ts(fields.get('timestamp'))
     if ts is None:
         return None
-    price = fields.get('price')
+    # PRICE-SCALE-FIX-1227: normalize TRƯỚC khi build dedup key/seq (seq đọc row['price']).
+    from market_data.pricing import normalize_price_str
+
+    price = normalize_price_str(fields.get('price'), ref_close)
     volume = _safe_int(fields.get('volume'), 0)
     match_type = str(fields.get('match_type') or '')
     try:
@@ -728,7 +761,8 @@ def bridge_consume_once(r, *, group: str = BRIDGE_GROUP, consumer: str | None = 
         rest_seen: dict[tuple, int] = {}
         for entry_id, fields in entries:
             try:
-                row = _build_tick_row_from_stream(symbol, entry_id, fields, fence_filter=fence_filter)
+                ref_close = _get_ref_close_cached(symbol, _parse_iso_ts(fields.get('timestamp')))
+                row = _build_tick_row_from_stream(symbol, entry_id, fields, fence_filter=fence_filter, ref_close=ref_close)
             except Exception as exc:
                 stats['dead_letter'] += 1
                 logger.warning('dnse_ws bridge dead-letter entry=%s err=%s', entry_id, type(exc).__name__)
