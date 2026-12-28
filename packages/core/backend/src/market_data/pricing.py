@@ -117,3 +117,58 @@ def effective_ohlc(row, *, enabled=None):
 
     # Chỉ có raw_close (không có adj_close) ⇒ trả nguyên candle raw.
     return (o, h, l, raw_close)
+
+
+def _to_float(value):
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError, ArithmeticError):
+        return None
+
+
+def normalize_thousand_vnd_price(price, ref_close):
+    """Chuẩn hoá tick/bar lệch thang nghìn đồng sang VND đầy đủ (AUD-01/PRICE-SCALE-FIX-1227).
+
+    Guard y hệt AUD-01: `ref >= 5000`, `0 < price < 1000`, `ref/price >= 100`.
+    Ref None / giá đã đúng / không parse được ⇒ giữ nguyên giá, trả `(price, False)`.
+    Giữ kiểu đầu vào (Decimal → Decimal, số → float, str → str).
+    """
+    ref = _to_float(ref_close)
+    if ref is None or ref < 5000:
+        return price, False
+    p = _to_float(price)
+    if p is None or not (0 < p < 1000) or (ref / p) < 100:
+        return price, False
+    if isinstance(price, Decimal):
+        return price * Decimal('1000'), True
+    scaled = float(p * 1000)
+    if isinstance(price, str):
+        return str(scaled), True
+    return scaled, True
+
+
+def normalize_price_str(price_str, ref_close):
+    """Mỏng cho bridge stream: giữ None/rỗng nguyên, còn lại normalize rồi trả str."""
+    if price_str is None or price_str == '':
+        return price_str
+    return normalize_thousand_vnd_price(price_str, ref_close)[0]
+
+
+def resolve_ref_close_for_symbol_date(symbol, trade_date):
+    """Giá tham chiếu `effective_close` mới nhất của DailyPrice có `date <= trade_date`."""
+    try:
+        from market_data.models import DailyPrice
+
+        dp = (
+            DailyPrice.objects.filter(symbol=str(symbol).strip().upper(), date__lte=trade_date)
+            .order_by('-date')
+            .first()
+        )
+        if dp is None:
+            return None
+        ec = effective_close(dp)
+        return float(ec) if ec is not None else None
+    except Exception:
+        return None
